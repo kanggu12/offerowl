@@ -146,18 +146,20 @@ What the checks stopped when the AI backend drafted for the fictional example:
 
 ## The depth review
 
-The checks above hold every sentence to its evidence. A sentence can be true and still say nothing a hiring engineer can
-weigh ("ran the payment platform"). The depth review (`src/depth_review.py`, its prompt `src/prompts/depth_review.md`)
-reads each project item the edition prints and each page of its last deck, in one language, and says what each leaves out.
+The checks above hold every sentence to its evidence. A sentence can be true and still say nothing a hiring manager can
+weigh ("ran the payment platform", "covered the night shift"). The depth review (`src/depth_review.py`, its prompt
+`src/prompts/depth_review.md`) reads each project item the edition prints and each page of its last deck, in one language, as
+the manager hiring for the role reads them (the posting's role, else the person's headline, else the person's own field;
+`write_resume.reader_of`), and says what each leaves out.
 
 | Code | What is missing |
 |---|---|
 | `depth_scope` | what the person was responsible for, and the situation |
 | `depth_hard` | what made the work hard: a constraint, the scale, a failure and its cost, requirements that pulled against each other, what did not work first |
 | `depth_decision` | what the person decided, and the alternative set aside |
-| `depth_mechanism` | why the result came about, in technical terms |
-| `depth_names` | the systems, tools, clients and places the evidence names, where the words stay general |
-| `depth_routine` | routine work written as an achievement |
+| `depth_mechanism` | why the result came about, in the field's own terms (a design or configuration, a channel choice, a care protocol, a control, a research finding, a method) |
+| `depth_names` | the organisations, products, tools, methods, clients and places the evidence names, where the words stay general |
+| `depth_routine` | a regular duty of the role written as an achievement |
 | `depth_circumstance` | a circumstance written where the work should be |
 | `depth_thinner` | a difficulty, a mechanism or names that the copy that went out printed and the edition lost |
 
@@ -203,7 +205,7 @@ unit has a verdict. A quote that did not count is kept on the unit (`refused`, a
   any other; a page that names two alike, or none, stays unpaired.
 - **Without an agent**, two checks still run: circumstance phrases (in both languages) and the names, tools and
   organisations the copy that went out printed and the edition lost. A circumstance is the person's own (the only or first
-  developer, alone, a team's headcount, a join date), never the scale of the work ("an organisation of 3,000"); in an English
+  person in a role, alone, a team's headcount, a join date), never the scale of the work ("an organisation of 3,000"); in an English
   edition a lost name is a word that looks like one (Kubernetes, AWS, PostgreSQL), never an ordinary word. The review says
   that the rest did not run.
 - **Against the copy that went out.** An export and a lock keep the edition's words beside its baseline pages
@@ -252,8 +254,14 @@ marked unsupported and blocks the export. `claim_text(issue, lang)` gives the me
 ## Style packs
 
 A style pack is one JSON file. The shipped `src/style/default.json` holds rules for everyone: numbers from the evidence
-only, and a short list of hype words. A person's own pack lives in their workspace (`<workspace>/style/<name>.json`, found
-from the folders above the profile or the plan) or anywhere by path, and overrides only the keys it sets.
+only, a short list of hype words, and the marks of machine-written prose (a dash or an arrow between clauses, a middle dot
+in English, "not just A but B", a sentence that opens with a connective or with 저는, a trailing "ensuring" clause, a label and
+a colon in place of a sentence, filler endings such as 할 수 있었습니다 and 라고 생각합니다). A person's own pack lives in their
+workspace (`<workspace>/style/<name>.json`, found from the folders above the profile or the plan) or anywhere by path. The
+default pack lies under it: the pack overrides only the keys it sets (its `resume` and `cover` objects key by key), so a pack
+that sets its own `banned_patterns` has those in place of the default's, and one that sets only `resume.numbers` keeps the
+rest. A draft is held to every rule it inherits; on the printed documents, what only the default pack bans is a note to
+polish and what the person's own pack bans is a defect.
 
 In the panel, the inspector's Style tab chooses the pack (**Writing rules**) and takes a new one (**Add your own rules**): the file is
 checked first (a JSON object; `banned_chars` text; `resume` and `cover` objects; every `banned_patterns` entry a `[pattern, why]` pair
@@ -291,7 +299,7 @@ answer and document check uses it (`Tasks.style_spec`). The interview scenes and
 | `competencies`, `about_items`, `highlights` | [4, 6], 3, 3 | how many |
 | `highlight` | ko 6 to 24 characters, en 2 to 9 words | the size of one highlighted phrase |
 | `*_chars`, `*_words` | see `RESUME_DEFAULTS` in `src/write_resume.py` | length limits per part |
-| `banned_words`, `coined` | none | words that may not appear; coined terms and the term the industry uses |
+| `banned_words`, `coined` | hype words and the words of machine-written prose; none | words that may not appear; coined terms and the term the industry uses |
 | `routine`, `title_end` | none | polish checks: a highlight that reads as a routine duty; titles that end with a work noun |
 | `rules` | none | rules in words, carried by every prompt (scope words, what not to lead with) |
 | `avoid_lead` | none | role keys the headline and the introduction should not lead with |
@@ -311,7 +319,9 @@ every document, whatever the pack:
 - marks left as they were typed (`==`, `**`);
 - an editing note (`(확인 필요`, `TODO`, `TBD`, `FIXME`, `<!-- -->`, a document file's name such as `notes.docx`).
 
-The rest are the pack's, in its `printed` object, and off until it turns them on:
+The rest are the pack's, in its `printed` object. The default pack turns on the comma after a connective ending, "A가 아니라 B"
+(none) and a word twice in one sentence, as notes to polish (`"words": "polish"`); a pack with a `printed` object of its own
+has its rules instead, as defects unless it says `polish`:
 
 ```json
 "printed": {
@@ -331,6 +341,7 @@ The rest are the pack's, in its `printed` object, and off until it turns them on
 | `colloquial` | patterns of words the person does not want printed, such as a machine said to act like a person |
 | `editing_notes` | more editing notes, each a `[pattern, why]` pair |
 | `lines` | `fail` makes the line checks below defects; by default they are notes to polish, shown and never in the way |
+| `words` | `polish` makes the word rules above notes to polish; by default they are defects |
 | `highlight_names` | names that never stand inside a highlight (a client's, an institution's), besides the never-shown words of the blind table |
 
 **Line checks** (`src/check_lines.py`) read the PDF's word boxes against what the typesetting set: `src/layout.js` writes

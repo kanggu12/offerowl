@@ -307,6 +307,31 @@ class StyleTests(unittest.TestCase):  # style packs
         self.assertIn("number", codes("Cut the latency by 50%", "en", ["nara-1#5"]))  # numbers are forbidden even when the evidence has them
         self.assertIn("banned_char", codes("Moved the platform — with the team", "en", ["nara-1#3"]))  # a banned character
 
+    def test_the_default_pack_holds_every_draft_to_the_marks_of_machine_prose(self):  # a new graduate's about me and an engineer's alike
+        st = W.load_style(None)  # the shipped default
+        codes = lambda text, lang, kind="about": [i["code"] for i in W.style_issues(text, lang, kind, st)]  # the wording codes of one text
+        self.assertIn("banned_pattern", codes("저는 동아리에서 홍보 영상을 맡았습니다.", "ko"))  # a sentence that opens with 저는
+        self.assertIn("banned_pattern", codes("행사 운영의 중요성을 배웠습니다.", "ko"))  # a lesson in place of what changed
+        self.assertIn("banned_pattern", codes("Additionally, ran the club's newsletter.", "en"))  # an opening connective
+        self.assertIn("banned_pattern", codes("Ran the newsletter · the poster run", "en"))  # a middle dot in English
+        self.assertNotIn("banned_pattern", codes("기획·운영을 맡음", "ko", "item"))  # a Korean middle dot is Korean usage
+        self.assertIn("banned_word", codes("Leveraged the club's channels", "en", "item"))  # a word of the default list
+        self.assertIn("banned_char", codes("Ran the newsletter — weekly", "en", "item"))  # a dash between clauses
+        self.assertEqual([], codes("동아리 홍보 영상 기획 및 제작", "ko", "item"))  # a plain item passes
+
+    def test_a_pack_overrides_only_the_keys_it_sets(self):  # the default's rules lie under a person's own pack
+        with tempfile.TemporaryDirectory() as d:
+            numbers = pathlib.Path(d) / "numbers.json"  # a pack that sets only its number policy
+            numbers.write_text(json.dumps({"resume": {"numbers": "forbid"}}), encoding="utf-8")
+            st = W.load_style(str(numbers))
+            self.assertEqual("forbid", st["resume"]["numbers"])  # its own key
+            self.assertIn("성공적으로", st["resume"]["banned_words"]["ko"])  # the default's words under it
+            self.assertTrue(st["banned_patterns"])  # and its patterns
+            own = pathlib.Path(d) / "own.json"  # a pack that sets its own patterns and characters
+            own.write_text(json.dumps({"banned_chars": "~", "banned_patterns": []}), encoding="utf-8")
+            st = W.load_style(str(own))
+            self.assertEqual(("~", []), (st["banned_chars"], st["banned_patterns"]))  # its own lists, in place of the default's
+
     def test_a_missing_pack_stops(self):  # a typo must never switch the rules off
         with self.assertRaises(SystemExit):  # a missing pack
             W.load_style("no-such-pack")  # stops the run

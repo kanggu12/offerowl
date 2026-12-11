@@ -101,9 +101,10 @@ tiles read as above.
 
 ## 7. The depth review: thin items are a gate, the rest suggestions
 
-The review reads each printed project item and each deck page as an engineer who hires reads them. Each unit the agent read
-has a verdict on three core parts: what made the work hard, the decision and the alternative it beat, and why the result
-came about. A part counts only when the unit's own words state it.
+The review reads each printed project item and each deck page as the manager hiring for the role reads them, in that field's
+own terms. Each unit the agent read has a verdict on three core parts: what made the work hard, the decision and the
+alternative it beat, and why the result came about. A part counts only when the unit's own words state it, whatever the field:
+a nurse's care protocol, an analyst's method and an engineer's design all count as why it worked.
 
 - **thin** (two or three parts not stated): a gate. Each finding marked `gate` is fixed from the evidence or answered by the
   person before the edition goes out. Thin units come first in `depth_findings`.

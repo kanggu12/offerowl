@@ -372,11 +372,22 @@ class FactCheckTests(unittest.TestCase):  # fact_issues: ids, numbers, names, to
 
     def test_style_rules(self):  # banned characters, banned words and run-on sentences are style issues
         ctx = make_ctx("en", banned=("leverage",))  # leverage is banned for this test
+        ctx.style["words"] = {}  # the letter's own list alone: the default pack bans leveraged too
         ctx.style["banned_chars"] = "—"  # the em dash is banned
         self.assertEqual(problems(ctx, "I leverage the path.", ["alpha-1"]), ["banned_word"])  # a banned word in a sentence
         self.assertEqual(problems(ctx, "I built the path — alone.", ["alpha-1"]), ["banned_char"])  # a banned character
         self.assertEqual(problems(ctx, "word " * 60, ["alpha-1"]), ["too_long"])  # sixty words are beyond the sentence limit
         self.assertEqual(problems(ctx, "I leveraged nothing.", ["alpha-1"]), [])  # a word, not a prefix of one
+
+    def test_the_default_pack_holds_a_letter_to_the_marks_of_machine_prose(self):  # a nurse's letter and an engineer's alike
+        ctx = make_ctx("en", numbers="evidence", banned=())  # the default pack as it ships
+        self.assertEqual(problems(ctx, "I fostered a calmer handover on the approval path.", ["alpha-1"]), ["banned_word"])  # a word of the default list, in English
+        self.assertEqual(problems(ctx, "Moreover, I split the approval path.", ["alpha-1"]), ["banned_pattern"])  # an opening connective
+        self.assertEqual(problems(ctx, "I split the approval path → faster.", ["alpha-1"]), ["banned_char"])  # an arrow between clauses
+        ko = make_ctx("ko", numbers="evidence", banned=())  # a Korean letter
+        self.assertEqual(problems(ko, "저는 알파페이에서 승인 경로를 맡았습니다.", ["alpha-1"]), ["banned_pattern"])  # a sentence that opens with 저는
+        self.assertEqual(problems(ko, "알파페이에서 승인 경로를 맡을 수 있었습니다.", ["alpha-1"]), ["banned_pattern"])  # a filler ending
+        self.assertEqual(problems(ko, "알파페이에서 승인 경로를 맡았습니다.", ["alpha-1"]), [])  # the plain sentence passes
 
     def test_highlight_marks_are_removed(self):  # the resume's == highlight marks must not reach the letter
         self.assertEqual(sent("A ==marked== phrase", ["alpha-1"])["text"], "A marked phrase")  # normalising drops the marks

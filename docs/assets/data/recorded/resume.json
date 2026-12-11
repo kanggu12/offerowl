@@ -561,7 +561,7 @@
         "names": {}
        },
        {
-        "ko": "그 결과 정산과 알림은 같은 주문 이벤트를 각자 소비하게 되었습니다.",
+        "ko": "그 결과 정산과 알림은 같은 주문 이벤트를 각자 소비합니다.",
         "en": "As a result, settlement and notifications each consumed the same order events.",
         "ev": [
          "beta-1#1",
@@ -675,7 +675,7 @@
       "frame": true
      },
      {
-      "ko": "저는 알파페이에서 승인 경로를 독립 배포 단위로 나누고 팀 공용 배포 경로를 만들며 같은 문제를 다뤄 왔습니다.",
+      "ko": "알파페이에서 승인 경로를 독립 배포 단위로 나누고 팀 공용 배포 경로를 만들며 같은 문제를 다뤄 왔습니다.",
       "en": "I have worked on the same concerns at AlphaPay, where I made the approval path its own deployment unit and built a shared deployment path for the team.",
       "ev": [
        "alpha-1#1",

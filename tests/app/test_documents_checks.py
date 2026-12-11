@@ -12,6 +12,7 @@ import os  # the renderer for a deck tool run here
 import pathlib  # paths
 import subprocess  # a finished tool's output, stood in for
 import sys  # the import path
+import tempfile  # a pack of the person's own, for a moment
 import unittest  # the runner
 from unittest import mock  # stand-ins
 
@@ -193,6 +194,24 @@ class PrintedRulesTests(unittest.TestCase):
     def test_a_clean_text_passes_every_rule(self):
         self.assertEqual([], self.codes(self.CLEAN))  # the default pack: nothing
         self.assertEqual([], self.codes(self.CLEAN, self.STRICT, paras=[self.CLEAN]))  # every switch on: Node.js is no file, 사용자를 대신해 no contrast
+
+    def test_the_default_packs_word_rules_are_notes_to_polish(self):  # a nurse's edition is shown the commas, never kept home by them
+        text = "병동 인수인계 양식을 만들고, 야간 투약 기록을 모았다."  # a comma after a connective ending
+        soft = [x for x in CD.printed_issues(text, CD.load_pack("default"), "ko") if getattr(x, "code", "") == "comma_ending"]
+        self.assertTrue(soft and all(x.polish for x in soft))  # the default pack: a note to polish
+        hard = [x for x in CD.printed_issues(text, self.STRICT, "ko") if getattr(x, "code", "") == "comma_ending"]
+        self.assertTrue(hard and not any(x.polish for x in hard))  # a pack's own printed rules: defects, as before
+        with tempfile.TemporaryDirectory() as d:  # a pack of the person's own that sets only its number policy
+            f = pathlib.Path(d) / "mine.json"
+            f.write_text(json.dumps({"resume": {"numbers": "forbid"}}), encoding="utf-8")
+            pack = CD.load_pack(str(f))  # laid over the default pack
+            self.assertEqual("forbid", pack["resume"]["numbers"])  # its own key
+            self.assertTrue(pack["printed"]["comma_after_endings"])  # the default's printed rules under it
+            said = CD.style_issues("저는 병동 간호사로 일했다.", str(f))  # and its patterns
+            self.assertIn("a sentence that opens with 저는", said[0])
+            self.assertTrue(said[0].polish)  # the default's: a note to polish, the line is the person's to change
+            f.write_text(json.dumps({"banned_patterns": [["저는\\s", "저는"]]}), encoding="utf-8")  # the person's own pattern
+            self.assertFalse(CD.style_issues("저는 병동 간호사로 일했다.", str(f))[0].polish)  # a defect, as before
 
     def test_what_no_document_prints(self):
         self.assertIn("empty_value", self.codes("경력 undefined 년"))

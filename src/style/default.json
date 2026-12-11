@@ -1,12 +1,31 @@
 {
- "_comment": "The default style pack: rules for everyone, kept small. Make your own pack (docs/WRITING.md) in <workspace>/style/<name>.json and name it with --style or in job.json; a pack overrides only the keys it sets.",
- "banned_chars": "",
- "banned_patterns": [],
+ "_comment": "The default style pack: rules for everyone, kept small. It lies under every pack: a pack of your own (docs/WRITING.md) in <workspace>/style/<name>.json, named with --style or in job.json, overrides only the keys it sets. The words, patterns and printed rules below are the marks of machine-written prose.",
+ "banned_chars": "—→",
+ "banned_patterns": [
+  ["^[^가-힣]*·[^가-힣]*$", "a middle dot in English text: join a list with commas"],
+  ["(?:^|[.!?]\\s+)(?:Moreover|Furthermore|Additionally|Thus|Hence|Therefore|Overall|Ultimately),", "a sentence that opens with a connective"],
+  ["(?i)\\bnot (?:just|only|merely)\\b[^.!?]{0,80}\\bbut\\b", "the 'not just A but B' pattern"],
+  [", (?:ensuring|enabling|resulting in|showcasing|highlighting)\\b", "a trailing clause that announces a benefit"],
+  ["(?i)(?:^|[.!?]\\s+)the (?:result|outcome|impact|takeaway|lesson|catch|key|goal|twist)\\s?:", "a label and a colon in place of a sentence"],
+  ["(?:^|[.!?]\\s+)(?:결과|핵심|교훈|요점|비결)(?:은|는)\\s?:", "a label and a colon in place of a sentence"],
+  ["(?:^|[.!?]\\s+)저는\\s", "a sentence that opens with 저는"],
+  ["(?:^|[.!?]\\s+)(?:또한|따라서|그래서|결과적으로|결국|이를 통해),", "a sentence that opens with a connective and a comma"],
+  ["[가-힣](?:가|이)\\s?아니라\\s", "the 'A가 아니라 B' pattern"],
+  ["[가-힣]\\s수\\s?있었습니다", "a filler ending: say what was done"],
+  ["하게\\s?되었습니다", "a filler ending: say what was done"],
+  ["의\\s?중요성을\\s?(?:배웠|깨달았)", "a lesson stated in place of what changed"],
+  ["(?:라고|다고)\\s?생각합니다", "a filler ending: state it"]
+ ],
  "resume": {
   "numbers": "evidence",
   "banned_words": {
-   "en": ["world-class", "cutting-edge", "best-in-class", "game-changing", "revolutionized", "revolutionary", "seamlessly", "synergy", "rockstar", "ninja", "guru"],
-   "ko": ["혁신적", "획기적", "압도적", "탁월한", "완벽하게", "최고의"]
+   "en": ["world-class", "cutting-edge", "best-in-class", "game-changing", "game-changer", "revolutionized", "revolutionary", "seamless", "seamlessly", "synergy", "rockstar", "ninja", "guru",
+          "leverage", "leveraged", "leveraging", "robust", "delve", "delved", "spearheaded", "pivotal", "holistic", "landscape", "tapestry", "showcase", "showcased", "showcasing",
+          "elevate", "elevated", "elevating", "unlock", "unlocked", "harness", "harnessed", "empower", "empowered", "foster", "fostered", "streamline", "streamlined", "paradigm", "passionate", "journey"],
+   "ko": ["혁신적", "획기적", "압도적", "탁월한", "완벽하게", "최고의", "성공적으로", "다양한", "효율적으로"]
   }
+ },
+ "printed": {
+  "comma_after_endings": true, "not_a_but_b": 0, "repeated_words": true, "words": "polish"
  }
 }

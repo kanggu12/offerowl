@@ -1247,8 +1247,29 @@ COVER_DEFAULTS = {  # every cover option has a default, so a style pack may leav
 }
 
 
+DEFAULT_PACK = ROOT / "src" / "style" / "default.json"  # the rules for everyone, which lie under every pack
+
+
+def with_defaults(pack: dict) -> dict:
+    """A pack laid over the default pack: a key the pack sets replaces the default's, and its resume and cover objects replace
+    the default's key by key. A person's pack that sets only its number policy keeps the default's banned words, patterns and
+    printed rules; one that sets its own banned patterns has those instead."""
+    try:  # the default pack ships with the code; a copy without it still runs on the pack alone
+        base = json.loads(DEFAULT_PACK.read_text(encoding="utf-8"))  # the default pack as written
+    except (OSError, ValueError):  # missing or unreadable: nothing lies under the pack
+        base = {}
+    if not isinstance(pack, dict) or not isinstance(base, dict):  # a pack that is no object is the caller's to refuse
+        return pack
+    out = {**base, **pack}  # top-level keys: the pack's win
+    for k in ("resume", "cover"):  # the two option objects merge one level down
+        if isinstance(base.get(k), dict) and isinstance(pack.get(k), dict):  # both have it
+            out[k] = {**base[k], **pack[k]}  # the pack's options over the default's
+    return out
+
+
 def load_style(spec: str | None = None, hints=()) -> dict:
-    """The style pack by name (src/style/<name>.json, or <workspace>/style/<name>.json) or by path, merged with the cover defaults."""
+    """The style pack by name (src/style/<name>.json, or <workspace>/style/<name>.json) or by path, laid over the default pack
+    and merged with the cover defaults."""
     spec = spec or "default"  # no name given: the empty default pack
     if "/" in spec or spec.endswith(".json"):  # a path: as given, then from the repository root (plans store paths relative to it)
         cands = [pathlib.Path(spec), ROOT / spec]
@@ -1256,7 +1277,7 @@ def load_style(spec: str | None = None, hints=()) -> dict:
         cands = [ROOT / "src" / "style" / f"{spec}.json"] + [pathlib.Path(h) / "style" / f"{spec}.json" for h in hints]
     for f in cands:  # first file that exists
         if f.is_file():  # the first candidate that exists wins
-            pack = read_json(f, "style pack")  # stops with a message when the file is not valid JSON
+            pack = with_defaults(read_json(f, "style pack"))  # stops with a message when the file is not valid JSON; the default's rules under it
             break  # do not look at the later candidates
     else:  # the loop ended without a hit
         raise SystemExit(f"style pack not found: {spec}")  # a typo must not switch the rules off silently
@@ -1265,7 +1286,9 @@ def load_style(spec: str | None = None, hints=()) -> dict:
         cover[k] = {**cover[k], **v} if isinstance(v, dict) and isinstance(cover.get(k), dict) else v  # dict options merge key by key, anything else is replaced whole
     if cover["numbers"] not in ("forbid", "evidence"):  # an unknown policy would silently allow numbers
         raise SystemExit("style cover.numbers must be forbid or evidence")  # fail early with the allowed values in the message
-    return {"banned_chars": pack.get("banned_chars", ""), "banned_patterns": pack.get("banned_patterns", []), "cover": cover, "name": spec}  # the banned lists come from the resume pack, the cover options are merged above
+    words = (pack.get("resume") or {}).get("banned_words") if isinstance(pack.get("resume"), dict) else None  # the pack's banned words, per language or for both
+    return {"banned_chars": pack.get("banned_chars", ""), "banned_patterns": pack.get("banned_patterns", []), "cover": cover, "name": spec,  # the banned lists come from the resume pack, the cover options are merged above
+            "words": words if isinstance(words, dict) else {"ko": words, "en": words} if isinstance(words, list) else {}}  # the resume's banned words hold for a letter in the same language
 
 
 def style_issues(text: str, style: dict, lang: str) -> list[dict]:
@@ -1277,7 +1300,7 @@ def style_issues(text: str, style: dict, lang: str) -> list[dict]:
     for pat, why in style.get("banned_patterns", []):  # each pattern comes with a reason for the message
         if re.search(pat, text):  # the pattern is a regular expression
             bad.append(issue("banned_pattern", detail=why))  # the reason is shown, not the pattern
-    for w in style["cover"].get("banned_words", []):  # options that only cover letters have
+    for w in dict.fromkeys(list(style["cover"].get("banned_words", [])) + list((style.get("words") or {}).get(lang) or [])):  # the letter's own banned words, and the pack's for this language, each once
         hit = re.search(r"(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])", text, re.I) if re.match(r"[A-Za-z]", w) else (w in text)  # Latin words match as whole words in any case, so leveraged is not leverage; Korean words match as text
         if hit:  # banned word found
             bad.append(issue("banned_word", detail=w))  # the word itself is the detail
@@ -1583,7 +1606,7 @@ def rules_text(plan: dict, style: dict, lang: str, mixed_language: bool) -> str:
                   "{\"your spelling\": \"the exact text from the evidence\"}.")
     gaps = plan.get("gap_terms", [])  # tools the posting asks for and the profile does not show
     missing = ("- The posting asks for the following, and the profile does not show it. Never claim it, and do not hint at it: " + ", ".join(gaps) + ".") if gaps else ""  # forbid claiming them and hinting at them; no rule at all when the plan has no gaps
-    words = [w for w in cov.get("banned_words", [])]  # banned words of the style pack, told to the model before the checker enforces them
+    words = list(cov.get("banned_words", [])) + list((style.get("words") or {}).get(lang) or [])  # banned words of the style pack (the letter's and the language's), told to the model before the checker enforces them
     chars = style.get("banned_chars", "")  # banned characters sit at the top level of the style pack, not under cover
     tone = f"Tone: {cov['tone'][lang] if isinstance(cov['tone'], dict) else cov['tone']}."  # the tone is per language when given as a table, else one text for both
     avoid = (" Avoid these words and phrases: " + ", ".join(words) + ".") if words else ""  # listed only when the pack bans words

@@ -209,7 +209,7 @@ If you already have a portfolio you made yourself, name its PDF in the profile (
 written into the file, and nothing is drawn over it.
 
 **Writing rules** in the Style tab choose the rules every sentence is written and checked by. **Offerowl's own** keeps numbers to the
-evidence and bans a few hype words. **Add your own rules** takes a rules file of yours (a JSON file, described in
+evidence and bans a few hype words and the marks of machine-written prose; a rules file of yours lies over them and changes only what it sets. **Add your own rules** takes a rules file of yours (a JSON file, described in
 [the writing guide](WRITING.md#style-packs)): no figures in the prose, how many strengths and highlights, words to avoid, the industry's
 terms for coined ones, rules in your own words. It is checked when it comes in, kept in your workspace and its backups, and used by every
 draft, every rewrite, the English edition, the answers to an application's questions and the document checks.

@@ -198,7 +198,7 @@ def load_style(spec: str | None = None, hints=()) -> dict:
     """The style pack (cover.py's loader: banned characters and patterns, the cover options) with the resume options merged in."""
     st = C.load_style(spec, hints)  # stops with a message when the pack is missing, so a typo never switches the rules off
     f = pack_file(spec, hints)  # the same file, read again for its resume object
-    raw = json.loads(f.read_text(encoding="utf-8")) if f else {}  # the pack as written
+    raw = C.with_defaults(json.loads(f.read_text(encoding="utf-8")) if f else {})  # the pack as written, over the default pack
     res = copy.deepcopy(RESUME_DEFAULTS)  # the defaults, overridden by the pack
     for k, v in (raw.get("resume") or {}).items():  # nested options merge, plain ones replace
         res[k] = {**res[k], **v} if isinstance(v, dict) and isinstance(res.get(k), dict) else v  # dict options merge key by key, others are replaced whole
@@ -528,16 +528,34 @@ def prompt_text(name: str, **kw) -> str:
     return text.strip()
 
 
-def target_text(posting: dict | None, overview: bool = False) -> str:
-    """What the resume is for, as the prompts say it. With `overview`, also what the posting says about the company and the
-    team: the motivation and the target card connect the person's record with it."""
+def reader_of(posting: dict | None, profile: dict | None = None) -> str:
+    """Who reads the documents, as the prompts say it: a hiring manager for the posting's role, else for the person's own
+    headline (the tagline, then the summary's headline), else one in the person's own field. No field is assumed: the words
+    of the role carry it, so a nurse's review reads as a nurse's manager would read it."""
+    role = str((posting or {}).get("role") or "").strip()  # the job's own title
+    if not role and isinstance(profile, dict):  # a general edition: the person's own words for what they do
+        P, S = profile.get("person") or {}, profile.get("summary") or {}  # where the headline lives
+        for v in ((P.get("tagline") if isinstance(P, dict) else None), (S.get("headline") if isinstance(S, dict) else None)):  # the tagline first, as a cover letter's header takes it
+            text = str(pick(v, "en") or "").replace("==", "").strip()  # one language's side, without marks
+            if text:  # the first one written
+                role = text.splitlines()[0].strip()  # its first line: a headline may break
+                break
+    role = " ".join(role.split())[:80]  # one line, never a paragraph
+    return f"a hiring manager for {role}" if role else "a hiring manager in the person's own field"
+
+
+def target_text(posting: dict | None, overview: bool = False, profile: dict | None = None) -> str:
+    """What the resume is for, as the prompts say it, and who reads it (reader_of). With `overview`, also what the posting
+    says about the company and the team: the motivation and the target card connect the person's record with it."""
     if not posting:  # no posting: a general resume
-        return "The resume is a general one for the person's own field: choose and phrase by the strength of the work."
+        return (f"The resume is a general one, read by {reader_of(None, profile)}: choose and phrase by the strength of the work, "
+                "in the terms that reader uses.")  # the reader's own field, never one assumed
     lines = "\n".join("- " + ln for ln in posting["lines"][:40])  # the posting's lines, capped
     about = (f"\nWhat the posting says about the company and the team (facts about the company, not about the person):\n{posting['overview']}"  # the motivation's only source on the company
              if overview and posting.get("overview") else "")  # the motivation's only source on the company
     return (f"The resume is for this job: {posting.get('role') or '(role not stated)'}" + (f" at {posting['company']}" if posting.get("company") else "")
-            + f". What the job asks for:\n{lines}{about}\nWrite for this job: choose and phrase what the job asks for, and claim nothing the evidence lacks.")  # the job is the target, but never a reason to claim more
+            + f", read by {reader_of(posting, profile)}. What the job asks for:\n{lines}{about}\nWrite for this job: choose and phrase what the job asks for, "
+            "in the terms the posting uses, and claim nothing the evidence lacks.")  # the job is the target, but never a reason to claim more
 
 
 def rules_text(style: dict) -> str:
@@ -829,14 +847,14 @@ def stage_items(dr: Draft, ask, roles: list, total: int, posting: dict | None) -
         listing = "\n".join(f"{x['key']} | {U['index'].get('role:' + x['key'], {}).get('text', x['key'])} | {x['months']} | "  # one line per role of the group
                             f"{bounds[x['key']][0]} to {bounds[x['key']][1]} items, about {bounds[x['key']][2]} English words in all" for x in g)  # key, head, tenure, the items to choose and their space
         listing += "\nSpace follows tenure: keep each role near its words (fewer, fuller items or more, shorter ones); the job decides which projects."  # the rule the counts come from
-        prompt = prompt_text("write_items", target=target_text(posting), rules=rules_text(ctx.style), roles=listing,  # the items template with every placeholder
+        prompt = prompt_text("write_items", target=target_text(posting, profile=ctx.profile), rules=rules_text(ctx.style), roles=listing,  # the items template with every placeholder
                              evidence=role_listing(ctx, g) + hierarchy_rows(ctx), title_ko=per_lang(R["title_chars"], "ko", 34),  # every block of the group's roles
                              title_en=per_lang(R["title_words"], "en", 12), ko_style=ko_style(ctx.style),  # the Korean bullet style of the pack
                              hl_ko="{}-{}".format(*per_lang(R["highlight"], "ko", [6, 24])), hl_en="{}-{}".format(*per_lang(R["highlight"], "en", [2, 9])),  # the pack's highlight sizes
                              item_ko=per_lang(R["item_chars"], "ko", 300), item_en=per_lang(R["item_words"], "en", 75))  # the pack's item lengths
         dr.calls += 1  # one call for the group
         got = ask("write-items", prompt, ("roles",))  # {"roles": [{key, desc, items}]}
-        ordinary = english_words(got) | set(re.findall(r"(?<![A-Za-z])[a-z][a-z-]{2,}(?![A-Za-z])", target_text(posting)))  # words the answer and the posting use as ordinary words
+        ordinary = english_words(got) | set(re.findall(r"(?<![A-Za-z])[a-z][a-z-]{2,}(?![A-Za-z])", target_text(posting, profile=ctx.profile)))  # words the answer and the posting use as ordinary words
         keys = {x["key"]: x for x in g}  # the roles of this group
         for r in C.as_list((got or {}).get("roles")):  # the model's roles
             if not isinstance(r, dict) or str(r.get("key")) not in keys:  # unknown roles are ignored
@@ -892,7 +910,7 @@ def stage_summary(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     avoid = list(C.as_list(R.get("avoid_lead")))  # roles not to lead with
     lead_rule = ("- Do not lead the headline or the introduction with these roles: " + ", ".join(avoid) + ".") if avoid else ""  # a pack may keep a role off the top of the resume
     roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the introduction and the industries
-    prompt = prompt_text("write_summary", target=target_text(posting, overview=True), rules=rules_text(ctx.style), items=items_listing(view),  # the summary template
+    prompt = prompt_text("write_summary", target=target_text(posting, overview=True, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the summary template
                          evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx),  # the items' blocks, every role's head and the loose rows
                          n_highlights=R["highlights"], headline_ko=per_lang(R["headline_chars"], "ko", 48),  # the pack's numbers and lengths
                          headline_en=per_lang(R["headline_words"], "en", 16), intro_ko=per_lang(R["intro_chars"], "ko", 170),  # headline and introduction limits
@@ -934,7 +952,7 @@ def stage_competencies(dr: Draft, ask, items: list, posting: dict | None) -> lis
     ctx, R = dr.ctx, dr.ctx.style["resume"]  # context and options
     view = item_view(dr, items)  # what the items say so far
     lo, hi = R["competencies"]  # how many
-    prompt = prompt_text("write_competencies", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the competencies template
+    prompt = prompt_text("write_competencies", target=target_text(posting, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the competencies template
                          evidence=cited_listing(ctx, view) + "\n" + loose_listing(ctx), min=lo, max=hi, ko_style=ko_style(ctx.style),  # the items' blocks and the loose rows
                          comp_ko=per_lang(R["competency_chars"], "ko", 190), comp_en=per_lang(R["competency_words"], "en", 52))  # the pack's lengths
     dr.calls += 1  # one call
@@ -956,7 +974,7 @@ def stage_about(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     view = item_view(dr, items)  # what the items say so far
     quote_rule = ('- "quote": one boxed statement of how the person works, two or three sentences in each language, with "title" (two or three words) and "ev".'  # the box is optional
                   if R.get("about_quote") else '- Leave "quote" out.')  # the quote box only when the pack asks for it
-    prompt = prompt_text("write_about", target=target_text(posting, overview=True), rules=rules_text(ctx.style), items=items_listing(view),  # the about me template
+    prompt = prompt_text("write_about", target=target_text(posting, overview=True, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the about me template
                          evidence=cited_listing(ctx, view) + "\n" + loose_listing(ctx), n_about=R["about_items"], quote_rule=quote_rule,  # the items' blocks and the loose rows
                          about_ko=per_lang(R["about_chars"], "ko", 420), about_en=per_lang(R["about_words"], "en", 110),  # section limits
                          mot_ko=per_lang(R["motivation_chars"], "ko", 320), mot_en=per_lang(R["motivation_words"], "en", 85))  # motivation limits
@@ -986,7 +1004,7 @@ def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     view = item_view(dr, items)  # what the items say so far
     roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the contents and the glance
     printed = {it["role"] for it in items}  # the roles with a project on the resume: a career path has a station for these
-    prompt = prompt_text("write_deck", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
+    prompt = prompt_text("write_deck", target=target_text(posting, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
                          evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx), ko_style=ko_style(ctx.style),  # the items' blocks, the role heads and the loose rows
                          stat_ko=per_lang(R["stat_chars"], "ko", 9), stat_en=per_lang(R["stat_words"], "en", 3), stat_en_chars=R["stat_en_chars"],  # a tile's value
                          note_ko=per_lang(R["stat_note_chars"], "ko", 30), note_en=per_lang(R["stat_note_words"], "en", 9),  # the note under it
