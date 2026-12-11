@@ -335,7 +335,7 @@ async function getDoc(key, path, fam) {                                         
 // ---------------------------------------------------------------- words shared by several places
 
 const KIND = { role: "Employment", project: "Project", education: "Education", skill: "Skills", paper: "Paper", patent: "Patent",  // fact kinds; t() translates them
-  award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Stack",
+  award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Tools",
   competency: "Strength", about: "About me", motivation: "Motivation", typed: "Typed by you", profile: "Profile" };
 const STAGE = { preparing: "Preparing", submitted: "Submitted", interview: "Interview", result: "Result" };  // the tracker's columns
 function newestFirst(list) {                                                        // applications the newest first: by the day each was added, then by when on that day (one day's stood oldest first)

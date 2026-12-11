@@ -209,9 +209,12 @@ function agentPanel(sheet = false) {                                            
   const stats = a.state === "ready" || c.calls ? h("div", { class: "usage" },   // the day's requests, while it answers or once it has answered today (switched off since, they are still today's)
     h("div", { class: "usage-top" },
       h("span", { class: "stat" }, h("b", { text: String(c.calls || 0) }), h("span", { class: "k", text: t("Requests today") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Median response") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Time to first token") })),
-      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Tokens per second") }))),
+      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Median response") }))),
+    h("details", { class: "ag-more", open: UI.agentMore || null, ontoggle: (e) => { UI.agentMore = e.target.open; } },   // a developer's figures, folded: a person needs the two above; open stays open across redraws
+      h("summary", { text: t("Details") }),
+      h("div", { class: "usage-top" },
+        h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Time to first token") })),
+        h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Tokens per second") }))),
     (c.bars || []).length ? h("figure", { class: "ag-chart" },                       // the day's requests: waiting for the first token, then writing
       h("figcaption", { class: "ag-cap" }, h("span", { text: t("Each request today") }), h("span", { class: "ag-max", text: t("Longest {t}", { t: sec(longest) }) })),
       h("div", { class: "ag-bars", role: "img", "aria-label": t("{n} requests today, the longest {t}", { n: c.bars.length, t: sec(longest) }) },
@@ -221,7 +224,7 @@ function agentPanel(sheet = false) {                                            
       h("div", { class: "ag-key", "aria-hidden": "true" }, h("span", {}, h("i", { class: "wait" }), t("Until the first token")), h("span", {}, h("i", { class: "write" }), t("Writing")))) : null,
     h("p", { class: "usage-sub" },
       h("span", {}, t("In {i}, out {o} tokens", { i: kilo(c.tok_in), o: kilo(c.tok_out) })),
-      c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") })),
+      c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") }))),
     c.errors ? h("p", { class: "ag-err", text: t("{n} errors, last {code}", { n: c.errors, code: (c.last_error && (ERR_WORDS[c.last_error.code] ? t(ERR_WORDS[c.last_error.code]) : c.last_error.code)) || "" }) }) : null) : null;
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it

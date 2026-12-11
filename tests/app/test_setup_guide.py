@@ -390,6 +390,26 @@ class SetupGuide(unittest.TestCase):
         self.assertEqual([{"lang": "ko", "person": "engineer"}], sent)  # the one picked, in the page's language
         self.post("/api/v1/onboarding", {"done": False})  # the key recorded the first run: set back for the next test
 
+    def test_the_agent_card_folds_the_developers_figures(self):
+        # time to first token, tokens per second and dollars stood on Make for every person, as a developer reads them
+        def answered(st):  # an agent that answered three requests today (fictional figures)
+            st["agent"] = {"backend": "claude-code", "state": "ready", "email": "gildong.hong@example.com", "plan": "Pro", "found": [], "install": "", "signing_in": False}
+            st["settings"]["backend"] = "claude-code"
+            st["agent_calls"] = {"calls": 3, "median": 14.2, "ttft_avg": 2.1, "tps_avg": 75.0, "tok_in": 12000, "tok_out": 3000, "cost": 0.42, "errors": 0,
+                                 "bars": [{"sec": 10, "ttft": 2}, {"sec": 14, "ttft": 2}, {"sec": 20, "ttft": 3}]}
+        p = self.page(state=answered)
+        if p.evaluate(OPEN):
+            self.closed_by(p, "esc")
+        card = "#canvas .agentcard"
+        p.wait_for_selector(card + " .usage")
+        self.assertEqual(["Requests today", "Median response"], p.eval_on_selector_all(card + " .usage > .usage-top .k", "(e) => e.map((x) => x.textContent)"))  # in view
+        for words in ("Time to first token", "Tokens per second", "$0.42"):
+            self.assertFalse(p.get_by_text(words, exact=True).first.is_visible(), words)  # folded
+        p.click(card + " .ag-more > summary")
+        self.assertTrue(p.get_by_text("Time to first token", exact=True).first.is_visible())  # one key away
+        p.evaluate("render()")  # the next state's redraw
+        self.assertTrue(p.evaluate(f"document.querySelector('{card} .ag-more').open"))  # stays open
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -185,9 +185,9 @@ function viewMake(host) {                                                       
   const fixing = !!(done && done.querySelector && done.querySelector(".fixform"));    // its form to finish the PDFs is the main key then
   fill(host, heroCard(), chainCard(), r.state === "running" ? runBand(r) : null, activeStrip(), h("div", { class: "flow" },   // a run going: in sight under the chain
     // each column: its head, then its cards stacked at their own height (the heads share a row, so the first cards start on one line)
-    h("div", { class: "flow-col" }, colHead(1, t("Add your sources"), t("Nothing to type: the files are the input")), h("div", { class: "flow-cards" }, inCard(r.state === "running", !fixing), materialsCard())),
+    h("div", { class: "flow-col" }, colHead(1, t("Your files"), t("Your files are the input; add what no file says")), h("div", { class: "flow-cards" }, inCard(r.state === "running", !fixing), materialsCard())),
     // the run's card stands only while there is a run to show (an empty "waiting" card was one more block of words)
-    h("div", { class: "flow-col" }, colHead(2, t("Grounded writing"), t("Facts from your files, and sentences from those facts only")), h("div", { class: "flow-cards" }, agentPanel(),
+    h("div", { class: "flow-col" }, colHead(2, t("Writing from your files"), t("Facts from your files, and sentences from those facts only")), h("div", { class: "flow-cards" }, agentPanel(),
       r.state === "running" || r.state === "error" || (r.steps || []).length ? runPanel(r) : null)),
     h("div", { class: "flow-col" }, colHead(3, t("Finished documents"), t("Each sentence cites its source; the PDFs go to your Desktop")),
       h("div", { class: "flow-cards" }, done, runs.length > 1 ? olderRuns(runs.slice(1, 5)) : null))));
@@ -444,7 +444,7 @@ function inCard(running, lead = true) {                                         
   const sending = UI.sending;                                                       // files on their way to the server
   const zone = h("div", { class: "drop ai", role: "group", "aria-label": t("Add files or folders") },   // the files the agent reads: the rainbow rim
     icon("upload", 30), h("strong", { text: sending ? t("Sending {done} of {total} files…", sending) : t("Drop files or folders here") }),
-    h("span", { class: "hint", text: t("Old resumes, portfolios, notes about your work, pictures of pages, a posting's link") }),
+    h("span", { class: "hint", text: t("Old resumes, transcripts, certificates or licences, portfolios, notes, a posting's link") }),
     h("div", { class: "drop-keys" },
       h("button", { class: "btn" + (lead ? " primary" : ""), disabled: !!sending || null, onclick: () => $("filepick").click() }, icon("file"), t("Choose files")),
       h("button", { class: "btn", disabled: !!sending || null, onclick: () => $("folderpick").click() }, icon("folder"), t("Choose a folder"))));

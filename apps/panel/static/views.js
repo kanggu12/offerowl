@@ -119,7 +119,7 @@ function detailsSheet(d) {
     h("div", { class: "details-wrap" }, photoCell(),
       h("div", { class: "details" }, field("name", "Name", { auto: "name" }), field("email", "Email", { type: "email", auto: "email" }),
         field("name_en", "Name in English"), field("phone", "Phone", { type: "tel", auto: "tel" }),
-        rich("headline", "Headline: one line on what you build and run", 2), rich("intro", "Introduction", 4))));
+        rich("headline", "Headline: the work you do, in one line", 2), rich("intro", "Introduction", 4))));
 }
 const KIND_COLOR = { role: "var(--band-ink, var(--ink))", project: "var(--blue-bar)", education: "var(--green-bar)", skill: "var(--violet-bar)", layer: "var(--rose-bar)", competency: "var(--teal-bar)",   // a kind's colour, as its chip: the big kinds each their own
   paper: "var(--amber-bar)", patent: "var(--amber-bar)", award: "var(--amber-bar)", certificate: "var(--amber-bar)", card: "var(--orange-bar)", highlight: "var(--orange-bar)", about: "var(--orange-bar)",
@@ -211,7 +211,7 @@ function materialState(m) {                                                     
 }
 function dropZone(reading, lead = true) {                                           // the place to drop files (lead: its key is the view's main one)
   const z = h("div", { class: "drop ai", role: "group", "aria-label": t("Add files") },   // the files the agent reads: the rainbow rim
-    h("strong", { text: reading ? t("Reading your files…") : t("Drop your old resume, portfolio or notes here") }),
+    h("strong", { text: reading ? t("Reading your files…") : t("Drop your old resume, certificates or notes here") }),
     h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center" },
       h("button", { class: "btn" + (lead ? " primary" : ""), disabled: reading || null, onclick: () => $("filepick").click(), text: t("Choose files") }),
       ((S.facts && S.facts.counts && S.facts.counts.kept) || 0) ? null   // facts kept already: the example would only mix a fictional person into them
@@ -642,7 +642,7 @@ function docsPart(j, tk) {                                                      
     tk.state === "error" ? band(tk.error.code, { retry: () => tailorJob(j.id) }) : null,
     tk.state === "done" && tk.result && (tk.result.stopped || []).length ? band("agent_stopped", { retry: () => tailorJob(j.id) }) : null);  // part of it did not come back: the same band, with a retry
 }
-const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task before it to finish", writing_resume: "Writing the resume from your evidence", reviewing_depth: "Reviewing each project's depth", drawing_figures: "Drawing the figures from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
+const STEP_WORDS = { queued: "Starting", waiting_turn: "Waiting for the task before it to finish", writing_resume: "Writing the resume from your evidence", reviewing_depth: "Reviewing each item's depth", drawing_figures: "Drawing the figures from your evidence", analysis: "Ordering the resume for this job", asking_agent: "Asking the agent", matching_words: "Matching the posting by its words",  // what a running task is doing now
   typesetting_resume: "Typesetting the resume", writing_cover: "Writing the cover letter", typesetting_cover: "Typesetting the cover letter", interview_kit: "Making the interview questions",
   printing_deck: "Printing the portfolio deck", checking: "Checking the pages", previews: "Drawing the pages' pictures" };   // a build's last steps, said in the room its notes take (docs.js polishBand)
 // A long kit action (the map made again, scenes added, a kit carried, scripts asked of the agent) takes seconds: its key says
