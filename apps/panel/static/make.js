@@ -695,16 +695,6 @@ function emptyOut() {                                                           
     h("div", { class: "fill", "aria-hidden": "true" }),                                       // the key sits on the card's foot
     ownFacts() ? null : h("div", { class: "nextkeys" }, exampleKeys("example", task("autopilot").state === "running")));   // what comes out, before any file of one's own; not while a run reads the person's own
 }
-function madeWords() {                                                              // what a run makes, in one sentence: the setting's languages (none set: both), the deck unless it is off
-  const s = S.settings || {}, l = Array.isArray(s.langs) && s.langs.length ? s.langs : ["ko", "en"], deck = s.deck !== false;
-  const lang = l.length > 1 ? "both" : l[0];
-  return t({ "both|1": "A resume and a portfolio in Korean and English; with a posting, a cover letter and interview scripts too.",
-    "ko|1": "A resume and a portfolio in Korean; with a posting, a cover letter and interview scripts too.",
-    "en|1": "A resume and a portfolio in English; with a posting, a cover letter and interview scripts too.",
-    "both|0": "A resume in Korean and English; with a posting, a cover letter and interview scripts too.",
-    "ko|0": "A resume in Korean; with a posting, a cover letter and interview scripts too.",
-    "en|0": "A resume in English; with a posting, a cover letter and interview scripts too." }[`${lang}|${deck ? 1 : 0}`]);
-}
 function madeWords() {                                                              // what a run makes, as the person set it up
   const s = S.settings || {}, langs = (s.langs && s.langs.length ? s.langs : ["ko", "en"]), deck = s.deck !== false;   // both editions and a deck unless said otherwise
   const both = langs.length > 1, en = !both && langs[0] === "en";                  // the editions

@@ -126,7 +126,7 @@ function editionsBlock() {                                                      
     h("div", { class: "ed-flags" }, flag("photo", "Photo"), flag("about", "About me and motivation"), flag("service", "Military service")),
     pick("highlight", "Marked words", [["none", "Plain"], ["bold", "Bold"], ["yellow", "Yellow"]]),
     pick("max_pages", "Pages at most", [[1, "1 page"], [2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"]]),
-    pick("date_style", "Dates", [["2022.03", "2022.03"], ["Mar 2022", "Mar 2022"]]),
+    pick("date_style", "Date style", [["2022.03", "2022.03"], ["Mar 2022", "Mar 2022"]]),
     pick("paper", "Paper size", [["a4", "A4"], ["letter", "Letter"]])];
 }
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files

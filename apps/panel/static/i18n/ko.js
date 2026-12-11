@@ -1133,5 +1133,5 @@ CATALOGS.ko = {
   "A resume in Korean and English; with a posting, a cover letter and interview scripts too.": "한국어와 영어 이력서를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
   "A resume in English; with a posting, a cover letter and interview scripts too.": "영어 이력서를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
   "A resume in Korean; with a posting, a cover letter and interview scripts too.": "한국어 이력서를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
-  "Marked words": "강조 표시", "Plain": "표시 없음", "Bold": "굵게", "Yellow": "노란 칠", "Dates": "날짜 표기", "Paper size": "용지", "Letter": "레터", "1 page": "1쪽",
+  "Marked words": "강조 표시", "Plain": "표시 없음", "Bold": "굵게", "Yellow": "노란 칠", "Date style": "날짜 표기", "Paper size": "용지", "Letter": "레터", "1 page": "1쪽",
 };

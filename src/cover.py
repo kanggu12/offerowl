@@ -1130,7 +1130,7 @@ ROUTINE_LINE = re.compile(r"\bdegree\b|bachelor|master'?s|ph\.?\s?d|diploma|\b\d
                           r"학위|학사|석사|박사|\d+\s*년\s*이상|경력\s*\d+\s*년|자격증", re.I)
 # A licence a licensed field requires (a nurse's, an accountant's, a lawyer's): no paragraph of its own either, but the opening
 # names it once when the entries hold it, since it is the first thing such a reader checks
-LICENCE_LINE = re.compile(r"licen[cs]e|registered nurse|\bCPA\b|\bCFA\b|면허|회계사|세무사|변호사|약사|자격증|certif", re.I)
+REQUIRED_LICENCE = re.compile(r"licen[cs]e|registered nurse|\bCPA\b|\bCFA\b|면허|회계사|세무사|변호사|약사|자격증|certif", re.I)
 
 
 def partial_cover(lex: Lex, l: dict) -> float:
@@ -1659,7 +1659,7 @@ def paragraph_plan(plan: dict, U: dict, lex: Lex | None = None) -> list[dict]:
     pool = list(dict.fromkeys(plan.get("fit", []) + summary + heads + statements + used))  # the opening may cite all of them
     broad = [i for i in summary if i.startswith(("summary#l", "summary#h"))]  # the layers and highlights show the whole path through the stack
     licence = [l for l in plan["lines"] if l.get("kind") == "requirement" and l.get("ev") and l.get("strength") in ("strong", "weak")
-               and LICENCE_LINE.search(l["text"])]  # a licence the role requires and the entries hold: named once, in the opening
+               and REQUIRED_LICENCE.search(l["text"])]  # a licence the role requires and the entries hold: named once, in the opening
     pool = list(dict.fromkeys(pool + [e for l in licence for e in l["ev"]]))  # its evidence, which a sections row may be the only place of
     paras = [{"id": "p1", "kind": "opening", "lines": [], "pool": pool, "licence": [l["id"] for l in licence]}]  # the opening is always first
     if plan.get("motivation"):  # only when the posting said something about the company
