@@ -156,6 +156,7 @@ function layers(rows, W = FW, Ht = FH) {
 // Figure types: the three simple templates and the library (deck_figures.js)
 // The library's templates get the edition's language (legend words, defaults) and the project's name for cut notes
 let FIG_LANG = "ko";                                 // set by build() for the edition being drawn
+let FIG_BASE = null;                                 // the profile's folder, where a figure's picture named by a relative path starts (set by build())
 // The simple templates by name; each takes the figure and a canvas size
 const FIG = { flow: (f, w, ht) => flow(f.steps, w, ht), compare: (f, w, ht) => compare(f, w, ht), layers: (f, w, ht) => layers(f.rows, w, ht),
   // Every library template, with the edition, the cut list and the figure's name for notes
@@ -188,7 +189,7 @@ function autoPanels(list) {
     if (f0.type === "panels") { parts.push(...(f0.panels || [])); continue; }   // a composite gives its own panels: panels never nest
     const f = toLib(f0);                             // its library form
     if (!CH.DRAW[f.type]) { CUT.push(`figure '${boldOf(f.caption) || f.type}' did not fit on its slide (no panel form)`); continue; }   // a figure with none is reported and left out
-    parts.push({ title: boldOf(f.caption), mark: f.mark, note: f.note, figure: f });   // titled by its caption, with its mark and note
+    parts.push({ title: boldOf(f.caption), mark: f.mark, note: f.note, figure: f.note ? { ...f, note: "" } : f });   // titled by its caption, with its mark; its note closes the panel, printed once
   }
   parts.slice(4).forEach(p => CUT.push(`figure '${p.title || (p.figure || {}).type}' did not fit on its slide (four panels at most)`));   // what does not fit is said, never dropped silently
   const ok = parts.slice(0, 4);                      // four panels at most
@@ -196,6 +197,28 @@ function autoPanels(list) {
 }
 
 const LEFT = [];                                    // figures that found no place on their slide (written to <out>_deck.left.json, printed)
+
+// A figure with its pictures found where the profile names them (beside the profile, else in the repository), as absolute paths,
+// so every drawing of it reads the same files. A picture that is not there (deleted since the figure was drawn) takes its part out
+// and the cut notes say so, which the document check reports; a figure left with no picture is null. Other figures as they are
+function placed(f, where, base = FIG_BASE) {
+  if (!f || typeof f !== "object") return f;          // nothing to place
+  const at = file => CH.pictureAt(file, base);        // the picture's file, or null
+  const gone = file => CUT.push(`${where}: the picture '${String(file || "").split(/[\\/]/).pop()}' is not there, so its figure is left out`);   // its own name only, never a folder of this PC
+  if (f.type === "image") { const a = at(f.file); if (!a) { gone(f.file); return null; } return { ...f, file: a }; }   // one picture
+  if (f.type === "gallery") {                         // each picture of a gallery on its own
+    const kept = (f.items || []).map(it => (Array.isArray(it) ? { file: it[0], label: it[1], crop: it[2] } : { ...it }))   // [file, label, crop] or an object
+      .filter(it => { const a = at(it.file); if (!a) gone(it.file); else it.file = a; return !!a; });   // the ones that are there, with their paths
+    if (!kept.length) return null;                    // none left
+    if (kept.length === 1) { const { items: _items, ...rest } = f; return { ...rest, type: "image", file: kept[0].file, crop: kept[0].crop, note: kept[0].label }; }   // one left: a picture of its own
+    return { ...f, items: kept };                     // the rest, side by side
+  }
+  if (f.type === "panels") {                          // a composite: each panel's figure
+    const ps = (f.panels || []).map(pn => (pn && pn.figure ? (x => (x ? { ...pn, figure: x } : null))(placed(pn.figure, where, base)) : pn)).filter(Boolean);   // panels whose picture is gone go
+    return ps.length ? { ...f, panels: ps } : null;   // none left: no figure
+  }
+  return f;                                           // a figure without pictures
+}
 
 // The body's height on a project page: 528 px under a one-line lede (measured on rendered slides), less for every further lede line
 function bodyHeight(ledeText, lang) {
@@ -302,17 +325,19 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   const lang = cfg.lang || "ko";                     // the edition; Korean when the job does not say
   const prof = G.load(profilePath, lang, cfg);     // normalized profile for this language
   FIG_LANG = lang;                                   // the figures speak the edition's language
+  FIG_BASE = path.dirname(path.resolve(profilePath)); // a figure's picture named by a relative path is beside the profile
   const P = prof.person, S = prof.summary || {};     // the person and the summary block
   // The deck's fixed words in English
   const L = lang === "en" ? { ov: "Career at a glance", sk: "Skills", ph: "Phone", em: "Email", end: "END OF DOCUMENT", did: "What I did", contents: "Contents", more: "more in the resume" }
-                          : { ov: "경력 한눈에", sk: "보유기술", ph: "연락처", em: "이메일", end: "END OF DOCUMENT", did: "한 일", contents: "목차", more: "개는 이력서에" };   // and in Korean
+                          : { ov: "경력 한눈에", sk: "보유 역량", ph: "연락처", em: "이메일", end: "END OF DOCUMENT", did: "한 일", contents: "목차", more: "개는 이력서에" };   // and in Korean
   // Names: the English edition puts the English name first, the Korean edition the Korean name
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];
   const deck = new Deck({ title: P.name + " Portfolio", footer: N1 + "  " + (lang === "en" ? "Portfolio" : "포트폴리오"),   // the browser tab title and the footer line
-    theme: cfg.theme, lang, look: cfg.deckStyle,     // a theme file can recolor the deck, and the light deck changes its dark panels
+    theme: cfg.theme || "mono", lang, look: cfg.deckStyle,     // a theme file can recolor the deck, and the light deck changes its dark panels
     // The browser balances line ends, so a person's text leaves no one-word last lines.
     // A card head that wraps keeps its number badge on the first line (centered on the whole head it sat 9 px low, the probe's badge check)
-    css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" });
+    css: "p, li, .lede, .card p { text-wrap: pretty; } .card h3 { align-items: flex-start; } .card h3 .mk { margin-top: 1px; }" +
+      ({ bold: " mark { background: none; font-weight: 700; }", none: " mark { background: none; }" }[cfg.highlight] || "") });   // a marked phrase as the edition prints it (job.json highlight), as the resume does
   const eyebrow = (html, label) => html.replace("<!--EYEBROW-->", `<div class="eyebrow"><span>${esc(label)}</span></div>`);   // fills the eyebrow slot h.sec leaves in a title
   const order = cfg.projectOrder || [];             // the job's project order (the resume uses the same)
   const ordered = ps => [...(ps || [])].map((p, i) => [p, i]).sort((x, y) => {   // projects in the job's order, the rest after them in their own order
@@ -389,7 +414,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     if (lines(cap) > 18) said = () => "";            // still too long: the titles alone
     const items = r => {                             // the lines of one company's card
       const ps = listed(r);                          // its deck projects in the job's order
-      const shown = ps.slice(0, cap).map(p => `**${p.title}** ${said(p)}`.trim());   // each a bold title and what fits of its summary, highlight marks removed
+      const shown = ps.slice(0, cap).map(p => `${p.title ? `**${p.title}** ` : ""}${said(p)}`.trim());   // each a bold title and what fits of its summary, highlight marks removed (an item with no title, a role's own description, its words alone)
       return ps.length > cap ? [...shown, lang === "en" ? `+${ps.length - cap} ${L.more}` : `그 밖의 ${ps.length - cap}${L.more}`] : shown;   // a count of the rest in the edition's words
     };
     // The skills table keeps its first nine categories (the JD's focus first) with at most eight names each; the resume has them all
@@ -404,7 +429,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     for (const r of roles) {                         // one band of company facts per company
       const band = `<div class="band"><span class="name">${esc(r.org)}</span><span class="title">${esc(r.title || "")}</span>` +   // the company's name, title, place and period
         `<span class="place">${esc(r.place || "")}</span><span class="period">${esc(r.period)}</span></div>`;   // the band's second half
-      for (const p of ordered(r.projects).filter(p => p.figure && FIG[p.figure.type] && p.deck !== false))   // projects with a figure
+      for (const p of ordered(r.projects).filter(p => p.figure && FIG[p.figure.type] && p.deck !== false).map(p => ({ ...p, figure: placed(p.figure, `project '${p.title}' figure`) })).filter(p => p.figure))   // projects with a figure, its pictures found
         deck.add({ company: r.org, part: r.org, kind: "project", project: p.id || null },   // a project slide counted for its company; its project for a talk that shows it
           eyebrow(h.sec(p.title + (p.period ? "  " + p.period : ""), "PROJECT"), r.org), band,   // the project title with its period, the company as eyebrow, the band
           p.summary ? lede(p.summary) : "",          // the summary as the lede
@@ -497,7 +522,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
     // column holds the cards and, when the cards leave room, a side figure; figures that find no room join the main figure as panels.
     // Without cards, what I did sits beside the figure (split-46). Card numbers (the third element, or mark) pair cards with figure parts
     const pageBody = (p, pg, where) => {
-      const figs = [].concat(pg.figure ? [pg.figure] : [], pg.figures || []).filter(f => f && FIG[f.type]);   // known figure types only
+      const figs = [].concat(pg.figure ? [pg.figure] : [], pg.figures || []).filter(f => f && FIG[f.type]).map(f => placed(f, where)).filter(Boolean);   // known figure types only, their pictures found
       figs.forEach((f, i) => checkFigure(f, `${where} ${i + 1}`));   // bad data stops the build with the project named
       // Cards as { t, b, no } from lists or objects
       const given = (pg.cards || []).map(c => (Array.isArray(c) ? { t: c[0], b: c[1], no: c[2] } : { t: c.head || c.title, b: c.text || c.body, no: c.mark }));
@@ -531,7 +556,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
             const g = toLib(f);                      // its library form
             // Panels never nest: a composite gives its own panels, any other figure is one panel titled by its caption
             const parts = g.type === "panels" ? (g.panels || []) : [{ title: boldOf(f.caption), mark: f.mark, figure: g }];
-            const base = main.type === "panels" ? main.panels : CH.DRAW[toLib(main).type] ? [{ title: boldOf(main.caption), mark: main.mark, note: main.note, figure: toLib(main) }] : null;   // the main figure's panels
+            const base = main.type === "panels" ? main.panels : CH.DRAW[toLib(main).type] ? [{ title: boldOf(main.caption), mark: main.mark, note: main.note, figure: main.note ? { ...toLib(main), note: "" } : toLib(main) }] : null;   // the main figure's panels; its note closes its panel, printed once
             let next = null;                         // the main figure with this one added
             if (base && parts.length && parts.every(x => x && x.figure && CH.DRAW[x.figure.type] && x.figure.type !== "panels") && base.length + parts.length <= 4) {   // four panels at most
               const all = [...base, ...parts];       // the panels so far and these
@@ -618,7 +643,7 @@ function build(profilePath, cfg = {}) {              // one deck from a profile 
   return n;                                          // the slide count
 }
 
-module.exports = { build, timeline, flow, compare, layers, FIG, rooms, ownCards, wideLayout, fullCanvas };   // the deck, its simple templates, the room estimate and the rules of a project page
+module.exports = { build, timeline, flow, compare, layers, FIG, rooms, ownCards, wideLayout, fullCanvas, placed, autoPanels, CUT };   // the deck, its simple templates, the room estimate, the rules of a project page and its cut notes
 // The side room of every deck project page (a project id to one height per page), for src/figure_draft.py: its review draws a side
 // figure at the room the cards leave, so a figure it accepts fits where the deck puts it
 function rooms(profilePath, lang) {

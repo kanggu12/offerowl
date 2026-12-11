@@ -1,9 +1,8 @@
 {
- "_comment": "Example style pack for cover letters. banned_chars and banned_patterns work as in every style pack; the cover object holds the options only letters use (docs/DOCUMENTS.md).",
+ "_comment": "Example style pack for cover letters. banned_chars works as in every style pack, and the default pack's patterns lie under it; the cover object holds the options only letters use (docs/DOCUMENTS.md).",
  "banned_chars": "—",
- "banned_patterns": [],
  "cover": {
-  "numbers": "forbid",
+  "numbers": "evidence",
   "banned_words": [
    "passionate",
    "synergy",

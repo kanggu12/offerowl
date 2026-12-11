@@ -1,0 +1,16 @@
+{
+ "name": "education",
+ "bridge": {
+  "teacher": "교사 강사", "teaching": "수업 교육 강의", "teach": "가르치 수업", "lecture": "강의", "lectures": "강의", "curriculum": "교육과정 커리큘럼",
+  "lesson": "수업", "lessons": "수업", "classroom": "교실 학급", "student": "학생", "students": "학생", "learner": "학습자",
+  "learners": "학습자", "tutoring": "과외 튜터링", "coaching": "코칭 지도", "counseling": "상담", "assessment": "평가", "grading": "채점 평가",
+  "instruction": "수업 교수", "instructional": "교수 교육", "syllabus": "강의계획서", "parents": "학부모", "admissions": "입학", "e-learning": "이러닝 온라인 교육"
+ },
+ "tools": ["moodle", "padlet", "kahoot"],
+ "translit": {"moodle": "무들", "padlet": "패들렛", "kahoot": "카훗"},
+ "areas": [
+  {"name": "Teaching & instruction", "words": ["teach", "lesson", "lecture", "classroom", "instruction", "tutor", "수업", "강의", "교수", "학급", "교실", "지도"]},
+  {"name": "Curriculum & assessment", "words": ["curriculum", "syllabus", "assessment", "grading", "learning outcome", "lesson plan", "교육과정", "커리큘럼", "평가", "채점", "교안"]},
+  {"name": "Students & counseling", "words": ["student", "learner", "counsel", "advising", "parent", "admission", "학생", "학습자", "상담", "진로", "학부모", "입학"]}
+ ]
+}

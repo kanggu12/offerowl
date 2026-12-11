@@ -116,8 +116,8 @@ const UI = {                                                                    
   doc: "resume",                                                                    // the canvas's document: resume, cover, deck
   mode: "live",                                                                     // live (the canvas) or typeset (the PDF's pages)
   docLang: localStore("offerowl-doclang") || null,                                   // the document's language (null: the profile's own)
-  theme: localStore("offerowl-doctheme") || "navy",                                 // the resume's colour pack
-  maxPages: Number(localStore("offerowl-maxpages") || 3),                           // the page limit
+  theme: localStore("offerowl-doctheme") || "mono",                                 // the resume's colour pack, until the server's (settings doc_theme) arrives
+  maxPages: Number(localStore("offerowl-maxpages")) || null,                        // the page limit picked in this browser; none: each edition's own
   maxPagesChosen: localStore("offerowl-maxpages") !== null,                          // picked in this browser; else an edition made before keeps its own limit
   changesOpen: null,                                                                // the edition whose picture of changed pages is open ("<id>|<lang>", docs.js changesBand)
   cover: localStore("offerowl-cover") !== "0",                                      // tailoring writes the cover letter too
@@ -335,7 +335,7 @@ async function getDoc(key, path, fam) {                                         
 // ---------------------------------------------------------------- words shared by several places
 
 const KIND = { role: "Employment", project: "Project", education: "Education", skill: "Skills", paper: "Paper", patent: "Patent",  // fact kinds; t() translates them
-  award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Stack",
+  award: "Award", certificate: "Certificate", other: "Other", card: "Overview", highlight: "Key project", layer: "Tools",
   competency: "Strength", about: "About me", motivation: "Motivation", typed: "Typed by you", profile: "Profile" };
 const STAGE = { preparing: "Preparing", submitted: "Submitted", interview: "Interview", result: "Result" };  // the tracker's columns
 function newestFirst(list) {                                                        // applications the newest first: by the day each was added, then by when on that day (one day's stood oldest first)
@@ -345,7 +345,7 @@ function newestFirst(list) {                                                    
 const RATING = { strong: "Met", weak: "In part", none: "Not met" };                 // how well a posting line is covered: the words Insights uses
 const RATING_CLS = { strong: "rate strong", weak: "rate weak", none: "rate none", draft: "ai" };   // its lamp: met, in part, not met, as the figures colour them
 const CATEGORY = { asked: "Asked before", posting: "Posting lines", resume: "Resume lines", portfolio: "Portfolio pages", term: "Terms", behavioral: "Behavioral",  // the question map's kinds
-  company: "Company", opening: "Opening", scenario: "Scenarios", technical: "Technical questions" };
+  company: "Company", opening: "Opening", scenario: "Situations", case: "Case questions", technical: "Job knowledge", logistics: "Pay and timing", offer: "After the offer" };
 const AGENT_NAME = { "claude-code": "Claude Code", codex: "Codex", "openai-compat": "Local model", none: "No agent", standin: "Stand-in", auto: "AI agent" };  // names a person knows; "auto" is the card while "Find it automatically" has found none
 const AGENT_CHOICES = [["auto", "Find it automatically"], ["claude-code", "Claude Code"], ["codex", "Codex"], ["openai-compat", "Local model"], ["none", "Off"]];   // the settings menu's and the guide's list; no agent reads as the state it leaves, the card's own word
 const VIEWS = [["make", "Make"], ["profile", "Profile"], ["jobs", "Applications"], ["documents", "Documents"], ["insights", "Insights"], ["library", "Library"]];   // an application holds its fit, questions, interview and progress  // the navigation, in order: making first
@@ -360,6 +360,9 @@ const edition = () => job() || named() || S.general || null;                    
 const sentAway = () => !!(job() && job().locked);                                   // the job in view was submitted and locked: its documents stay as they went
 const task = (key) => (S.tasks || {})[key] || {};                                   // one task's state
 const docLang = () => UI.docLang || (typeof job === "function" && job() && job().locked && job().locked.lang) || S.profile_lang || "ko";   // the document's language: chosen, else what a submitted application went out in
+const pagesAsked = () => (UI.maxPagesChosen && UI.maxPages) || null;               // the page limit sent with a build: the one picked in this browser, else none (each edition's own, src/market.py)
+const lookOf = (lang) => (S.looks && S.looks[lang]) || {};                          // what an edition prints now: the market's defaults with the person's choices (state "looks")
+const markCls = () => ({ none: "hl hl-none", bold: "hl hl-bold" })[lookOf(S.profile_lang || "ko").highlight] || "hl";   // marked words drawn as the profile's edition prints them
 const taskMarks = () => Object.entries(S.tasks || {}).map(([k, v]) => [k, Object.entries(v || {}).filter(([f]) => f !== "t")]);   // the tasks without their clocks
 const rev = () => [S.history, S.undo_id, (S.facts || {}).counts && JSON.stringify(S.facts.counts), (S.facts || {}).rev,  // what changes when the profile changes (rev: any fact's rows; undo_id: a new or rewritten step)
   JSON.stringify((S.jobs || []).map((j) => [j.id, j.plan && j.plan.at, j.plan && (j.plan.projectOrder || []).join(), j.kit])),
@@ -384,6 +387,7 @@ function errorInfo(code, ctx = {}) {                                            
     name_missing: { msg: t("Your name is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     email_missing: { msg: t("Your email address is missing."), fix: t("Fill in your details"), go: () => go("profile") },
     no_roles: { msg: t("Keep at least one job you held."), fix: t("Open your profile"), go: () => go("profile") },
+    no_record: { msg: t("Add a resume, a transcript, project or activity notes."), fix: t("Open your profile"), go: () => go("profile") },   // no role, school, project or activity kept yet
     engine_not_ready: { msg: t("The typesetting tools are not installed yet."), fix: t("Install them"), go: () => act("/api/v1/engine/setup", {}) },
     renderer_missing: { msg: (S.engine_needs || []).length ? t("Making PDFs needs Docker on this PC. Without it they need: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) })
       : t("Making PDFs needs Docker on this PC for now. The live canvas shows the same document."), fix: t("Get Docker"), href: "https://docs.docker.com/get-docker/" },
@@ -391,6 +395,7 @@ function errorInfo(code, ctx = {}) {                                            
     locked: { msg: t("This sentence is locked. Unlock it to change it."), fix: null },
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },
+    no_answers: { msg: t("No question has an answer yet, so there is nothing to send."), fix: null },   // 0.17.0: the answers' mail is set from them
     build_failed: { msg: t("The documents could not be made.") + (buildCause(ctx.detail) ? " " + buildCause(ctx.detail) : ""), hover: ctx.detail || null, fix: t("Try again"), go: ctx.retry },   // a known cause in words; the engine's own on hover
     blind_table: { msg: t("Your table for the blind edition cannot be read. Pick it again in the inspector's Style tab."), fix: t("Open the Style tab"),   // a table changed by hand since it was kept
       go: () => { UI.tab = "style"; UI.drawer = true; render(); } },
@@ -493,8 +498,21 @@ function errorText(e) {                                                         
     bad_ids: t("Those questions are not in the question map any more. Open the interview kit again."),   // scripts asked for by the map's ids
     deck_max_mb: t("A portfolio's size limit is a number of megabytes above 0, up to 1000."),
     llm_url: t("The local server's address starts with http:// or https://."),
-    too_long: t("That is too long to send at once. Shorten it and try again.") };
-  if (words[what]) return words[what];                                              // a known refusal
+    too_long: t("That is too long to send at once. Shorten it and try again."),
+    // 0.17.0: the editions a run makes, and the fictional person "Try an example" reads
+    langs: t("The documents are made in Korean, English or both."),               // a stale page's choice of editions
+    person: t("That example person is not in the list any more. Open the page again."),   // an id the server's people.json no longer has
+    // 0.17.0: a posting or an offer letter brought in as a file, the offer's terms and the mails (apps/api/services/applications)
+    file_kind: t("Use a picture, a PDF, or a Word, HWP or HWPX file."),
+    file_empty: t("That file has no text Offerowl can read. Paste its text instead."),
+    hwp_office: t("Reading an HWP file needs LibreOffice on this PC. Save it as HWPX or PDF, or paste its text."),
+    hwp_unreadable: t("LibreOffice could not read that HWP file. Save it as HWPX or PDF, or paste its text."),
+    offer: t("Those terms could not be kept. Open the application again."),
+    offer_long: t("A term holds up to 300 characters and the notes up to 2,000, so it was not saved."),
+    mail: t("That mail is not there any more. Draft it again."), mail_kind: t("That kind of mail is not offered."),
+    mail_long: t("A subject holds up to 200 characters and a mail up to 12,000, so it was not saved."),
+    mail_needs_attention: t("The mail still needs your fix. Its problems are under it.") };
+  if (words[what]) return words[what];                                            // a known refusal
   if (e.status >= 400 && e.status < 500 && what !== "bad_request") return t("That could not be done. Open the page again and try once more.");   // a refusal with no words of its own: never "a problem on this PC"
   return errorInfo(e.message === "bad_request" ? "unexpected" : e.message).msg;    // the general words
 }
@@ -757,7 +775,7 @@ function focusSheet(sel) {                                                      
 // agent), the band shows only while it holds; any other code is the last try's own reason and stays until the next try
 function causeHolds(code) {
   if (["name_missing", "email_missing"].includes(code)) return (S.problems || []).includes(code);   // the person's details, one for every edition, as they are now
-  if (code === "no_roles") { const ed = typeof edition === "function" ? edition() : null;   // the roles: the profile's, unless the edition in view has words of its own
+  if (code === "no_roles" || code === "no_record") { const ed = typeof edition === "function" ? edition() : null;   // the record: the profile's, unless the edition in view has words of its own
     return ed && (ed.own || []).length ? true : (S.problems || []).includes(code); }
   if (["engine_not_ready", "renderer_missing", "browser_missing"].includes(code)) return !!S.engine;   // the typesetting tools as they are now
   if (["agent_unavailable", "needs_agent"].includes(code)) return !agentOn();       // the agent as it is now

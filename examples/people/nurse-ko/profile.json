@@ -1,0 +1,117 @@
+{
+ "schema": "resume-profile/0.1",
+ "_comment": "A fictional ward and intensive-care nurse moving to another hospital: a licence and life-support certificates matter more than a portfolio. sources/ holds the files such a person brings. No real person, hospital or school; the figures are made up for the example.",
+ "person": {
+  "name": "최가람",
+  "name_en": "Garam Choi",
+  "email": "garam.choi@example.com",
+  "phone": "010-0000-0002",
+  "location": "경기 성남",
+  "tagline": "REGISTERED NURSE, ICU"
+ },
+ "summary": {
+  "headline": "내과 병동과 내과계 중환자실에서 일한 간호사, CRRT와 인공호흡기 환자 간호",
+  "intro": {
+   "ko": "내과 병동에서 낙상 예방과 신규 간호사 교육을 맡았다. 지금은 내과계 중환자실에서 CRRT와 인공호흡기 환자를 간호한다. 장비가 바뀔 때 알람 대응 순서를 한 장으로 정리해 교육에 썼다."
+  }
+ },
+ "roles": [
+  {
+   "key": "dara",
+   "type": "full-time",
+   "org": "다라의료원",
+   "title": "간호사",
+   "dept": "내과계 중환자실",
+   "place": "경기 성남",
+   "start": "2023.03",
+   "end": null,
+   "projects": [
+    {
+     "id": "dara-1",
+     "title": "CRRT 장비 교체 뒤 알람 대응 교육 자료 정리",
+     "period": "2024.04 ~ 2024.06",
+     "signature": true,
+     "summary": "CRRT 장비가 새 모델로 바뀐 뒤 같은 알람에도 간호사마다 대응 순서가 달랐다. 두꺼운 제조사 설명서 대신 병동에서 실제로 자주 난 알람 6종의 확인 순서를 한 장으로 정리했다. 교육 뒤 석 달 동안 알람 때문에 20분 넘게 이어진 ==치료 중단이 9건에서 2건으로 줄었다==.",
+     "points": [
+      "두 달치 알람 기록에서 빈도가 높은 6종을 고르고 신장내과 전담 간호사와 순서를 함께 검토했다",
+      "장비 옆에 붙일 수 있게 한 장으로 만들고 근무조별 15분 교육을 세 번 진행했다",
+      "정리한 한 장은 병동 교육 자료에 들어가 이후 입사한 간호사 교육에도 쓰인다"
+     ]
+    },
+    {
+     "id": "dara-2",
+     "title": "인공호흡기 환자 구강 간호 순서 정비",
+     "period": "2023.09 ~ 2023.12",
+     "summary": "야간에는 간호사 1명이 중환자 2명을 보며 구강 간호 시간이 근무조마다 달랐다. 수간호사와 함께 투약 시간에 맞춘 구강 간호 시간표를 제안해 ==병동 표준 간호 순서에 들어갔다==.",
+     "points": [
+      "수간호사와 함께 제안하면서 시간표 초안과 근무조별 시범 적용 기록을 맡았다"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "ganada",
+   "type": "full-time",
+   "org": "가나대학교병원",
+   "title": "간호사",
+   "dept": "내과 병동",
+   "place": "서울",
+   "start": "2019.03",
+   "end": "2023.02",
+   "projects": [
+    {
+     "id": "ganada-1",
+     "title": "인수인계 양식에 낙상 위험 칸 추가",
+     "period": "2021.05 ~ 2021.08",
+     "summary": "환자 40명을 간호사 세 명이 보는 야간에 낙상 위험 평가가 교대 때 빠지곤 했다. 평가표를 늘리는 대신 인수인계 양식에 위험 환자 표시 칸을 넣자고 병동 QI 회의에 제안했다. 다음 분기 ==낙상 보고가 5건에서 2건으로 줄었다==.",
+     "points": [
+      "칸이 생긴 뒤 야간 첫 순회는 위험 환자의 침대 난간과 호출 벨부터 확인하는 순서로 고정되었다",
+      "제안은 병동 QI 담당 간호사와 함께 했다"
+     ]
+    },
+    {
+     "id": "ganada-2",
+     "title": "신규 간호사 프리셉터",
+     "period": "2021.03 ~ 2023.02",
+     "summary": "교육 기간 8주 가운데 함께 근무하는 날이 절반이 안 되었다. 체크리스트를 근무 일정에 맞춰 주차별로 나눴다. 지도한 ==신규 간호사 4명 모두 예정대로 독립 근무에 들어갔다==."
+    }
+   ]
+  }
+ ],
+ "education": [
+  {
+   "school": "사아대학교",
+   "major": "간호학",
+   "degree": "학사",
+   "start": "2015.03",
+   "end": "2019.02",
+   "gpa": "3.91/4.5"
+  }
+ ],
+ "skills": [
+  {"category": "임상", "items": ["중환자 간호", "CRRT", "인공호흡기 환자 간호", "중심정맥관 관리"]},
+  {"category": "업무", "items": ["전자의무기록", "근무조 인수인계", "신규 간호사 교육"]}
+ ],
+ "sections": [
+  {"title": "면허", "kind": "licence", "items": ["간호사 면허, 보건복지부, 2019.02"]},
+  {"title": "자격증", "kind": "certificate", "items": ["BLS Provider, 2024.05", "ACLS Provider, 2024.06"]},
+  {"title": "교육 이수", "kind": "training", "items": ["중환자 간호 실무 교육 40시간, 다라의료원, 2023.05"]}
+ ],
+ "competencies": [
+  {"name": "중환자 간호", "text": "CRRT와 기계환기 중인 환자를 간호하고 장비 알람에 정해진 순서로 대응한다", "evidence": ["dara-1", "dara-2"]},
+  {"name": "환자 안전", "text": "교대 때 빠지는 확인을 기록 칸과 순서로 막는다", "evidence": ["ganada-1", "dara-2"]},
+  {"name": "교육", "text": "새로 들어온 동료를 근무 일정에 맞춘 계획으로 가르친다", "evidence": ["ganada-2", "dara-1"]}
+ ],
+ "about": [
+  ["확인 순서를 남기는 간호", "바쁜 근무에서 빠지기 쉬운 확인은 한 사람의 주의보다 양식과 순서로 지킵니다. 낙상 위험 칸과 CRRT 알람 대응표도 그렇게 만들었습니다."]
+ ],
+ "motivation": "중환자실에서 쌓은 CRRT와 인공호흡기 간호 경험을 신장내과 중환자 간호에서 이어 가고 싶어 지원했습니다.",
+ "preferences": {
+  "salary": {"min": 52000000, "max": 58000000, "currency": "KRW", "basis": "year"},
+  "start": "2027.02",
+  "notice": "1개월",
+  "work_authorization": "",
+  "locations": ["서울", "경기"],
+  "remote": "onsite"
+ }
+}

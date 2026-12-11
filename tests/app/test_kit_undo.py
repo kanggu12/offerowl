@@ -168,6 +168,7 @@ class TestKitUndo(PanelCase):
         self.assertEqual("en", json.loads((iv / "kit.json").read_text(encoding="utf-8"))["ui"])  # still the map's language
         after, _ = self.plan()
         self.assertEqual(len(json.loads(plan)["questions"]), len(json.loads(after)["questions"]))  # the same questions, now with a scene beside them
+        self.assertEqual([r["text"] for r in json.loads(plan)["questions"]], [r["text"] for r in json.loads(after)["questions"]])  # in the same words: a kit made in English for a Korean posting was a Korean map until its first scene
 
     def test_g_a_file_of_too_many_scenes_or_too_long_a_scene_is_refused_at_once(self):
         """A file of 2,000 scenes held the upload 17 s, renumbered every one and named all 2,000 in the note; a scene of 2 MB

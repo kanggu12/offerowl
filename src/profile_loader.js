@@ -13,6 +13,26 @@ const fs = require("fs");     // read the profile and probe asset files
 const path = require("path"); // resolve asset paths next to the profile
 
 const LANGS = ["ko", "en"];   // the languages a language pair may hold
+// A role's type (roles[].type, src/record.py ROLE_TYPES): full-time when the profile says nothing. Only employment counts toward a
+// career's length, its total and the time printed beside each job; an internship, freelance work and volunteering print under
+// their own names
+const ROLE_TYPES = ["full-time", "part-time", "contract", "intern", "freelance", "volunteer"];
+const EMPLOYED = ["full-time", "part-time", "contract"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];   // a year and month as an English resume writes it
+function roleType(r) { const t = String((r && r.type) || "").toLowerCase(); return ROLE_TYPES.includes(t) ? t : "full-time"; }
+// A list's kind (sections[].kind), else read from its title: a profile written before lists had kinds names them in words
+function sectionKind(s) {
+  if (s && s.kind) return s.kind;                                        // as written
+  const t = String((s && (s.title_en || s.title)) || "") + " " + String((s && s.title) || "");   // its names
+  if (/활동|activit/i.test(t)) return "activity";
+  if (/봉사|volunteer/i.test(t)) return "volunteer";
+  if (/면허|licen/i.test(t)) return "licence";
+  if (/자격|certif/i.test(t)) return "certificate";
+  if (/어학|외국어|language/i.test(t)) return "language";
+  if (/교육|이수|training|course/i.test(t)) return "training";
+  if (/수상|award|honou?r/i.test(t)) return "award";
+  return "other";
+}
 
 // True when v is a language pair: a plain object whose keys are all language codes (at least one).
 // Objects that merely contain a ko or en key next to other keys (a ledger's career block) are not pairs.
@@ -78,9 +98,16 @@ function normSide(s, prevYear, firstHadDay) {
   return { text: t, year: prevYear, day: false };                        // anything else is shown as written
 }
 
+// A normalized year and month in the edition's date style: '2022.03' as written, or 'Mar 2022' (an English resume's way).
+// Anything else (a bare year, words) stays as it is
+function styleDate(text, style) {
+  const m = style === "Mar 2022" && String(text).match(/^((?:19|20)\d{2})\.(\d{2})$/);   // a year and a month
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${MONTHS[+m[2] - 1]} ${m[1]}` : text;
+}
+
 // Normalize a period string like '26.04 ~ 26.06' or '2023.08' and join with the language's range mark
-// (Korean '~', English '-')
-function normPeriod(p, lang) {
+// (Korean '~', English '-'), each side in the edition's date style
+function normPeriod(p, lang, style) {
   if (!p) return "";                                                     // no period
   if (/,/.test(String(p))) return String(p);                             // several ranges are already written out; keep them as given
   const parts = String(p).split(/\s*[~–—]\s*|\s+-\s+/);       // split on the range mark
@@ -88,14 +115,42 @@ function normPeriod(p, lang) {
   const out = [a.text];                                                  // normalized sides
   if (parts.length > 1) out.push(normSide(parts[1], a.year, a.day).text);   // second side may inherit the year
   if (out.length === 2 && out[0] === out[1]) out.pop();                  // '2026.05 ~ 2026.05' reads as one month
-  return out.join(lang === "en" ? " - " : " ~ ");                        // the edition's range mark
+  return out.map(x => styleDate(x, style)).join(lang === "en" ? " - " : " ~ ");   // the edition's range mark
 }
 
 // A role or education period from start and end: end null means ongoing ('재직 중' or 'Present'), an empty or missing end means unknown
-function periodOf(start, end, lang, nowWord) {
+function periodOf(start, end, lang, nowWord, style) {
   if (!start) return "";                                                 // nothing known
   const mark = lang === "en" ? " - " : " ~ ";                            // range mark of the edition
-  return (normSide(start).text + mark + (end === null ? nowWord : end ? normSide(end).text : "")).trimEnd();   // an open end reads '2023.03 ~'
+  return (styleDate(normSide(start).text, style) + mark + (end === null ? nowWord : end ? styleDate(normSide(end).text, style) : "")).trimEnd();   // an open end reads '2023.03 ~'
+}
+
+// The months of employment, two jobs held at once counted once: the roles that count (EMPLOYED) with a known length
+function employedMonths(roles) {
+  const now = new Date(), here = now.getFullYear() * 12 + now.getMonth();   // this month, for an ongoing job
+  const spans = roles.filter(r => EMPLOYED.includes(r.type) && r.months).map(r => {   // [first month, last month]
+    const a = Math.round(ym(r.start) * 12);                              // its first month
+    return [a, r.end === null ? here : Math.round(ym(r.end) * 12)];       // its last, or this month
+  }).sort((x, y) => x[0] - y[0]);                                        // by their start
+  let total = 0, end = -Infinity;                                        // months counted; the last month counted so far
+  for (const [a, b] of spans) {                                          // in order
+    if (a <= end) { if (b > end) { total += b - end; end = b; } continue; }   // only the months after what is counted
+    total += b - a + 1; end = b;                                         // both ends counted
+  }
+  return total;
+}
+
+// The span of a role's projects, for a role whose own dates are unknown (one made from a project's fact): '2024.03 ~ 2024.09'
+function projectsSpan(projects, lang, style) {
+  const sides = [];                                                      // every dated side of every project
+  for (const p of projects) for (const s of String(p.rawPeriod || "").split(/\s*[~–—]\s*|\s+-\s+/)) {
+    const v = ym(normSide(s).text);                                      // a year and month, read
+    if (Number.isFinite(v)) sides.push([v, normSide(s).text]);
+  }
+  if (!sides.length) return "";                                          // no project says when
+  sides.sort((x, y) => x[0] - y[0]);                                     // earliest first
+  const [a, b] = [sides[0][1], sides[sides.length - 1][1]];              // the first and the last
+  return a === b ? styleDate(a, style) : styleDate(a, style) + (lang === "en" ? " - " : " ~ ") + styleDate(b, style);
 }
 
 // Resolve an asset path written in the profile: absolute, next to the profile, or under the repository root
@@ -181,7 +236,8 @@ function load(profilePath, lang = "ko", cfg = {}) {
   // Person: name and contacts. The ledger form keeps LinkedIn and Scholar as separate keys; they become links
   const P0 = pickDeep(raw.person || {}, lang, "person");
   const nm = cleanName(P0.name, P0.name_en);
-  const links = [...(P0.links || [])];                                   // [label, shown text, address]
+  const WEB = { ko: "웹", en: "Web" };                                    // a page of the person's own on no named site (src/review.py link_of), named in the edition's language
+  const links = (P0.links || []).map(l => Array.isArray(l) && ["web", "Web", "웹"].includes(l[0]) ? [WEB[lang] || WEB.en, ...l.slice(1)] : l);   // [label, shown text, address]
   for (const [k, label] of [["linkedin", "LinkedIn"], ["github", "GitHub"], ["scholar", "Scholar"], ["homepage", "Web"]])
     if (P0[k] && !links.some(l => l[0] === label)) links.push([label, String(P0[k]).replace(/^https?:\/\/(www\.)?/, ""), P0[k]]);
   const person = { ...P0, ...nm, links };
@@ -202,11 +258,13 @@ function load(profilePath, lang = "ko", cfg = {}) {
     const months = monthsBetween(start, end);                            // inclusive tenure in months
     const projects = (r0.projects || []).filter(p0 => !p0.lang || p0.lang === lang).map((p0, pi) => {   // a project written for one language prints in that edition only
       const p = pickDeep(p0, lang, `roles[${ri}].projects[${pi}]`);      // the project's text fields
-      return { ...p, id: p.id || `${key}-${pi + 1}`, period: normPeriod(p.period, lang),   // periods read the same everywhere
+      return { ...p, id: p.id || `${key}-${pi + 1}`, period: normPeriod(p.period, lang, cfg.dateStyle), rawPeriod: p.period || "",   // periods read the same everywhere
         logo: p0.logo ? logoSpec(p0.logo, null, assets, dir) : null };   // a client logo for the deck's title plate
     });
+    const type = roleType(r0);                                           // what kind of work it was
+    const counts = EMPLOYED.includes(type);                              // employment: its time is printed and counted
     return {
-      ...r, key, start, end, months,
+      ...r, key, start, end, months, type,
       org: r.org || cl.name || r.heading || key,                         // the shown company name
       short: r.short || cl.short || r.org || cl.name || key,             // a short name for evidence, rails and timeline
       title: r.title || cl.role || c.title || "",                        // the role shown in tables and bands
@@ -216,8 +274,8 @@ function load(profilePath, lang = "ko", cfg = {}) {
       chart: r.chart || (cfg.titleView === "full" && full.chart) || cl.chart || r.title || cl.role || "",   // the timeline's sub label (cfg.titleView "full" reads the long one)
       badge: "badge" in r ? (r.badge || "") : cl.badge || "",            // a small mark next to the name (co-founder and the like); an empty one written in the profile hides the career's
       note: r.note || "",                                                // a grey second line under the name in the career table
-      period: periodOf(start, end, lang, nowWord),                       // the shown period
-      tenure: cfg.tenure === false ? "" : tenureText(months, lang),      // the shown tenure
+      period: periodOf(start, end, lang, nowWord, cfg.dateStyle) || projectsSpan(projects, lang, cfg.dateStyle),   // the shown period; a role made from a project's fact has its projects' span
+      tenure: cfg.tenure === false || !counts ? "" : tenureText(months, lang),   // the shown tenure: employment only
       logo: logoSpec(r0.logo, key, assets, dir),                         // the company logo (image or monogram)
       logoId: "role_" + String(key).replace(/[^\w-]/g, "_"),            // the tile name overview_figures.py writes
       projects,
@@ -226,9 +284,18 @@ function load(profilePath, lang = "ko", cfg = {}) {
   // Newest first (by start); equal starts keep the written order
   roles.sort((a, b) => (ym(b.start) || 0) - (ym(a.start) || 0));
 
+  // Work outside employment (projects[]): a study, club, bootcamp, personal or freelance project, printed as Projects and never in
+  // the career table or its total. An id is its own, else "projects-<n>" as the engine numbers them (src/record.py PROJECTS_KEY)
+  const projects = (raw.projects || []).filter(p0 => p0 && (!p0.lang || p0.lang === lang)).map((p0, pi) => {
+    const p = pickDeep(p0, lang, `projects[${pi}]`);                     // its text fields
+    return { ...p, id: p.id || `projects-${pi + 1}`, context: p.context || "", kind: p.kind || "",
+      period: normPeriod(p.period, lang, cfg.dateStyle) || periodOf(p.start, p.end, lang, lang === "en" ? "Present" : "진행 중", cfg.dateStyle) };
+  }).filter(p => p.title || p.summary);                                  // an entry with neither says nothing
+
   // Project index for evidence lookups (ids and titles)
   const projectIndex = {};
   for (const r of roles) for (const p of r.projects) { projectIndex[p.id] = p; projectIndex[p.title] = p; }
+  for (const p of projects) { projectIndex[p.id] = p; projectIndex[p.title] = p; }
 
   // Education: plain fields, or the ledger form's { key, start, end, logo, ko: { title, sub, chart } }
   const education = (raw.education || []).map((e0, i) => {
@@ -245,7 +312,8 @@ function load(profilePath, lang = "ko", cfg = {}) {
       chartTitle: e.chartTitle || el.title || "", chartSub: e.chartSub || el.sub || "",   // the timeline's own labels (shorter than the table)
       timeline: e.timeline !== false,                                    // false keeps an entry (high school) off the timeline
       chartShort: e.chartShort || el.chart_short || "", fadeTo, end,
-      period: periodOf(e.start, end, lang, lang === "en" ? "Present" : "재학 중"),
+      period: periodOf(e.start, end, lang, lang === "en" ? "Present" : "재학 중", cfg.dateStyle),
+      gpa: e.gpa || "", honors: e.honors || "",                          // printed only when filled
       logo: logoSpec(e0.logo, typeof e0.logo === "string" && !/[./]/.test(e0.logo) ? e0.logo : e0.key, assets, dir),
       logoId: "edu_" + String(e0.key || i + 1).replace(/[^\w-]/g, "_"),   // the tile name overview_figures.py writes
     };
@@ -253,7 +321,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
 
   // Service (military or similar): { label, start, end } or the ledger form's { start, end, ko: { chart } }
   let service = null;
-  if (raw.service && typeof raw.service === "object") {
+  if (raw.service && typeof raw.service === "object" && cfg.service !== false) {   // an edition that leaves it out (an English one) has none
     const s0 = raw.service, sl = s0[lang] || {};
     const s = pickDeep({ ...s0, ko: undefined, en: undefined }, lang, "service");
     service = { label: s.label || sl.chart || "", start: s.start, end: s.end };
@@ -264,7 +332,7 @@ function load(profilePath, lang = "ko", cfg = {}) {
   let sections = (raw.sections || []).filter(s0 => !s0.lang || s0.lang === lang).map((s0, i) => {   // a section written for one language prints in that edition only
     const s = pickDeep(s0, lang, `sections[${i}]`);
     const some = a => (Array.isArray(a) && a.length ? a : null);         // an empty list is no list: it must not hide the ledger body
-    const out = { title: s.title, title_en: s.title_en || "", items: some(s.items), lines: some(s.lines),
+    const out = { title: s.title, title_en: s.title_en || "", kind: sectionKind(s), items: some(s.items), lines: some(s.lines),
       head: s.head || null, rows: some(s.rows), groups: some(s.groups), widths: s.widths || null, align: s.align || null,
       note: s.note || null, resume: s.resume !== false };
     if (!out.items && !out.lines && !out.rows && !out.groups && s.body_md) out.blocks = mdBlocks(s.body_md);   // ledger body
@@ -280,7 +348,8 @@ function load(profilePath, lang = "ko", cfg = {}) {
   }
 
   return {
-    lang, person, summary: S, roles, education, service,
+    lang, person, summary: S, roles, projects, education, service,
+    fullTime: roles.some(r => r.type === "full-time"),                   // a full-time job held: a new graduate's resume opens with the education
     skills: pickDeep((raw.skills || []).filter(s0 => !s0 || !s0.lang || s0.lang === lang), lang, "skills"),   // a row written for one language prints in that edition only
     sections,
     competencies: competencies(pickDeep(raw.competencies || [], lang, "competencies"), projectIndex),
@@ -288,13 +357,13 @@ function load(profilePath, lang = "ko", cfg = {}) {
     motivation: pickDeep(raw.motivation || null, lang, "motivation"),
     motivationTitle: pickDeep(raw.motivationTitle || null, lang, "motivationTitle"),   // the person's own name for the last section ("커리어 목표" in a general edition)
     motivationTitleEn: raw.motivationSub || pickDeep(raw.motivationTitle || null, "en", "motivationTitle"),   // the section's small English subtitle: written, or the English name
-    totalMonths: roles.reduce((a, r) => a + (r.months || 0), 0),         // the sum shown next to the career summary title
-    total: tenureText(roles.reduce((a, r) => a + (r.months || 0), 0), lang),
+    totalMonths: employedMonths(roles),                                  // the months of employment shown next to the career summary title, overlaps once
+    total: tenureText(employedMonths(roles), lang),
     projectIndex,
   };
 }
 
-module.exports = { load, pickDeep, isPair, ym, monthsBetween, tenureText, normPeriod, mdBlocks };
+module.exports = { load, pickDeep, isPair, ym, monthsBetween, tenureText, normPeriod, mdBlocks, roleType, sectionKind, styleDate, employedMonths, EMPLOYED };
 if (require.main === module) {                                           // command line: print the normalized profile
   const [prof, lang, cfgPath] = process.argv.slice(2);
   if (!prof) { console.error("usage: node src/profile_loader.js <profile.json> [ko|en] [job.json]"); process.exit(1); }

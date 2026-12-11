@@ -28,6 +28,9 @@ sys.path.insert(0, str(ROOT / "src"))  # sibling modules import the same way how
 import llm  # noqa: E402  settings and the language of messages (needs the line above)
 
 EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the example profile (a fictional person)
+PEOPLE = ROOT / "examples" / "people.json"  # the fictional people init --example and the panel's "Try an example" offer
+BLANK = {"schema": "resume-profile/0.1", "person": {"name": "", "name_en": "", "email": "", "phone": "", "location": ""},  # what init writes by default:
+         "summary": {"headline": ""}, "roles": [], "projects": [], "education": [], "skills": [], "sections": []}  # every part a person fills, empty
 
 # What the self-test expects of the example. The words are text of the Korean example profile, not messages.
 RESUME_PAGES = 2  # the example resume is two pages: overview, core competencies, introduction and motivation included
@@ -56,8 +59,11 @@ MSG = {
         "usage_head": "Usage: {prog} <command> [options]",
         "commands": "Commands:",
         "unknown_command": "Unknown command: {name}. Run `{prog} --help` for the list.",
-        "usage_init": ("Usage: offerowl init <folder> [--force] [--dry-run]\n"
-                       "  Copies the example profile (profile.json) and a settings file (job.json) into <folder>.\n"
+        "usage_init": ("Usage: offerowl init <folder> [--lang ko|en] [--blank | --example <id>] [--force] [--dry-run]\n"
+                       "  Writes a profile (profile.json) and a settings file (job.json) into <folder>.\n"
+                       "  --blank (the default) leaves the profile empty for your own facts; --example <id> copies a\n"
+                       "  fictional person's instead: {people}.\n"
+                       "  --lang sets the documents' language (default: the language of these messages).\n"
                        "  Files that already exist are kept unless you add --force.\n"
                        "  --dry-run only lists what would be written."),
         "usage_build": ("Usage: offerowl build <profile.json> [job.json]\n"
@@ -79,8 +85,11 @@ MSG = {
         "init_exists": "{folder} already has {files}. Add --force to overwrite.",
         "init_done": "Wrote {folder}/profile.json and job.json. Edit them, then run: offerowl build {folder}/profile.json {folder}/job.json",
         "init_dry": ("Dry run, nothing was written. These files would go into {folder}:\n"
-                     "  {folder}/profile.json  the example profile (a fictional person)\n"
+                     "  {folder}/profile.json  {what}\n"
                      "  {folder}/job.json      settings of one build"),
+        "init_blank": "an empty profile for your own facts",
+        "init_person": "the profile of {id}, a fictional person",
+        "init_unknown": "No example person {id}. The people: {people}.",
         "build_failed": "Build failed:",
         "deck_failed": "Deck build failed:",
         "blind_deck_left": "The blind edition leaves out the portfolio you made: its pages cannot be covered.",
@@ -103,8 +112,11 @@ MSG = {
         "usage_head": "쓰는 법: {prog} <명령> [옵션]",
         "commands": "명령:",
         "unknown_command": "모르는 명령: {name}. `{prog} --help`로 목록을 본다.",
-        "usage_init": ("쓰는 법: offerowl init <폴더> [--force] [--dry-run]\n"
-                       "  예제 프로필(profile.json)과 설정 파일(job.json)을 <폴더>에 복사한다.\n"
+        "usage_init": ("쓰는 법: offerowl init <폴더> [--lang ko|en] [--blank | --example <id>] [--force] [--dry-run]\n"
+                       "  프로필(profile.json)과 설정 파일(job.json)을 <폴더>에 쓴다.\n"
+                       "  --blank(기본)는 내 사실을 채울 빈 프로필을, --example <id>는 가상 인물의 프로필을 쓴다:\n"
+                       "  {people}.\n"
+                       "  --lang은 서류의 언어다(기본: 이 안내문의 언어).\n"
                        "  이미 있는 파일은 --force를 붙이지 않으면 덮어쓰지 않는다.\n"
                        "  --dry-run은 쓸 파일을 보이기만 한다."),
         "usage_build": ("쓰는 법: offerowl build <profile.json> [job.json]\n"
@@ -126,8 +138,11 @@ MSG = {
         "init_exists": "이미 있는 파일({folder}): {files}. 덮어쓰려면 --force를 붙인다.",
         "init_done": "{folder}/profile.json, job.json을 만들었다. 고친 뒤: offerowl build {folder}/profile.json {folder}/job.json",
         "init_dry": ("시험 실행이라 아무것도 쓰지 않았다. 쓸 파일({folder}):\n"
-                     "  {folder}/profile.json  예제 프로필(가상의 사람)\n"
+                     "  {folder}/profile.json  {what}\n"
                      "  {folder}/job.json      한 번 만들 때의 설정"),
+        "init_blank": "내 사실을 채울 빈 프로필",
+        "init_person": "가상 인물 {id}의 프로필",
+        "init_unknown": "없는 예제 인물: {id}. 있는 인물: {people}.",
         "build_failed": "빌드 실패:",
         "deck_failed": "덱 빌드 실패:",
         "blind_deck_left": "블라인드판에는 직접 만든 포트폴리오를 넣지 않는다. 그 쪽들은 가릴 수 없다.",
@@ -269,9 +284,43 @@ def rel(p: str) -> str:
         return dst.relative_to(ROOT).as_posix()
 
 
+def figure_pictures(v, fn=None) -> list:
+    """The pictures the deck's figures inside v name (an image's file, a gallery's items, at any depth: a project's pages, a
+    composite's panels, the chapters), as written. With fn, each is replaced in place by fn(path) unless that returns None"""
+    out = []  # the paths as written
+    if isinstance(v, list):  # list items, each on its own
+        for x in v:
+            out += figure_pictures(x, fn)
+        return out
+    if not isinstance(v, dict):  # text and numbers name no picture
+        return out
+    kind = v.get("type")  # a figure's template, when v is a figure
+    if kind == "image" and isinstance(v.get("file"), str):  # one picture
+        out.append(v["file"])
+        new = fn(v["file"]) if fn else None  # its new path, if any
+        if new is not None:
+            v["file"] = new
+    if kind == "gallery" and isinstance(v.get("items"), list):  # pictures side by side: [file, label, crop] or {file, label, crop}
+        for i, it in enumerate(v["items"]):
+            f = it[0] if isinstance(it, list) and it else it.get("file") if isinstance(it, dict) else None  # its file
+            if not isinstance(f, str):  # a broken item: the figure's own check says so
+                continue
+            out.append(f)
+            new = fn(f) if fn else None  # its new path, if any
+            if new is not None and isinstance(it, list):
+                v["items"][i] = [new, *it[1:]]  # the label and crop kept
+            elif new is not None:
+                it["file"] = new
+    for k, x in v.items():  # deeper: pages, figures, panels
+        if not (kind in ("image", "gallery") and k in ("file", "items")):  # the parts read above
+            out += figure_pictures(x, fn)
+    return out
+
+
 def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
-    """A staged profile's logo pictures (companies, schools, projects), copied into output/_inputs/ beside it with their paths
-    rewritten, so the typesetting finds them wherever it runs. A path is read as written, then from the profile's own folder."""
+    """A staged profile's logo pictures (companies, schools, projects) and the pictures its deck figures show, copied into
+    output/_inputs/ beside it with their paths rewritten, so the typesetting finds them wherever it runs. A path is read as
+    written, then from the profile's own folder."""
     try:
         prof = json.loads(dst.read_text(encoding="utf-8"))  # the staged copy
     except (OSError, ValueError):  # not JSON: nothing to do
@@ -290,6 +339,13 @@ def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
             continue
         h["logo"] = rel(str(f))  # repository-relative, inside output/_inputs/ when it lives elsewhere
         changed = True
+
+    def staged(pic):  # one figure picture: its repository-relative path, None when it is not there (the deck says so)
+        f = next((x for x in (pathlib.Path(pic), src.parent / pic) if x.is_file()), None)  # as written, else beside the profile
+        return rel(str(f)) if f is not None else None
+    if figure_pictures(prof):  # the deck shows the person's own pictures
+        figure_pictures(prof, staged)  # each one where the deck reads it
+        changed = True
     if changed:
         dst.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
 
@@ -305,6 +361,18 @@ def load_cfg(cfg: str | None) -> dict:
     return json.loads(pathlib.Path(cfg).read_text(encoding="utf-8")) if cfg else {}
 
 
+def edition_defaults(profile: str, c: dict) -> dict:
+    """The edition's defaults as job.json names them, for the job file's language and the profile's record (the panel
+    writes every one of them itself): the form, highlight, headings, date style, paper, parts and page limit."""
+    import market  # src/market.py
+    try:
+        prof = json.loads(pathlib.Path(profile).read_text(encoding="utf-8"))  # whether the person has held a full-time job
+    except (OSError, ValueError):  # a profile the build will refuse with its own words
+        prof = {}
+    look = market.edition_defaults(c.get("lang") or "ko", prof if isinstance(prof, dict) else {}, {})  # the market's table
+    return {**market.job_cfg(look), "maxPages": look["max_pages"]}
+
+
 def job_file(profile: str, cfg: str | None) -> tuple:
     """(output name, settings path inside the repository). The output name is always written into the settings it hands over:
     a profile outside the repository is copied under a new name, and without this the typesetter would write files under a
@@ -312,6 +380,8 @@ def job_file(profile: str, cfg: str | None) -> tuple:
     c = load_cfg(cfg)
     out = out_name(profile, c)
     c["out"] = out
+    for k, v in edition_defaults(profile, c).items():  # what the job file leaves unsaid prints as its edition's market does (src/market.py)
+        c.setdefault(k, v)
     f = ROOT / "output" / "_inputs" / f"{out}.job.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
@@ -345,7 +415,7 @@ def build(profile: str, cfg: str | None = None, env: dict | None = None) -> path
     # Draw the overview figures (timeline, hierarchy) first (src/overview_figures.py); the theme name goes in as OFFEROWL_FIG_THEME.
     script = (FONTS + 'OFFEROWL_FIG_THEME="$5" python3 src/overview_figures.py "$1" "$3" "$4" "$2" >/dev/null && '
               'node src/resume_form.js "$1" "$2" && soffice --headless --convert-to "$6" --outdir output "output/$3.docx" >/dev/null')
-    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "navy", PDF_EXPORT], env)  # run.sh hands the blind switches on
+    r = sh(["bash", "-c", script, "_", rel(profile), job, out, c.get("lang") or "ko", c.get("theme") or "mono", PDF_EXPORT], env)  # run.sh hands the blind switches on
     if r.returncode != 0 or not pdf.exists():
         raise SystemExit(t("build_failed") + "\n" + failed_output(r))
     stamp_meta(pdf, profile, cfg, "resume", env)  # its title and author
@@ -489,7 +559,7 @@ def build_html(profile: str, cfg: str | None = None, env: dict | None = None) ->
     c = load_cfg(cfg)
     run_steps([[sys.executable, "src/overview_figures.py", rel(profile), out, c.get("lang") or "ko", job],  # timeline and hierarchy, with the edition's choices
                [node(), "src/resume_form.js", rel(profile), job]],                                 # the DOCX
-              html_env(env, OFFEROWL_FIG_THEME=c.get("theme") or "navy"), "build_failed")
+              html_env(env, OFFEROWL_FIG_THEME=c.get("theme") or "mono"), "build_failed")
     R = html_renderer()
     try:
         R.docx_to_pdf(docx, pdf)
@@ -629,7 +699,7 @@ def deck_page(profile: str, cfg: str | None = None, env: dict | None = None) -> 
     c = load_cfg(cfg)
     page = ROOT / "output" / f"{out}_deck.html"
     page.unlink(missing_ok=True)  # an old page must not pass for a new one
-    lang, theme = c.get("lang") or "ko", c.get("theme") or "navy"
+    lang, theme = c.get("lang") or "ko", c.get("theme") or "mono"
     if shutil.which("node"):  # the usual case
         # The timeline and the logo tiles first; without them the deck draws its plain timeline and no logos, so a failure stops nothing
         subprocess.run([sys.executable, "src/overview_figures.py", rel(profile), out, lang, job], cwd=ROOT, capture_output=True,
@@ -653,7 +723,7 @@ def check(profile: str, cfg: str | None, pdf: pathlib.Path, deck: pathlib.Path |
     if "/" in style or "\\" in style or style.endswith(".json"):  # a file: staged where the container sees it, as the panel does
         style = rel(style)
     cmd = ["python3", "src/check_documents.py", rel(profile), rel(str(pdf))] + ([rel(str(deck))] if deck else []) + \
-          ["--style", style, "--max-pages", str(c.get("maxPages") or 3)]
+          ["--style", style, "--max-pages", str(c.get("maxPages") or edition_defaults(profile, c)["maxPages"])]   # the edition's own limit when the job file names none
     if c.get("ledger"):  # the profile the edition is held to (docs/WRITING.md "The edition against the profile"), staged as the panel does
         cmd += ["--ledger", rel(str(c["ledger"]))]
     if c.get("edition") in ("general", "job"):  # a general edition, or one application's
@@ -755,11 +825,46 @@ def split_args(args: list[str]) -> tuple:
     return [a for a in args if not a.startswith("--")], [a for a in args if a.startswith("--")]
 
 
+def init_people() -> dict:
+    """{id: {lang: profile file}} of examples/people.json, in its order: the people init --example can copy."""
+    try:
+        doc = json.loads(PEOPLE.read_text(encoding="utf-8"))  # shipped with every copy of the repository
+    except (OSError, ValueError):  # a trimmed copy: no one to offer
+        return {}
+    return {p["id"]: {k: ROOT / "examples" / v for k, v in (p.get("profiles") or {}).items()}  # each person's file per language
+            for p in doc.get("people") or [] if p.get("id")}
+
+
+def init_usage() -> str:
+    """The usage of init, with the people it can copy."""
+    return t("usage_init", people=", ".join(init_people()) or "-")
+
+
 def cmd_init(args: list[str]) -> int:
-    """init <folder> [--force] [--dry-run]: start a workspace from the example. Existing files are kept without --force"""
-    pos, flags = split_args(args)
-    if len(pos) != 1 or set(flags) - {"--force", "--dry-run"}:  # exactly one folder, only the known flags
-        print(t("usage_init"), file=sys.stderr)
+    """init <folder> [--lang ko|en] [--blank | --example <id>] [--force] [--dry-run]: start a workspace, empty by default or
+    from a fictional person. Existing files are kept without --force"""
+    pos, opts, i = [], {"--lang": llm.lang(), "--example": None}, 0  # the folder; the language of these messages, no person
+    flags = set()  # the switches given
+    while i < len(args):  # the options that take a value read the next word
+        a = args[i]
+        if a in opts and i + 1 < len(args) and not args[i + 1].startswith("--"):  # --lang en, --example nurse-ko
+            opts[a], i = args[i + 1], i + 2
+            continue
+        if a in ("--force", "--dry-run", "--blank"):  # the switches
+            flags.add(a)
+        elif a.startswith("--") or a in opts:  # an unknown option, or one with no value
+            pos = []  # a usage error below
+            flags.add("?")
+        else:
+            pos.append(a)  # the folder
+        i += 1
+    lang, person = opts["--lang"], opts["--example"]  # the documents' language, the person to copy
+    if len(pos) != 1 or "?" in flags or lang not in ("ko", "en") or (person and "--blank" in flags):  # one folder, known options, one way to start
+        print(init_usage(), file=sys.stderr)
+        return 2
+    people = init_people()  # who can be copied
+    if person and person not in people:  # a name the list does not have
+        print(t("init_unknown", id=person, people=", ".join(people) or "-"), file=sys.stderr)
         return 2
     d = pathlib.Path(pos[0])
     targets = [d / "profile.json", d / "job.json"]
@@ -768,11 +873,15 @@ def cmd_init(args: list[str]) -> int:
         print(t("init_exists", folder=d, files=", ".join(existing)), file=sys.stderr)
         return 1
     if "--dry-run" in flags:  # say what would happen and touch nothing, not even the folder
-        print(t("init_dry", folder=d))
+        print(t("init_dry", folder=d, what=t("init_person", id=person) if person else t("init_blank")))
         return 0
     d.mkdir(parents=True, exist_ok=True)
-    shutil.copy(EXAMPLE, targets[0])  # the example profile is the starting point of the edit
-    targets[1].write_text(json.dumps({"out": "my_resume", "lang": "ko", "theme": "navy", "skillsFocus": None},
+    if person:  # the person's profile in the chosen language, else in the one they have
+        files = people[person]
+        shutil.copy(files.get(lang) or next(iter(files.values())), targets[0])  # a starting point to edit
+    else:  # an empty profile in the record's shape
+        targets[0].write_text(json.dumps(BLANK, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    targets[1].write_text(json.dumps({"out": "my_resume", "lang": lang, "theme": "mono", "skillsFocus": None},  # plain black, as every build's default
                                      ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(t("init_done", folder=d))
     return 0
@@ -898,7 +1007,7 @@ def main(argv: list[str] | None = None) -> int:
         print(t("unknown_command", name=name, prog="python3 src/resume.py"), file=sys.stderr)
         return 2
     if ("--help" in rest or "-h" in rest) and name in USAGE_KEYS:  # per-command help, in the user's language
-        print(t(USAGE_KEYS[name]))
+        print(init_usage() if name == "init" else t(USAGE_KEYS[name]))  # init's names the people it can copy
         return 0
     return COMMANDS[name](rest)
 

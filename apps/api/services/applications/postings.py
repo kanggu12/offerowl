@@ -14,6 +14,7 @@ import hashlib  # the key a posting's fit is kept under
 import html.parser  # the page's text
 import http.client  # the connection to the address that was checked
 import ipaddress  # private addresses
+import re  # the closing day's words
 import socket  # the name's addresses
 import ssl  # TLS to that address, checked against the link's name
 import time  # the fetch's deadline
@@ -83,6 +84,28 @@ def posting_file(ws, jid: str) -> Path:
     return ws.job_dir(jid) / "posting.md"
 
 
+def lines_file(ws, jid: str) -> Path:
+    """Where the posting's lines as the agent read them are kept (job_dir checks the id first): a posting whose layout the
+    parser cannot read is read once by the agent, and the fit rates those lines from then on, with no model."""
+    return ws.job_dir(jid) / "posting_lines.json"
+
+
+def kept_lines(ws, jid: str, posting: str) -> list | None:
+    """The agent's lines of this very posting, as kept; None when none were read, or they were read from other words."""
+    from ...core.workspace import read_json  # the file, or nothing
+    rec = read_json(lines_file(ws, jid), None)  # {posting, items, company, role}
+    if not isinstance(rec, dict) or rec.get("posting") != posting_key(posting) or not isinstance(rec.get("items"), list):  # none, or for a posting since replaced
+        return None
+    return [x for x in rec["items"] if isinstance(x, dict) and x.get("kind") in ("duty", "requirement", "preferred") and str(x.get("text") or "").strip()] or None
+
+
+def keep_lines(ws, jid: str, posting: str, got: dict) -> None:
+    """The agent's lines of a posting kept with the job, under the posting's key: read once, used by every fit after."""
+    from ...core.workspace import today, write_json  # the file and its day
+    write_json(lines_file(ws, jid), {"posting": posting_key(posting), "items": got.get("items") or [], "company": str(got.get("company") or "")[:200],
+                                     "role": str(got.get("title") or "")[:200], "at": today(), "by": "agent"})
+
+
 POSTING_MAX = 200_000  # characters of a posting kept, pasted or replaced: a real one is a few thousand; 1.9 MB was kept whole and read at every poll
 
 
@@ -102,6 +125,122 @@ def posting_info(ws, jid: str) -> dict:
     under. Worked out once while the file is unchanged (core/stamps), so the state of 178 applications reads no posting
     again at each poll (a 1.9 MB one was read and split by every request, 333 MB to 1.7 GB under 64 at once)."""
     return dict(_cached("posting", posting_file(ws, jid), _posting_info))  # a copy: the memory's own is never changed by a caller
+
+
+# The day applications close, as a posting says it: a line that names the closing ("접수기간", "마감일", "Apply by",
+# "Closing date") and the dates on it; on a range ("2026.12.01 ~ 2026.12.20") the last one. A posting that hires until the
+# role is filled says no day.
+CLOSE_LINE = re.compile(r"접수\s*(?:기간|마감|일정)|모집\s*기간|지원\s*(?:기간|마감)|서류\s*마감|마감\s*(?:일|일자|기한)?|까지|"
+                        r"apply\s+(?:by|before)|applications?\s+(?:close|deadline|due)|closing\s+date|deadline|closes|open\s+until|accepting applications until", re.I)
+OPEN_ENDED = re.compile(r"상시\s*채용|채용\s*시\s*(?:까지|마감)|수시\s*채용|until (?:the (?:position|role) is )?filled|rolling basis", re.I)
+MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}  # a month's name, by its first three letters
+DATE_FORMS = (  # (pattern, the order of its parts): each date a closing line may write
+    (re.compile(r"(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?"), "ymd"),  # 2026.12.20, 2026-12-20, 2026년 12월 20일
+    (re.compile(r"(?<![\d.])(\d{1,2})\s*월\s*(\d{1,2})\s*일"), "md"),  # 12월 20일
+    (re.compile(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?!\d)(?:st|nd|rd|th)?,?\s*(20\d{2})?", re.I), "Mdy"),  # December 20, 2026
+    (re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*(20\d{2})?", re.I), "dMy"),  # 20 December 2026
+    (re.compile(r"(?<![\d.])(\d{1,2})/(\d{1,2})/(20\d{2})"), "slash"),  # 12/20/2026 (or 20/12/2026, when the first part cannot be a month)
+    (re.compile(r"(?<![\d./])(\d{1,2})[./](\d{1,2})(?:\s*\([월화수목금토일a-z]{1,3}\))?(?![\d./])", re.I), "md"),  # 12.20, 12/20(금)
+)
+
+
+def _day_of(y, m, d, start):
+    """A date from its parts (start: the day the posting was read), the year taken as the nearest one ahead when the posting leaves it out; None when it is no day."""
+    import datetime  # days
+    try:
+        if y:  # written
+            return datetime.date(int(y), int(m), int(d))
+        got = datetime.date(start.year, int(m), int(d))  # this year's
+        return got if got >= start - datetime.timedelta(days=60) else datetime.date(start.year + 1, int(m), int(d))  # a day long gone is next year's
+    except ValueError:  # 2026-02-30
+        return None
+
+
+def closes_of(text: str, today_: str | None = None) -> str:
+    """The day applications close, YYYY-MM-DD, as the posting's own words say it; "" when it says none, or hires until the role
+    is filled. The last date on the lines that name the closing wins: "접수기간: 2026.12.01 ~ 2026.12.20" closes on the 20th."""
+    import datetime  # days
+    start = datetime.date.fromisoformat(today_) if today_ else datetime.date.today()  # the day it is read
+    found = []  # every closing date, in the posting's order
+    for line in str(text or "").splitlines()[:400]:  # a posting says it near its head or its foot
+        if len(line) > 300 or not CLOSE_LINE.search(line) or OPEN_ENDED.search(line):  # a line that names no closing, or hires until filled
+            continue
+        spans = []  # the stretches of the line a date already took
+        for rx, order in DATE_FORMS:  # the fullest forms first
+            for m in rx.finditer(line):
+                if any(a < m.end() and m.start() < b for a, b in spans):  # inside a date already read ("2026.12.20" holds "12.20")
+                    continue
+                g = m.groups()
+                if order == "ymd":
+                    day = _day_of(g[0], g[1], g[2], start)
+                elif order == "md":
+                    day = _day_of(None, g[0], g[1], start)
+                elif order == "Mdy":
+                    day = _day_of(g[2], MONTHS[g[0][:3].lower()], g[1], start)
+                elif order == "dMy":
+                    day = _day_of(g[2], MONTHS[g[1][:3].lower()], g[0], start)
+                else:  # a slash date: month first, unless the first part cannot be a month
+                    a, b = int(g[0]), int(g[1])
+                    day = _day_of(g[2], b, a, start) if a > 12 else _day_of(g[2], a, b, start)
+                if day:
+                    spans.append((m.start(), m.end()))
+                    found.append((m.start(), day))
+        if found:  # the first line that names a closing and holds a date says it: its last date
+            return max(d for _, d in found).isoformat()
+    return ""
+
+
+FILE_KINDS = (".pdf", ".docx", ".hwpx", ".hwp", ".txt", ".md", ".html", ".htm", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff")  # a posting or a letter brought in as a file
+HWP_S = 90  # seconds LibreOffice may take to read one HWP file
+
+
+def file_text(name: str, data: bytes) -> str:
+    """The text of a posting or a letter that came as a file: a picture read by OCR (Korean and English), a PDF's text layer
+    (a scan by OCR), a Word or HWPX file's paragraphs, a saved page's text, an HWP file through LibreOffice where it is
+    installed. Raises ValueError: file_kind (a kind with no reader), hwp_office (an HWP file and no LibreOffice here),
+    hwp_unreadable (LibreOffice could not read it), file_empty (no text in it)."""
+    import tempfile  # the file, for a moment
+    import ingest  # src/ingest.py: the readers the person's own files go through
+    suffix = Path(str(name or "")).suffix.lower()  # its kind, by its name
+    if suffix not in FILE_KINDS:  # a kind with no reader
+        raise ValueError("file_kind")
+    if not data:  # nothing in it
+        raise ValueError("file_empty")
+    with tempfile.TemporaryDirectory(prefix="offerowl-read-") as tmp:  # gone afterwards, with the copy of the person's file
+        f = Path(tmp) / f"file{suffix}"  # a plain name: the person's file name never reaches a command line
+        f.write_bytes(data)
+        if suffix in (".html", ".htm"):  # a saved page: its text without the markup
+            text = page_text(data.decode("utf-8", "replace"))
+        elif suffix == ".hwp":  # Hangul's own binary format: only LibreOffice reads it here
+            text = hwp_text(f, Path(tmp))
+        elif suffix in ingest.IMAGES:  # a screenshot, read line by line
+            text = ingest.ocr(f, block=True)
+        else:  # a PDF's text layer (a scan by OCR), a Word or HWPX file's paragraphs, plain text
+            text = ingest.to_text(f)
+    text = "\n".join(line.rstrip() for line in str(text or "").replace("\r\n", "\n").splitlines()).strip()  # one kind of line end
+    if not text:
+        raise ValueError("file_empty")
+    return text
+
+
+def hwp_text(f: Path, work: Path) -> str:
+    """An HWP file's text, by LibreOffice's own reader of the format (this PC's LibreOffice, run with a profile of its own).
+    Raises ValueError hwp_office with no LibreOffice, hwp_unreadable when it does not read the file."""
+    import subprocess  # LibreOffice
+    from .materials import soffice_path  # where this PC's LibreOffice is
+    soffice = soffice_path()
+    if not soffice:  # not installed here
+        raise ValueError("hwp_office")
+    cmd = [soffice, f"-env:UserInstallation={(work / 'lo').as_uri()}", "--headless", "--convert-to", "txt:Text (encoded):UTF8", "--outdir", str(work / "out"), str(f)]
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=HWP_S, check=False)  # bounded in time; its words go nowhere
+    except (OSError, subprocess.TimeoutExpired) as exc:  # it could not start, or took too long
+        raise ValueError("hwp_unreadable") from exc
+    made = work / "out" / (f.stem + ".txt")  # LibreOffice names it after the file
+    text = made.read_text(encoding="utf-8", errors="replace") if made.is_file() else ""
+    if not text.strip():  # a version of the format its reader does not know
+        raise ValueError("hwp_unreadable")
+    return text
 
 
 def page_text(body: str) -> str:

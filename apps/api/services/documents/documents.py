@@ -22,10 +22,15 @@ from .task_own import EDITION_SWITCHES  # the parts of the resume an edition can
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 DOC_LANGS = ("ko", "en")  # the editions
-# The canvas's parts for each form, in the order src/resume_form.js prints them (the detailed form takes them all, as they come,
-# but the service record, which only the table form prints)
-FORM_PARTS = {"compact": ("top", "detail", "skills", "edu", "other"),
-              "table": ("edu", "career", "detail", "other", "service", "skills", "about", "motivation")}
+# The canvas's parts for each form, in the order src/resume_form.js FORMS prints them: a record with a full-time job, and one
+# with none (it opens with the education and has no career summary). The work's headings follow its kind (WORK_PARTS)
+WORK_PARTS = ("detail", "intern", "freelance", "volunteer", "projects")  # employment, internships, freelance work, volunteering, projects
+FORM_PARTS = {"detailed": ("top", "overview", "career", "edu", "comp", "skills", *WORK_PARTS, "other", "about", "motivation"),
+              "compact": ("top", *WORK_PARTS[:-1], "projects", "skills", "edu", "other"),
+              "table": ("edu", "career", *WORK_PARTS, "other", "service", "skills", "about", "motivation")}
+NEW_FORM_PARTS = {"detailed": ("top", "overview", "edu", *WORK_PARTS, "other", "comp", "skills", "about", "motivation"),
+                  "compact": ("top", "edu", *WORK_PARTS, "other", "skills"),
+                  "table": ("edu", *WORK_PARTS, "other", "service", "skills", "about", "motivation")}
 SID = re.compile(r"^[a-z][a-z0-9_.]{0,80}$")  # a sentence id as the model writes them
 
 
@@ -55,21 +60,20 @@ def drawn(tasks, prof: dict, lang: str, job: str | None) -> dict:
             "live": current if stale else None}  # compared sentence by sentence only when it changed
 
 
-def for_form(blocks: list, form: str) -> list:
-    """The canvas's blocks in the order a form prints them, without the parts it leaves out."""
-    order = FORM_PARTS.get(form)  # what this form prints
+def for_form(blocks: list, form: str, full_time: bool = True) -> list:
+    """The canvas's blocks in the order a form prints them, without the parts it leaves out (the detailed form has no service
+    record). A record with no full-time job has the other order (NEW_FORM_PARTS)."""
+    order = (FORM_PARTS if full_time else NEW_FORM_PARTS).get(form) or FORM_PARTS["detailed"]  # what this form prints
     groups, now = {"top": []}, "top"  # the blocks by part; what comes before the first heading is the top
     for b in blocks:  # in the model's order
         if b.get("type") == "section":  # a heading starts a part
             now = b.get("key") or "other"  # a list of the profile has no key of its own
             groups.setdefault(now, [])  # its place
         groups[now].append(b)  # with its heading
-    if not order:  # the detailed form: every part in the model's order, but the service record it does not print
-        return [b for part, bs in groups.items() if part != "service" for b in bs]
     return [b for part in order for b in groups.get(part, [])]  # in the form's order
 
 
-def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None) -> dict:
+def resume(tasks, lang: str = "ko", theme: str = "mono", job: str | None = None) -> dict:
     """The resume model for the canvas (resume.schema.json), or {"kind": "resume", "missing": [...]} when it cannot be
     drawn yet: no facts kept, or the English profile missing."""
     from ..profile import problems  # what stops a resume
@@ -79,17 +83,22 @@ def resume(tasks, lang: str = "ko", theme: str = "navy", job: str | None = None)
         return {"kind": "resume", "lang": lang, "theme": theme, "missing": ["needs_translation"], "blocks": [], "sentences": {}}  # the page offers the fix
     plan = applications.plan_of(tasks.ws, job) if job else {}  # the job's analysis, when a job is in view (the applications' plan)
     w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them
+    cfg = tasks.edition_cfg(job, lang, theme)  # the edition's job.json as a build writes it: its form, dates, headings, highlight, parts
     R = Resume(w["prof"], lang, theme, evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the model's inputs
-                 edits=facts.edits(), locks=w["locks"], details=facts.details(), plan=plan, job=job, translated=translated, draft=w["draft"], live=w["live"])
+                 edits=facts.edits(), locks=w["locks"], details=facts.details(), plan=plan, job=job, translated=translated, draft=w["draft"], live=w["live"],
+                 look=cfg)
     out = R.build()  # blocks, sentences, counts
-    out["form"] = tasks.look()["form"]  # the form chosen in the panel
+    out["form"] = cfg.get("form") or "detailed"  # the form this edition prints in
+    out["highlight"] = cfg.get("highlight") or "yellow"  # how a marked phrase prints
     sw = tasks.edition_switches(job, lang)  # the parts this edition leaves out (own/form.json, or form.json beside the job)
     if sw.get("tenure") is False:  # made without the time at each company: drawn as it prints
         hide_tenure(out["blocks"])
     pictures(tasks, out, job, lang, theme)  # the photo, the figures and the logos the printed resume carries
-    out["blocks"] = for_form(out["blocks"], out["form"])  # shown as it will print
+    out["blocks"] = for_form(out["blocks"], out["form"], R.full_time)  # shown as it will print
     if sw.get("about") is False:  # made without the about-me and its motivation: drawn as it prints
         out["blocks"] = drop_part(drop_part(out["blocks"], "about"), "motivation")
+    if cfg.get("motivationPart") is False:  # made without the motivation alone
+        out["blocks"] = drop_part(out["blocks"], "motivation")
     out["switches"] = {k: sw.get(k) is not False for k in EDITION_SWITCHES}  # what the head's switches show: true prints the part
     out["draft"] = D.summary(tasks, w["owner"], bool(w["live"]), job) if w["draft"] else None  # who wrote it, when, and whether the facts moved on
     out["missing"] = problems(facts.profile())  # a name, an email, one role
@@ -135,11 +144,12 @@ def set_switches(api, req: dict) -> dict:
         form = read_json(f, {})  # the file as it is (its other layout choices kept)
         form = form if isinstance(form, dict) else {}  # a damaged file starts over
         mine = form.get(lang) if isinstance(form.get(lang), dict) else {}  # this language's choices
+        look = api.tasks.edition_look(jid, lang)  # what the edition prints when it says nothing (src/market.py)
         for k, on in asked.items():  # each switch named
-            if on:
-                mine.pop(k, None)  # printed: the default, so the file says nothing of it
+            if on == (look.get(k) is not False):  # the edition's own default: the file says nothing of it
+                mine.pop(k, None)
             else:
-                mine[k] = False  # left out
+                mine[k] = on  # left out, or printed where the edition would leave it out
         form[lang] = mine
         f.parent.mkdir(parents=True, exist_ok=True)  # the job's folder exists; the general edition's may not yet
         write_json(f, form)
@@ -164,16 +174,16 @@ def pictures(tasks, out: dict, job: str | None, lang: str, theme: str) -> None:
     """The pictures of the printed resume in the canvas's model, as addresses the panel serves: the photo in the header
     (person.photo), the overview timeline and the hierarchy figure as figure blocks where src/resume_form.js prints them
     (after the overview heading, after the core competencies heading), and each company's and school's logo tile (logo
-    on a career, education or role row). The detailed form prints them all; the table form its logos only (its career,
-    education and experience are the detailed form's, its head has no photo, and it prints no overview or competencies,
-    where the figures go); the one-column form none. A blind edition's photo is the build's to leave out, the canvas shows
+    on a career, education or role row). The detailed form prints them all; the table form its logos and the photo in its
+    personal table's photo cell (its career, education and experience are the detailed form's, and it prints no overview or
+    competencies, where the figures go); the one-column form none. A blind edition's photo is the build's to leave out, the canvas shows
     the words as they are."""
     if out["form"] not in ("detailed", "table"):  # the one-column form prints no figure, logo or photo
         return
     jid = job or D.GENERAL  # whose figures: the job in view, else the edition with no job
     q = lambda name, v: f"/api/v1/jobs/{quote(jid, safe='')}/figures/{lang}/{name}.png?theme={theme}&v={v}"  # noqa: E731  one picture's address, new with each drawing
     form = tasks.own_form(job, lang) if job else {}  # how a job's own edition was made: it may have gone without the photo or the hierarchy figure
-    photo = tasks.photo_for_build() if out["form"] == "detailed" and form.get("photo") is not False else None  # the photo, when the setting puts it on the resume (the detailed form's name band only)
+    photo = tasks.photo_for_build(tasks.edition_look(job, lang)) if form.get("photo") is not False else None  # the photo where this edition prints one (the detailed form's name band, the table form's photo cell)
     if photo:  # in the name band's left cell, as printed
         out["person"]["photo"] = f"/api/v1/photo?v={int(photo.stat().st_mtime)}&w=240&theme={theme}"  # the canvas draws it 76 px wide: a small copy (the PDF reads the file itself)
     try:
@@ -199,7 +209,7 @@ def pictures(tasks, out: dict, job: str | None, lang: str, theme: str) -> None:
         # no such section yet (an overview of the timeline alone, a hierarchy without bullets): the heading and the figure go
         # where the printed resume has them, before the first of the sections that follow it
         at = next((i for i, b in enumerate(blocks) if b.get("type") == "section" and b.get("key") in before), len(blocks))
-        blocks[at:at] = [{"type": "section", "key": section, "title": SECTION_NAMES[lang][section], "en": SECTION_LABELS[section]}, fig]
+        blocks[at:at] = [{"type": "section", "key": section, "title": SECTION_NAMES[lang][section], "en": SECTION_LABELS[section] if out.get("heads_en", True) else ""}, fig]   # its faint label where the edition keeps it
     put("timeline", "overview", ("career", "edu", "comp", "skills", "detail", "about", "motivation"))
     if tasks.edition_cfg(job, lang, theme).get("competencyFigure") is not False:  # an edition made without the hierarchy figure keeps going without it
         put("stack", "comp", ("skills", "detail", "about", "motivation"))
@@ -212,7 +222,7 @@ def model(tasks, lang: str = "ko", job: str | None = None) -> Resume:
     if prof is None:  # nothing to edit in that language yet
         raise ValueError("needs_translation")  # the page offers to translate
     w = drawn(tasks, prof, lang, job)  # the facts, or a draft of them
-    R = Resume(w["prof"], lang, "navy", evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the same inputs as resume()
+    R = Resume(w["prof"], lang, "mono", evmap=w["evmap"], cands=facts.candidates(), base=facts.base(),  # the same inputs as resume()
                  edits=facts.edits(), locks=w["locks"], details=facts.details(), translated=translated, draft=w["draft"], live=w["live"])
     R.build()  # registers every sentence
     return R  # with .sent and the evidence lookups
@@ -297,7 +307,7 @@ def lock_sentence(tasks, sid: str, locked: bool, lang: str = "ko", job: str | No
 
 def resume_text(tasks, lang: str = "ko", job: str | None = None) -> str:
     """The resume's claims as plain lines (one per sentence), the text the interview kit asks about."""
-    m = resume(tasks, lang, "navy", job)  # the model
+    m = resume(tasks, lang, "mono", job)  # the model
     lines = []  # one per claim
     for b in m.get("blocks") or []:  # in print order
         sids = ([b["sid"]] if b.get("sid") and b["type"] in ("headline",) else []) + list(b.get("sids") or [])  # paragraph sentences

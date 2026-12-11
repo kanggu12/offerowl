@@ -43,8 +43,8 @@ DEFAULT_WORDS = 70  # the target when a question has no scene: two to four sente
 KEY_SHARE = 0.6  # share of the key phrase's content words an answer needs for the phrase to count as landed
 KEEP = 500  # session files kept; the oldest beyond this are removed, so the folder never grows without end
 MAX_TEXT = 6000  # longest answer text accepted, in characters (a ten-minute answer is far shorter)
-KINDS = ("asked", "posting", "resume", "portfolio", "behavioral", "company", "scenario", "technical", "opening", "term")  # the map's kinds
-DEFAULT_KINDS = ("asked", "posting", "resume", "portfolio", "behavioral", "company", "scenario", "technical")  # what an interviewer asks; terms and openings are opt-in
+KINDS = ("asked", "posting", "resume", "portfolio", "behavioral", "company", "logistics", "offer", "scenario", "case", "technical", "opening", "term")  # the map's kinds
+DEFAULT_KINDS = ("asked", "posting", "resume", "portfolio", "behavioral", "company", "scenario", "case", "technical")  # what an interviewer asks; terms, openings and the practical questions are opt-in
 SID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{4}$")  # a session id: date, time and four hex digits (nothing else may name a file)
 # The one call per session that phrases the questions, and the one call per answer that asks a follow-up
 # The interview is in English, whatever language the agent usually answers its user in, so both prompts say so
@@ -542,7 +542,7 @@ class Practice:  # one per server
         """Let the agent phrase the questions in one call; returns why it did not, or ''."""
         lines = "\n".join(f'{q["qid"]}\t{q["kind"]}\t{q["topic"][:200]}\t{q["fixed"][:300]}' for q in qs)  # id, kind, topic, the scene's line
         company = self.job.kit.get("company") or ""  # the company's name, when the kit gives one
-        company = company.get("en", "") if isinstance(company, dict) else str(company)  # its English name
+        company = (company.get(self.lang()) or company.get("en", "")) if isinstance(company, dict) else str(company)  # its name in the interview's language
         prompt = ("Each line is a question id, its kind, the topic from the candidate's documents or the job posting, and the "
                   f"candidate's own version of the question, separated by tabs.{' The company is ' + company + '.' if company else ''} "
                   "Rephrase each question as you would ask it in the interview. Return {\"<id>\": \"<question>\", ...} for every id.\n\n" + lines)

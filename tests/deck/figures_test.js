@@ -15,7 +15,7 @@ function throws(name, fn, part) {                                 // a check tha
 }
 
 // Every template, every edition, both schemes, at the main, wide and side sizes it is drawn at
-const SIDE = new Set(["pipeline", "bars", "metric", "columns", "trend", "phases", "cluster"]);   // the templates that fit the side column
+const SIDE = new Set(["pipeline", "bars", "metric", "columns", "trend", "phases", "cluster", "image", "funnel"]);   // the templates that fit the side column
 for (const lang of ["ko", "en"]) for (const [type, f] of Object.entries(G[lang])) for (const scheme of ["light", "dark"]) {   // every template in each edition and scheme
   const sizes = [[760, 570], ...(type === "panels" ? [] : [[700, 488]]), ...(SIDE.has(type) ? [[470, 230]] : [])];   // main; wide unless a composite; side for the side templates
   for (const [W, H] of sizes) {                                   // each size the deck draws it at
@@ -110,6 +110,59 @@ throws("tree needs children", () => CH.check({ type: "tree", root: ["r"] }, "f")
 throws("panels do not nest", () => CH.check({ type: "panels", panels: [{ figure: { type: "panels", panels: [] } }] }, "f"), "not another panels");   // a panel inside a panel is refused
 throws("panel figures are checked", () => CH.check({ type: "panels", panels: [{ figure: { type: "bars", rows: [] } }] }, "f"), "rows is empty");   // a panel's figure gets its own type's checks
 throws("unknown types stop", () => CH.check({ type: "pie" }, "f"), "unknown figure type");   // a type the library cannot draw
+
+// Pictures: the size read from each kind's header (a phone photo turned a quarter by its EXIF orientation swaps width and height),
+// and a picture that is not there is reported and never drawn as if it were
+const fs = require("fs"), os = require("os"), path = require("path");   // temporary pictures
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "owl-fig-"));  // this test's own folder, removed at the end
+const put = (name, bytes) => { const f = path.join(tmp, name); fs.writeFileSync(f, Buffer.from(bytes)); return f; };   // a picture file of given bytes
+const be16 = v => [v >> 8, v & 255];                              // a big-endian 16-bit number
+// A JPEG whose EXIF orientation is 6 (a phone held upright): its frame is 300 wide and 100 high, the page shows it 100 by 300
+const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];   // "Exif", a big-endian TIFF header, one entry: orientation 6
+const turned = put("turned.jpg", [0xff, 0xd8, 0xff, 0xe1, ...be16(exif.length + 2), ...exif, 0xff, 0xc0, 0, 17, 8, ...be16(100), ...be16(300), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+ok("a turned JPEG shows upright", JSON.stringify(CH.pictureSize(turned)) === "[100,300]", JSON.stringify(CH.pictureSize(turned)));
+const plainJpg = put("plain.jpg", [0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, ...be16(100), ...be16(300), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);   // the same frame without EXIF
+ok("a JPEG's size", JSON.stringify(CH.pictureSize(plainJpg)) === "[300,100]");
+ok("a GIF's size", JSON.stringify(CH.pictureSize(put("a.gif", [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x80, 2, 0xe0, 1]))) === "[640,480]");   // 640 x 480, little-endian
+// A WebP with the extended header: the canvas is 1280 x 720 (each written less one, in 24 bits)
+const webp = [0x52, 0x49, 0x46, 0x46, 22, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, 0, 0, 0, 0, 0xff, 0x04, 0, 0xcf, 0x02, 0, 0, 0];
+ok("a WebP's size", JSON.stringify(CH.pictureSize(put("a.webp", webp))) === "[1280,720]", JSON.stringify(CH.pictureSize(put("a.webp", webp))));
+ok("an SVG's size", JSON.stringify(CH.pictureSize(put("a.svg", [...Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480"></svg>')]))) === "[640,480]");
+ok("a PNG's size", JSON.stringify(CH.pictureSize(path.join(__dirname, "fixtures", "screen_phone.png"))) === "[390,844]");
+ok("not a picture", CH.pictureSize(put("note.png", [...Buffer.from("not a picture")])) === null);   // a file named .png that holds text
+// A relative path starts at the base folder the caller names (the profile's), then the repository
+ok("a picture beside the profile", CH.pictureAt("turned.jpg", tmp) === turned && CH.pictureAt("tests/deck/fixtures/screen_home.png", tmp).endsWith("screen_home.png"));
+ok("not a kind a slide shows", CH.pictureAt("notes.txt", tmp) === null);   // only pictures
+const goneCut = [], gone = CH.render({ type: "image", file: path.join(tmp, "nowhere.png") }, 760, 570, goneCut, {});   // a picture deleted since
+ok("a missing picture is reported", goneCut.some(c => /picture not found/.test(c)) && !/<image /.test(gone), goneCut.join("; "));
+ok("a missing picture's note names no folder", goneCut.every(c => !c.includes(tmp)));   // only the file's own name
+const galCut = [];                                                // a gallery with one picture gone keeps the others and says so
+const gal = CH.render({ type: "gallery", items: [[turned, "Phone"], ["missing.png", "Gone"]] }, 760, 570, galCut, { base: tmp });
+ok("a gallery says which picture is gone", galCut.length === 1 && /missing\.png/.test(galCut[0]) && (gal.match(/<image /g) || []).length === 1, galCut.join("; "));
+const turnedSvg = CH.render({ type: "image", file: "turned.jpg" }, 470, 230, [], { base: tmp });   // a tall picture in the side column
+const box = turnedSvg.match(/<image x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/);
+ok("a picture keeps its shape", box && Math.abs(+box[3] / +box[4] - 1 / 3) < 0.01, box ? box.slice(1).join(",") : "no image");   // 100 by 300 as shown
+ok("a picture is drawn from its own file", /href="file:\/\//.test(turnedSvg) && turnedSvg.includes(turned));
+const small = CH.render({ type: "image", file: "turned.jpg" }, 760, 570, [], { base: tmp }).match(/<image [^>]*height="([\d.]+)"/);
+ok("a small picture is never blown up past twice its size", small && +small[1] <= 600, small && small[1]);   // 300 px high at most twice
+const cropped = CH.render({ type: "image", file: "tests/deck/fixtures/screen_phone.png", crop: "top" }, 470, 230, [], {});   // a long phone screen in a short frame
+ok("a crop fills the frame from the top", /preserveAspectRatio="xMidYMin slice"/.test(cropped) && /<image x="0" y="2" width="470"/.test(cropped), cropped.slice(0, 300));
+throws("image needs a picture file", () => CH.check({ type: "image", file: "notes.txt" }, "f"), "image needs file");
+throws("image crop words", () => CH.check({ type: "image", file: "a.png", crop: "left" }, "f"), "crop");
+throws("gallery needs two pictures", () => CH.check({ type: "gallery", items: [["a.png", "One"]] }, "f"), "gallery items");
+throws("gallery takes four at most", () => CH.check({ type: "gallery", items: Array(5).fill(["a.png", "x"]) }, "f"), "items at most");
+throws("funnel needs two stages", () => CH.check({ type: "funnel", rows: [["Visits", 10]] }, "f"), "funnel rows");
+throws("funnel needs numbers", () => CH.check({ type: "funnel", rows: [["Visits", 10], ["Orders", "few"]] }, "f"), "funnel rows");
+fs.rmSync(tmp, { recursive: true, force: true });                 // the test's pictures go
+
+// Money: a currency sign stands before the number, any other unit after it; a funnel writes no rate it was not asked for
+const money = CH.render({ type: "bars", unit: "$", rows: [["Before", 1200], ["After", 800]] }, 470, 230, [], { lang: "en" });
+ok("a currency sign goes before the number", />\$1,200</.test(money) && />\$800</.test(money));
+const won = CH.render({ type: "metric", unit: "만원", rows: [["Cost", 120, 80, ""]] }, 470, 230, [], { lang: "ko" });
+ok("a Korean money unit goes after the number", />120만원</.test(won) && />80만원</.test(won));
+const fun = G.en.funnel, noRates = CH.render(fun, 760, 570, [], { lang: "en" }), rates = CH.render({ ...fun, rates: true }, 760, 570, [], { lang: "en" });
+ok("a funnel writes no rate unless asked", !/>20%</.test(noRates) && />20%</.test(rates) && />3\d\.\d+%|>37\.5%</.test(rates));   // 2,400 of 12,000 is 20%; 900 of 2,400 is 37.5%
+ok("a funnel's last stage is the outcome", /font-weight="700"[^>]*>360</.test(noRates));   // the outcome's value in bold
 
 // The catalog the drafting step and docs/DOCUMENTS.md use covers every template, and every example shape parses
 ok("catalog covers every template", Object.keys(CH.TEMPLATES).every(t => CH.CATALOG[t]) && Object.keys(CH.CATALOG).every(t => CH.TEMPLATES[t]));

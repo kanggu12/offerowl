@@ -107,6 +107,17 @@ class RuleChecks(unittest.TestCase):
         for text in ("홀로그램 화면 개발", "단독 서버를 이관", "a standalone service", "Kubernetes로 이관", "so the team could roll back the approval path alone"):  # words that only look like one
             self.assertEqual([], F.circumstances(text), text)
 
+    def test_circumstances_are_found_in_any_field(self):  # a designer, a nurse, a marketer or an intern stands the same way as a developer
+        for text in ("팀의 유일한 디자이너로 화면 개편", "병동의 유일한 정규 간호사로 근무", "회사의 첫 마케터로 입사", "첫 번째 인턴으로 합류",
+                     "As the only designer, redrew the checkout", "The sole nurse on the night shift", "Hired as the first marketer"):
+            self.assertTrue(F.circumstances(text), text)
+        for text in ("첫 담당 업무로 정산 자동화", "첫 인턴십에서 매장 재고 분석", "유일한 방법으로 인력 배치를 바꿈", "Ran the first staff training for the ward"):  # a first task, an internship, a way: no person's circumstance
+            self.assertEqual([], F.circumstances(text), text)
+
+    def test_business_acronyms_need_no_evidence(self):  # a marketer's KPI or CRM is a common word, not a product to find in the facts
+        self.assertEqual(set(), F.latin_tokens("KPI, KPIs, ROI, CRM, SEO, SEM, CTR, B2B, B2C, OKR and OKRs"))  # it was each one a name the facts must hold
+        self.assertEqual({"hubspot"}, F.latin_tokens("the CRM in HubSpot"))  # a product's name still needs its fact
+
     def test_without_an_agent_only_the_rules_run_and_say_so(self):  # the none backend: no call, the rule findings, the notes
         rec = D.review(edition(), "ko", backend="none")
         self.assertFalse(rec["agent"])
@@ -257,6 +268,30 @@ class AgentPart(unittest.TestCase):
         self.assertNotIn("메모", p)  # a note to the ledger's owner never reaches a prompt
 
 
+    def test_the_reader_is_the_manager_hiring_for_the_role(self):  # a nurse's edition is read as a nurse's manager reads it, an engineer's as before
+        _, calls = self.review({})  # the fictional engineer's edition, drafted with no posting and no headline
+        self.assertNotIn("an engineer who hires", calls[0])  # no field is assumed
+        self.assertIn("as a hiring manager in the person's own field reads them", calls[0])
+        nurse = edition()  # the same edition, made for a ward nurse's posting
+        nurse["_draft"] = {"posting": {"role": "Ward Nurse", "company": "Haneul Hospital", "lines": []}}
+        calls = []
+        D.review(nurse, "ko", ask=stand_in({}, calls))
+        self.assertIn("as a hiring manager for Ward Nurse reads them", calls[0])  # the posting's role
+        self.assertIn("the care protocol in nursing", calls[0])  # one example per field, software kept among them
+        self.assertIn("the design or configuration in software", calls[0])
+        grad = edition()  # a new graduate's general edition with a headline of their own
+        grad["person"] = {**grad.get("person", {}), "tagline": {"ko": "마케팅 신입", "en": "Junior marketer"}}
+        self.assertEqual("a hiring manager for Junior marketer", W.reader_of(None, grad))
+        self.assertEqual("a hiring manager in the person's own field", W.reader_of(None, {"person": {}}))  # no headline: no field assumed
+
+    def test_the_questions_ask_in_any_field(self):  # a question for the person names no engineering
+        for lang in ("en", "ko"):
+            for key in ("q_mechanism", "q_names", "q_routine", "q_circumstance_plain"):
+                words = D.t(key, lang)
+                for engineering in ("design", "system", "설계", "시스템", "build", "만들거나"):
+                    self.assertNotIn(engineering, words, (lang, key))
+
+
 STRONG_KO = ("분석 쿼리가 한 서버에 몰려 야간 배치가 아침까지 밀렸다. 서버를 늘리는 대신 배치를 노드마다 나눠 돌리도록 Kubernetes로 옮겼다. "
              "배치가 노드마다 따로 돌자 ==쿼리 지연이 절반으로 줄었다==.")  # a fictional item that states all three parts: what was hard, the choice over another way, why it worked
 
@@ -298,6 +333,9 @@ class Verdicts(unittest.TestCase):
         self.assertTrue(D.shows_difficulty("could not reach the package mirror"))
         self.assertFalse(D.shows_difficulty("100밀리초 응답"))  # milliseconds are no delay
         self.assertFalse(D.shows_difficulty("took over the platform"))  # taking over is no cost of time
+        for quote in ("야간 병동", "여러 지점의 매장", "a crowded ward", "the month-end ledger", "a paper-based workflow"):  # other fields' settings, said with no difficulty
+            self.assertTrue(D.is_situation(quote), quote)
+        self.assertFalse(D.is_situation("병동 인력이 부족했다"))  # a shortage says how it was hard
 
     def test_a_starting_situation_is_no_difficulty(self):  # found in the words, but it only says where the work began
         p = edition()

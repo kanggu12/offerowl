@@ -22,16 +22,24 @@
 //   trend        lines over ordered points with labels at their ends       { unit, x: [labels], series: [[name, [values], kind]] }
 //   tree         a hierarchy: root, children, grandchildren               { root: [title, sub], children: [[title, sub, kind, [[title, sub, kind]]]] }
 //   panels       several of the above in one frame, with titles and marks  { layout: "1+2" | "2+1" | "2" | "2v" | "2x2" | "3", panels: [{ title, mark, note, figure }] }
+//   image        one of the person's own pictures (a screen, a design, a photo of the work)   { file, crop: "top" | "center", note, alt }
+//   gallery      two to four of the person's pictures with a label each    { items: [[file, label, crop]] }
+//   funnel       stages that narrow, a centred bar per stage               { unit, rows: [[stage, value, kind]], highlight: [stage], rates, note }
 //
 // Kinds give color a meaning, and every figure that uses one draws a legend for it: mine (my part), key (core or outcome), old (before),
 // ext (external, customer), data (data, storage), plan (proposed), stop (stopped, failed), hl (evidence). `legend` renames them.
 // Schemes: light (the deck's colors, draw.js C) and dark (for pictures on dark pages). Both pass the deck's contrast check.
+//
+// A picture is the person's own file, named by its path: absolute, from the profile's folder (render's o.base), or from the repository.
+// A picture that is not there, or whose size cannot be read, is never drawn as if it were: the cut list says so.
 //
 // Every template returns an SVG string sized for its frame (W x H) and records text it had to shorten in the cut list (the document
 // check reports that list). audit() is a fast static check of the same drawing (text outside the canvas, text over text, text across
 // a box edge, text wider than its box) for tests and for the drafting step, which runs before any browser does.
 //   node src/deck_figures.js --audit <figure.json> [W H ko|en light|dark]   prints the audit of one figure as JSON
 const { C, P, D, Svg, tw, stackY } = require("./portfolio/draw");   // the shared drawing parts
+const fs = require("fs");                                    // a picture's header, for its size
+const path = require("path");                                // where a picture named by a relative path is
 
 // palettes and kinds
 
@@ -397,7 +405,7 @@ function bars(fig, B, ctx) {
   const max = Math.max(...rows.map(r => r[1])) || 1, tk = ticks(0, max, 4), top = tk[tk.length - 1] || 1;   // the axis
   const noteL = fig.note ? lines(fig.note, 10.5, false, B.w - 12, 2, ctx.cut, `${ctx.where} note`) : [];   // a note under the axis
   const lab = Math.min(B.w * 0.38, Math.max(...rows.map(r => tw(r[0], 12, true))) + 16);   // label column
-  const vw = Math.max(...rows.map(r => tw(num(r[1]) + unit, 11.5, true))) + 14;   // room for the value text
+  const vw = Math.max(...rows.map(r => tw(withUnit(r[1], unit), 11.5, true))) + 14;   // room for the value text
   const axisH = 22, footH = noteL.length * 14 + (noteL.length ? 6 : 0);   // axis band and note
   const x0 = B.x + lab, barW = B.w - lab - vw - 6;           // where bars start and how long the longest may be
   const legRoom = rows.some(r => r[2]) ? 26 : 2;              // a legend row when rows carry kinds
@@ -418,7 +426,7 @@ function bars(fig, B, ctx) {
     if (kind) kindOf(ctx, kind);                             // a kind joins the legend
     parts.push(P.rect(x0, y, w, bh, { fill: f, r: 3 }));     // the bar
     // The value at the bar's end, bold and accented on a highlighted row
-    parts.push(T(ctx, x0 + w + 7, block(y + bh / 2, [[num(v) + unit, 11.5, on]])[0], num(v) + unit, { size: 11.5, bold: on, fill: on ? ctx.pal.accentText : ctx.pal.muted }));
+    parts.push(T(ctx, x0 + w + 7, block(y + bh / 2, [[withUnit(v, unit), 11.5, on]])[0], withUnit(v, unit), { size: 11.5, bold: on, fill: on ? ctx.pal.accentText : ctx.pal.muted }));
   });
   noteL.forEach((l, k) => parts.push(T(ctx, B.x + 6, yb + axisH + 4 + k * 14, l, { size: 10.5, fill: ctx.pal.body, maxw: B.w - 10 })));   // the note lines under the axis
   const lg = legend(ctx, B.x + 6, yb + axisH + footH + 10, B.w - 12);   // the kinds the rows used, under the note
@@ -947,7 +955,7 @@ function metric(fig, B, ctx) {
   // The name column: the widest name or condition, at most 36% of the frame
   const nameW = Math.min(B.w * 0.36, Math.max(...rows.map(r => Math.max(tw(r[0], 12, true), r[3] ? Math.min(tw(r[3], 10), B.w * 0.36) : 0))) + 16);
   const max = Math.max(...rows.flatMap(r => [r[1], r[2]])) || 1, tk = ticks(0, max, 4), top = tk[tk.length - 1] || 1;   // one axis for both series, from zero to a round tick
-  const vw = Math.max(...rows.flatMap(r => [tw(num(r[1]) + unit, 11, false), tw(num(r[2]) + unit, 11.5, true)])) + 12;   // room for the widest value text after a bar
+  const vw = Math.max(...rows.flatMap(r => [tw(withUnit(r[1], unit), 11, false), tw(withUnit(r[2], unit), 11.5, true)])) + 12;   // room for the widest value text after a bar
   const dw = fig.delta ? 58 : 0, x0 = B.x + nameW, barW = B.w - nameW - vw - dw - 8;   // where bars start and their longest length
   const X = v => x0 + barW * v / top, parts = [];            // value to x
   // Rows under the legend, 40 to 66 px each, the bars 30% of a row and 18 px at most
@@ -971,9 +979,9 @@ function metric(fig, B, ctx) {
     // Right-aligned against the bars; the condition muted
     specs.forEach(([t, z, bo], k) => parts.push(T(ctx, x0 - 10, ys[k], t, { size: z, bold: bo, anchor: "end", fill: k ? ctx.pal.muted : ctx.pal.ink, maxw: nameW - 12 })));
     parts.push(P.rect(x0, y, Math.max(2, X(a) - x0), bh, { fill: ctx.pal.soft2, r: 3 }));   // the before bar in the soft shade
-    parts.push(T(ctx, X(a) + 6, y + bh / 2, num(a) + unit, { size: 11, fill: ctx.pal.muted }));   // its value, muted
+    parts.push(T(ctx, X(a) + 6, y + bh / 2, withUnit(a, unit), { size: 11, fill: ctx.pal.muted }));   // its value, muted
     parts.push(P.rect(x0, y + bh + 5, Math.max(2, X(b) - x0), bh, { fill: ctx.pal.accent, r: 3 }));   // the after bar in the accent, under it
-    parts.push(T(ctx, X(b) + 6, y + bh * 1.5 + 5, num(b) + unit, { size: 11.5, bold: true, fill: ctx.pal.accentText }));   // its value in bold, the result the slide is about
+    parts.push(T(ctx, X(b) + 6, y + bh * 1.5 + 5, withUnit(b, unit), { size: 11.5, bold: true, fill: ctx.pal.accentText }));   // its value in bold, the result the slide is about
     if (fig.delta && a > 0) {                                // the change, as a percent or a ratio
       // A ratio when it changed twofold or more, else a signed percent
       const r = b / a, t = r >= 2 || r <= 0.5 ? `×${num(r >= 1 ? r : 1 / r)}` : `${b >= a ? "+" : "−"}${num(Math.abs(r - 1) * 100)}%`;
@@ -1133,6 +1141,7 @@ function panels(fig, B, ctx) {
     if (t === "rack") return n(f.racks) * 118;               // about 118 px per rack
     if (t === "beforeAfter") return 2 * 150 + 64;            // two sides and the arrow's gap
     if (t === "timeline" || t === "gantt") return 340;       // a date axis needs width to space its labels
+    if (t === "gallery") return n(f.items) * 120;            // about 120 px per picture, so their labels read
     return 230;                                              // charts and small layouts read at half width
   };
   const half = (B.w - 10) / 2 - 24, wide = list.map(pn => minW(pn.figure) > half);   // which figures need a full row
@@ -1211,15 +1220,186 @@ function panels(fig, B, ctx) {
   return { parts, h: B.h };                                  // a composite always fills its frame
 }
 
-const DRAW = { pipeline, beforeAfter, bars, matrix, phases, cluster, timeline, gantt, architecture, rack, metric, columns, trend, tree, panels };   // the templates by type name
+// pictures: the person's own files (screens, designs, photos of the work), never one the drafting step found elsewhere
+
+const REPO = path.join(__dirname, "..");                     // the repository, where the examples' and the tests' pictures live
+const PICTURE_KINDS = /\.(png|jpe?g|gif|webp|svg)$/i;        // the kinds a slide can show (the live page inlines the same ones)
+
+// Where a picture is: its path as written when absolute, else from the folder the caller names (the profile's), else from the
+// repository. null when no such picture file is there
+function pictureAt(file, base) {
+  const f = String(file || "");                              // the path as the figure names it
+  if (!f || !PICTURE_KINDS.test(f)) return null;             // not a picture the deck can show
+  const tries = path.isAbsolute(f) ? [f] : [base ? path.join(base, f) : null, path.join(REPO, f)];   // a relative path starts at the profile's folder, then the repository
+  return tries.find(x => { try { return x && fs.statSync(x).isFile(); } catch { return false; } }) || null;   // the first that is a file
+}
+
+// The EXIF orientation of a JPEG (1 when it has none): 5 to 8 turn the picture a quarter, so its width and height swap on the page
+function jpegTurned(b, at) {
+  const t = at + 10, le = b.toString("latin1", t, t + 2) === "II";   // the TIFF header after "Exif\0\0", and its byte order
+  const u16 = i => (le ? b.readUInt16LE(i) : b.readUInt16BE(i)), u32 = i => (le ? b.readUInt32LE(i) : b.readUInt32BE(i));   // numbers in that order
+  const ifd = t + u32(t + 4), n = u16(ifd);                  // the first directory and its entry count
+  for (let k = 0; k < n; k++) if (u16(ifd + 2 + k * 12) === 0x0112) return u16(ifd + 2 + k * 12 + 8);   // the orientation tag's value
+  return 1;                                                  // no orientation tag
+}
+
+// A picture's width and height in pixels as the page shows it, from its header: PNG, GIF, JPEG (its orientation applied), WebP,
+// and SVG (its viewBox, else its width and height). null when the header cannot be read
+function pictureSize(file) {
+  let b;                                                     // the file's bytes
+  try { b = fs.readFileSync(file); } catch { return null; }  // gone, or not readable
+  try {
+    if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)];   // PNG: the IHDR chunk
+    if (b.length >= 10 && b.toString("latin1", 0, 3) === "GIF") return [b.readUInt16LE(6), b.readUInt16LE(8)];   // GIF: the screen size
+    if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {    // JPEG: walk the segments to the frame header
+      let i = 2, turn = 1;                                   // after the start marker; no turn until EXIF says so
+      while (i + 9 < b.length) {                             // each segment: FF, its marker, its length
+        if (b[i] !== 0xff) { i++; continue; }                // padding between segments
+        const m = b[i + 1], len = b.readUInt16BE(i + 2);     // the marker and the segment's length
+        if (m === 0xe1 && b.toString("latin1", i + 4, i + 8) === "Exif") turn = jpegTurned(b, i);   // the camera's orientation
+        if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) {   // a start-of-frame marker (not a table)
+          const hgt = b.readUInt16BE(i + 5), wid = b.readUInt16BE(i + 7);   // the frame's height and width
+          return turn >= 5 ? [hgt, wid] : [wid, hgt];        // a quarter turn swaps them
+        }
+        i += 2 + len;                                        // the next segment
+      }
+      return null;                                           // no frame header
+    }
+    if (b.length > 30 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") {   // WebP: by its first chunk
+      const kind = b.toString("latin1", 12, 16);             // VP8X (extended), VP8L (lossless) or VP8 (lossy)
+      if (kind === "VP8X") return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];   // the canvas size, less one, in 24 bits
+      if (kind === "VP8L") { const v = b.readUInt32LE(21); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; }   // 14 bits each, less one
+      if (kind === "VP8 ") return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];   // 14 bits each
+      return null;                                           // a chunk this reader does not know
+    }
+    const head = b.toString("utf8", 0, Math.min(b.length, 4096));   // SVG: the opening tag
+    const tag = head.match(/<svg\b[^>]*>/i);                 // the root element
+    if (tag) {
+      const vb = tag[0].match(/viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);   // its viewBox's width and height
+      const wa = tag[0].match(/\bwidth="([\d.]+)(px)?"/i), ha = tag[0].match(/\bheight="([\d.]+)(px)?"/i);   // or its own size in pixels
+      if (vb) return [+vb[1], +vb[2]];                       // the viewBox gives the shape
+      if (wa && ha) return [+wa[1], +ha[1]];                 // else the width and height
+    }
+  } catch { return null; }                                   // a header cut short
+  return null;                                               // not a kind this reader knows
+}
+
+// One picture of a figure ready to draw: its file and its size, or null with the reason recorded in the cut notes (a figure with a
+// missing picture is never drawn as if it were whole: the drafting step and the deck both read the note)
+function pictureOf(ctx, file, where) {
+  const f = pictureAt(file, ctx.base);                       // the file itself
+  const size = f && pictureSize(f);                          // its size in pixels
+  if (!f || !size || !(size[0] > 0 && size[1] > 0)) { ctx.cut.push(`${where}: picture not found or not readable: '${String(file || "").split(/[\\/]/).pop()}'`); return null; }   // only the file's own name is said, never a folder of this PC
+  return { file: f, w: size[0], h: size[1] };                // ready to draw
+}
+
+// The picture in a box: scaled to fit whole (or to fill it, cropped at the top or the centre), never past twice its own pixel size,
+// with a hairline rule round it so a white screen keeps its edge on white paper. The SVG image is the picture's own box, so the
+// deck's probe measures it like any box
+function drawPicture(ctx, pic, x, y, w, h, crop) {
+  const k = Math.min(w / pic.w, h / pic.h, 2);               // fit whole, at most twice its pixel size
+  const fill = crop === "top" || crop === "center";          // a crop fills the box instead
+  const dw = fill ? Math.min(w, pic.w * 2) : pic.w * k, dh = fill ? Math.min(h, pic.h * 2) : pic.h * k;   // the size it takes
+  const dx = x + (w - dw) / 2, dy = y;                       // centred across, from the box's top: the deck centres a short figure in its frame
+  const fit = crop === "top" ? "xMidYMin slice" : crop === "center" ? "xMidYMid slice" : "xMidYMid meet";   // how the picture sits in its box
+  const href = String(pic.file).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");   // the path, escaped for the attribute
+  return { svg: `<image x="${Math.round(dx * 10) / 10}" y="${Math.round(dy * 10) / 10}" width="${Math.round(dw * 10) / 10}" height="${Math.round(dh * 10) / 10}" ` +
+    `preserveAspectRatio="${fit}" href="file://${href}"/>` +   // the picture, from the person's own file
+    P.rect(dx, dy, dw, dh, { fill: "none", stroke: ctx.pal.line, r: 0 }), w: dw, h: dh, x: dx, y: dy };   // its hairline edge, square like the picture
+}
+
+// One picture of the person's own work, with an optional note under it. crop: "top" or "center" fills the frame and cuts the rest
+// (a long page shows its top), else the whole picture is shown
+function image(fig, B, ctx) {
+  const pic = pictureOf(ctx, fig.file, `${ctx.where} picture`);   // the file and its size
+  const noteL = fig.note ? lines(fig.note, 10.5, false, B.w - 12, 2, ctx.cut, `${ctx.where} note`) : [];   // a note under the picture
+  const footH = noteL.length ? noteL.length * 14 + 8 : 0;    // its room
+  if (!pic) return { parts: [], h: 40 };                     // nothing to draw: the cut note says why
+  const room = Math.max(40, B.h - footH - 4);                // the height the picture may take
+  const d = drawPicture(ctx, pic, B.x, B.y + 2, B.w, room, fig.crop);   // fitted into the frame's width and that height
+  const parts = [d.svg];                                     // the picture and its edge
+  noteL.forEach((l, k) => parts.push(T(ctx, B.x + B.w / 2, d.y + d.h + 14 + k * 14, l, { size: 10.5, fill: ctx.pal.body, anchor: "middle", maxw: B.w - 10 })));   // the note centred under it
+  return { parts, h: d.y - B.y + d.h + footH + 2 };          // the picture's own height, so a short one does not leave paper under it
+}
+
+// Two to four of the person's pictures side by side (four make two rows), each with a short label under it. A row's pictures share
+// one height and split the width by their shapes, so a phone screen beside a desktop one keeps its size and the tops and feet line up
+function gallery(fig, B, ctx) {
+  const items = (fig.items || []).map(it => (Array.isArray(it) ? { file: it[0], label: it[1], crop: it[2] } : it || {}));   // [file, label] or { file, label, crop }
+  const pics = items.map((it, i) => pictureOf(ctx, it.file, `${ctx.where} picture ${i + 1}`));   // each picture's file and size
+  const rows = items.length === 4 ? [[0, 1], [2, 3]] : [items.map((_, i) => i)];   // four in two rows, else one row
+  const gap = 14, labH = items.some(it => it.label) ? 34 : 0, parts = [];   // between pictures; room for two label lines
+  const rowRoom = (B.h - 4 - gap * (rows.length - 1)) / rows.length - labH;   // the height a row's pictures may take
+  const shape = i => (pics[i] ? pics[i].w / pics[i].h : 1);  // width over height; a missing picture keeps a square's share
+  let y = B.y + 2;                                           // rows from the top
+  for (const row of rows) {                                  // row by row
+    const room = B.w - gap * (row.length - 1), sum = row.reduce((a, i) => a + shape(i), 0);   // the row's width for pictures, their shapes together
+    // One height for the row: the one at which the pictures fill its width, within the room and never past twice a picture's own pixels
+    const ht = Math.max(30, Math.min(rowRoom, room / sum, ...row.filter(i => pics[i]).map(i => pics[i].h * 2)));
+    const used = row.reduce((a, i) => a + ht * shape(i), 0) + gap * (row.length - 1);   // the row's width at that height
+    let x = B.x + (B.w - used) / 2;                          // the row centred when the height cap leaves it narrower
+    row.forEach(i => {                                       // each picture of the row, left to right
+      const w = ht * shape(i), it = items[i];                // its width at the row's height
+      if (pics[i]) parts.push(drawPicture(ctx, pics[i], x, y, w, ht, it.crop).svg);   // the picture in its own share
+      // The label under it, two lines at most, centred on the picture
+      if (it.label) lines(it.label, 11, false, Math.max(60, w + gap - 8), 2, ctx.cut, `${ctx.where} label`).forEach((l, k) =>
+        parts.push(T(ctx, x + w / 2, y + ht + 13 + k * 14, l, { size: 11, fill: ctx.pal.body, anchor: "middle", maxw: Math.max(60, w + gap - 4) })));
+      x += w + gap;                                          // the next picture
+    });
+    y += ht + labH + gap;                                    // the next row
+  }
+  return { parts, h: y - gap - B.y + 2 };                    // the rows and their labels
+}
+
+// Stages that narrow (visitors, sign-ups, orders), top to bottom: a centred bar per stage as wide as its value, the stage name at
+// the left and the value in a column at the right. The last stage, the outcome, is in the accent unless highlight names others.
+// rates: true writes each stage's share of the one before (arithmetic on the data, so it stays off unless asked for, as metric's delta)
+function funnel(fig, B, ctx) {
+  const rows = fig.rows.map(r => (Array.isArray(r) ? r : [r.label, r.value, r.kind])), unit = fig.unit || "";   // [stage, value, kind]
+  const hi = new Set(fig.highlight || []), on = (r, i) => (hi.size ? hi.has(r[0]) : i === rows.length - 1) || r[2] === "mine";   // the stages in the accent
+  const max = Math.max(...rows.map(r => r[1])) || 1;         // the widest stage
+  const rate = i => (fig.rates && i > 0 && rows[i - 1][1] > 0 ? `${num(rows[i][1] / rows[i - 1][1] * 100)}%` : "");   // a stage's share of the one before
+  const noteL = fig.note ? lines(fig.note, 10.5, false, B.w - 12, 2, ctx.cut, `${ctx.where} note`) : [];   // a note under the stages
+  const lab = Math.min(B.w * 0.34, Math.max(...rows.map(r => tw(r[0], 12, true))) + 16);   // the stage-name column
+  const vw = Math.max(...rows.map((r, i) => tw(withUnit(r[1], unit), 11.5, true) + (rate(i) ? tw(rate(i), 10, false) + 8 : 0))) + 14;   // the value column
+  const legRoom = rows.some(r => r[2]) ? 26 : 0, footH = noteL.length ? noteL.length * 14 + 8 : 0;   // a legend row when stages carry kinds, and the note
+  const rowH = Math.max(28, Math.min(52, (B.h - 8 - footH - legRoom) / rows.length)), bh = Math.min(30, rowH * 0.62);   // row and bar heights, within the frame's height
+  const plotW = Math.min(B.w - lab - vw - 8, 440), left = B.x + (B.w - lab - plotW - 8 - vw) / 2;   // the bars' width (wide bars put the values far from short ones), the block centred
+  const x0 = left + lab, x1 = x0 + plotW + 8, cx = x0 + plotW / 2, parts = [];   // the bars' column, the value column after it, the bars' centre
+  rows.forEach((r, i) => {                                   // one stage a row, top to bottom
+    const y = B.y + 4 + i * rowH + (rowH - bh) / 2, w = Math.max(4, plotW * r[1] / max), lit = on(r, i);   // the bar's top, width and colour
+    if (r[2]) kindOf(ctx, r[2]);                             // a kind joins the legend
+    const f = r[2] && UNIT[ctx.pal.name][r[2]] ? UNIT[ctx.pal.name][r[2]][0] : lit ? ctx.pal.accent : ctx.pal.soft2;   // the bar's fill
+    parts.push(P.rect(cx - w / 2, y, w, bh, { fill: f, r: 2 }));   // the bar, centred
+    // The stage name right-aligned before the bars, and the value in its column
+    parts.push(T(ctx, x0 - 10, block(y + bh / 2, [[r[0], 12, true]])[0], fit(r[0], 12, true, lab - 16, ctx.cut, `${ctx.where} label`), { size: 12, bold: true, anchor: "end", maxw: lab - 14 }));
+    const v = withUnit(r[1], unit);                          // the value with its unit
+    parts.push(T(ctx, x1 + 8, block(y + bh / 2, [[v, 11.5, lit]])[0], v, { size: 11.5, bold: lit, fill: lit ? ctx.pal.accentText : ctx.pal.muted }));
+    if (rate(i)) parts.push(T(ctx, x1 + 16 + tw(v, 11.5, lit), block(y + bh / 2, [[rate(i), 10, false]])[0], rate(i), { size: 10, fill: ctx.pal.muted }));   // its share of the stage before
+  });
+  const yb = B.y + 4 + rows.length * rowH;                   // under the last stage
+  noteL.forEach((l, k) => parts.push(T(ctx, B.x + 6, yb + 12 + k * 14, l, { size: 10.5, fill: ctx.pal.body, maxw: B.w - 10 })));   // the note lines
+  const lg = legend(ctx, B.x + 6, yb + footH + 12, B.w - 12);   // the kinds the stages used
+  parts.push(lg.svg);                                        // empty when no stage has a kind
+  return { parts, h: yb - B.y + footH + (lg.h ? lg.h + 8 : 4) };   // the stages, the note and the legend
+}
+
+// A value with its unit: a currency sign goes before the number ($1,200), any other unit after it (42분, 12%)
+function withUnit(v, unit) {
+  const u = String(unit || "");                              // the unit as given
+  return /^[$€£¥₩]$/.test(u.trim()) ? u.trim() + num(v) : num(v) + u;   // a sign before, a word or a symbol after
+}
+
+const DRAW = { pipeline, beforeAfter, bars, matrix, phases, cluster, timeline, gantt, architecture, rack, metric, columns, trend, tree, panels, image, gallery, funnel };   // the templates by type name
 
 // public: drawing, checks, catalog, audit
 
-// Draw one figure as an SVG string of W x H (pipeline may end shorter). o: lang (ko|en), scheme (light|dark), where (names it in notes)
+// Draw one figure as an SVG string of W x H (pipeline may end shorter). o: lang (ko|en), scheme (light|dark), where (names it in notes),
+// base (the folder a picture's relative path starts from: the profile's)
 function render(fig, W, H, cut, o = {}) {
   const pal = PAL[o.scheme || fig.scheme] || PAL.light;      // the scheme
   // Notes, edition, scheme, the name used in notes, the kinds drawn and the legend words
-  const ctx = { cut: cut || [], lang: o.lang === "en" || fig.lang === "en" ? "en" : "ko", pal, where: o.where || fig.type, kinds: new Set(), legend: fig.legend };
+  const ctx = { cut: cut || [], lang: o.lang === "en" || fig.lang === "en" ? "en" : "ko", pal, where: o.where || fig.type, kinds: new Set(), legend: fig.legend, base: o.base };
   const inset = pal.page ? 8 : 0;                            // a dark figure paints its own page with a margin inside it
   const res = DRAW[fig.type](fig, { x: inset, y: inset, w: W - 2 * inset, h: H - 2 * inset }, ctx);   // draw into the canvas inside the margin
   // A drawing taller than the frame is reported with the height it needs
@@ -1240,7 +1420,7 @@ function render(fig, W, H, cut, o = {}) {
 function check(fig, where) {
   const T0 = fig.type, isNum = v => typeof v === "number" && isFinite(v);   // the type and a number test
   const need = { pipeline: "steps", bars: "rows", matrix: "rows", phases: "rows", cluster: "groups", timeline: "phases", gantt: "groups",   // the list each type must have
-    architecture: "zones", rack: "racks", metric: "rows", columns: "groups", trend: "series", panels: "panels" }[T0];   // beforeAfter and tree are checked on their own below
+    architecture: "zones", rack: "racks", metric: "rows", columns: "groups", trend: "series", panels: "panels", gallery: "items", funnel: "rows" }[T0];   // beforeAfter, tree and image are checked on their own below
   if (!DRAW[T0]) throw new Error(`${where}: unknown figure type '${T0}'`);   // a type the library cannot draw
   if (T0 === "beforeAfter") {                                // two sides instead of one list
     // Both sides need items
@@ -1248,13 +1428,18 @@ function check(fig, where) {
     if (fig.before.items.length > 6 || fig.after.items.length > 6) throw new Error(`${where}: beforeAfter takes six items a side at most`);   // more than six items do not fit a side
     return;                                                  // nothing else applies to beforeAfter
   }
+  if (T0 === "image") {                                      // one picture, named by its file
+    if (typeof fig.file !== "string" || !PICTURE_KINDS.test(fig.file)) throw new Error(`${where}: image needs file, a PNG, JPEG, GIF, WebP or SVG picture`);   // names the kinds a slide shows
+    if (fig.crop !== undefined && !["top", "center"].includes(fig.crop)) throw new Error(`${where}: image crop is "top" or "center"`);   // the two ways a picture fills its frame
+    return;                                                  // nothing else applies to image
+  }
   if (T0 === "tree") {                                       // children may sit on the figure or on the root
     const kids = fig.children || (fig.root && fig.root.children);   // either place
     if (!fig.root || !Array.isArray(kids) || !kids.length) throw new Error(`${where}: tree needs root and children`);   // a tree needs a root and at least one child
     if (kids.length > 6) throw new Error(`${where}: six children at most (${kids.length})`);   // more than six columns do not fit the frame
     return;                                                  // nothing else applies to tree
   }
-  const list = fig[need], cap = { panels: 4, architecture: 6, rack: 8, trend: 6 }[T0] || 10;   // the list and its size limit
+  const list = fig[need], cap = { panels: 4, architecture: 6, rack: 8, trend: 6, gallery: 4, funnel: 6 }[T0] || 10;   // the list and its size limit
   if (!Array.isArray(list) || !list.length) throw new Error(`${where}: ${need} is empty`);   // an empty list drew -Infinity coordinates
   if (list.length > cap) throw new Error(`${where}: ${cap === 10 ? "ten" : cap} ${need} at most (${list.length})`);   // more items than this cannot fit the frame
   if (T0 === "bars" && !list.every(r => Array.isArray(r) && r[0] && isNum(r[1]) && r[1] >= 0))   // bars need a label and a value of zero or more
@@ -1289,6 +1474,13 @@ function check(fig, where) {
   if (T0 === "metric" && !list.every(r => Array.isArray(r) && r[0] && isNum(r[1]) && isNum(r[2]) && r[1] >= 0 && r[2] >= 0))   // a metric needs a name and two values of zero or more
     throw new Error(`${where}: metric rows are [name, before, after, condition] with values of zero or more`);   // names the row shape
   if (T0 === "metric" && list.length > 5) throw new Error(`${where}: metric takes five rows at most`);   // more than five pairs crowd the rows
+  if (T0 === "gallery") {                                    // two to four pictures, each named by its file
+    const file = it => (Array.isArray(it) ? it[0] : it && it.file);   // [file, label] or { file, label }
+    if (list.length < 2 || !list.every(it => typeof file(it) === "string" && PICTURE_KINDS.test(file(it))))   // one picture is an image figure
+      throw new Error(`${where}: gallery items are [file, label] with two to four PNG, JPEG, GIF, WebP or SVG pictures`);   // names the item shape
+  }
+  if (T0 === "funnel" && (list.length < 2 || !list.every(r => (Array.isArray(r) ? r[0] && isNum(r[1]) && r[1] >= 0 : r && r.label && isNum(r.value) && r.value >= 0))))   // a funnel narrows over two stages or more
+    throw new Error(`${where}: funnel rows are [stage, value] with two to six stages and values of zero or more`);   // names the row shape
   if (T0 === "columns") {                                    // every group needs the same number of values
     const ns = list[0].length - 1;                           // the first group sets the series count
     if (!list.every(g => Array.isArray(g) && g[0] && g.length === ns + 1 && g.slice(1).every(v => isNum(v) && v >= 0)) || ns < 1)   // each group: a label and one value per series, zero or more
@@ -1332,6 +1524,12 @@ const CATALOG = {
   // The count is written; the squares only show proportion
   cluster: { use: "counts of nodes per role (numbers must be in the evidence)", shape: '{"type":"cluster","unit":"","groups":[["role",4,"note"]]}' },
   phases: { use: "a few named periods on months", shape: '{"type":"phases","rows":[["name","2024.01","2024.06","note"]]}' },   // a lighter form of timeline for a few periods
+  // The file is one the person attached to the project, as its list names it; crop fills the frame from the top or the centre
+  image: { use: "one of the person's own pictures attached to the project (a screen, a design, a photo of the work)", shape: '{"type":"image","file":"","crop":"top","note":""}' },
+  // Two to four attached pictures, each with a short label
+  gallery: { use: "two to four of the person's own pictures side by side, each with a label", shape: '{"type":"gallery","items":[["file","label"],["file","label"]]}' },
+  // Values only as the evidence states them; rates (each stage's share of the one before) are off unless asked for
+  funnel: { use: "counts that narrow stage by stage, such as visitors, sign-ups and purchases (numbers must be in the evidence)", shape: '{"type":"funnel","unit":"","rows":[["stage",1000],["stage",120]]}' },
   // The mark field ties a panel to the card with the same number
   panels: { use: "the main figure of a slide: two to four of the above, each with a title and the number of the card it explains", shape: '{"type":"panels","layout":"1+2","panels":[{"title":"","mark":1,"note":"","figure":{}}]}' },
 };
@@ -1410,7 +1608,7 @@ function audit(svg) {
 }
 
 const TEMPLATES = Object.fromEntries(Object.keys(DRAW).map(k => [k, (fig, W, H, cut, o) => render({ ...fig, type: k }, W, H, cut, o)]));   // one function per type that sets the type on the data
-module.exports = { TEMPLATES, DRAW, render, check, audit, wrap, fit, lines, CATALOG, PAL, KIND, KINDS, WORDS, ym };   // what the deck, the drafting step and the tests use
+module.exports = { TEMPLATES, DRAW, render, check, audit, wrap, fit, lines, CATALOG, PAL, KIND, KINDS, WORDS, ym, pictureAt, pictureSize, PICTURE_KINDS };   // what the deck, the drafting step and the tests use
 
 // Command line: draw one figure and print its audit and cut notes (the drafting step's review calls this)
 if (require.main === module) {
@@ -1422,7 +1620,7 @@ if (require.main === module) {
     const W = +(f._w || a[2] || 760), H = +(f._h || a[3] || 570), cut = [];   // the figure's own slot size, else the arguments, else the main slot
     try { check(f, "figure"); } catch (e) { return { ok: false, error: e.message }; }   // bad data: no drawing
     try {                                                    // a drawing error comes back as a result, not a crash
-      const svg = render(f, W, H, cut, { lang: f._lang || a[4] || "ko", scheme: a[5] || "light" });   // the edition the figure carries, else the arguments
+      const svg = render(f, W, H, cut, { lang: f._lang || a[4] || "ko", scheme: a[5] || "light", base: f._base });   // the edition the figure carries, else the arguments; its pictures from the folder it names
       const issues = audit(svg);                             // the static checks of the drawing
       return { ok: !issues.length && !cut.length, issues, cut, bytes: svg.length };   // ok only with no findings and nothing cut
     } catch (e) { return { ok: false, error: `${e.name}: ${e.message}` }; }   // the error named, so the review can show it

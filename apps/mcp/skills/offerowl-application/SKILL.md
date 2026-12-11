@@ -9,12 +9,15 @@ Offerowl keeps the person's facts and makes every document from them. You drive 
 step below has a gate: do not go on until it holds. Each names its call three ways: the MCP tool, the HTTP API route (the
 panel's own, on 127.0.0.1) and the command line (`offerowl ...`, which runs the same routes in its own process).
 
-Four rules hold at every step:
+Five rules hold at every step:
 
 - **Evidence only.** A sentence says only what the person's evidence says. Never invent a difficulty, a reason, an
-  alternative, a mechanism, a number, a tool or a client. When the evidence holds none, write less and ask the person.
+  alternative, a mechanism, a number, a tool or a client. When the evidence holds none, write less and ask the person:
+  never fill the space with a definition of a standard term or an explanation of a standard method.
 - **The person's part as the evidence states it.** "Proposed", "with the team", "helped" stay. Circumstances are not
-  achievements: no "the only developer", "alone", team sizes or join dates; show the work instead.
+  achievements: no "the only one in the role", "alone", team sizes or join dates; show the work instead.
+- **The person's field, not yours.** The reader is the manager hiring for the role, in that field's own terms: a nurse's
+  care protocol, a marketer's channel choice and an engineer's design are each why the work worked.
 - **The person's own forms stand.** A job title with two positions or a gloss in parentheses, a phrase the person chose:
   keep it as it is. A form the person chose was a decision.
 - **The person decides.** Ask before anything goes out, and keep each correction they make as a rule (step 8).
@@ -30,6 +33,10 @@ Read the state before you change anything: the AI backend in use, the applicatio
 Gate: you know the edition you work on: an application's id, a named edition's (it starts with a dash) or `-general`, and
 its language (`ko` or `en`). On the command line a named edition's id goes without its dash, and the general edition is
 `general`: a shell reads a leading dash as an option.
+
+Gate: you know the market and the field it goes to. An employer abroad, or a posting written in English, reads an English
+edition; a Korean employer reads the Korean one, and an English one only when it asks. The person's field (from the
+posting's role, else the person's own headline) sets the terms the documents use.
 
 ## 2. Gather the evidence
 
@@ -53,7 +60,7 @@ none), the gaps. A gap stays a gap: never write around it.
 
 | MCP | API | CLI |
 |---|---|---|
-| `add_job`, `job_fit` | `POST /api/v1/jobs`, `GET /api/v1/jobs/<job>/fit` | `offerowl api post /api/v1/jobs '{"posting": "..."}'` |
+| `add_job`, `job_fit` | `POST /api/v1/jobs`, `POST /api/v1/jobs/upload?name=<file>` (an image, PDF, DOCX, HWP or HWPX), `GET /api/v1/jobs/<job>/fit` | `offerowl api post /api/v1/jobs '{"posting": "..."}'` |
 
 Gate: you can name the lines the evidence answers, and the ones it does not.
 
@@ -71,13 +78,27 @@ Gate: the edition prints words the person stands behind, or it prints the genera
 ## 5. Draft
 
 The AI backend writes each part from the evidence, every sentence citing what it rests on. The drafting run ends with
-the depth review (step 7). For an application, `make_documents` also writes the cover letter and the interview kit.
+the depth review (step 7). For an application, `make_documents` also writes the cover letter and the interview kit. A
+project the profile marks `signature: true` leads its role and the selected projects unless the posting asks most for
+other work. The deck is for fields whose work is shown (engineering, design, research, campaigns); where a field reads
+the resume alone (nursing, accounting, many first jobs), the resume and the letter go, and the deck only when asked for.
 
 | MCP | API | CLI |
 |---|---|---|
 | `write_resume`, `make_documents`, `task` (`wait`) | `POST /api/v1/jobs/write`, `POST /api/v1/jobs/tailor` | `offerowl api post /api/v1/jobs/write '{"job": "<job>"}'` |
 
 Gate: `read_document` shows no sentence without evidence (`counts.unsupported` is 0).
+
+The form's own questions are answered from the same facts. Each answer aims at about half its limit (45 to 65%), two to
+four sentences where the form writes none, with the examples its reader knows first (the employer's own country and
+sector). A Korean posting that lists no questions takes the three a Korean form asks most (`usual`). An answer under a
+third of its limit is short; one over nine tenths is a note, never a fault.
+
+| MCP | API | CLI |
+|---|---|---|
+| `form_answers` | `POST /api/v1/jobs/questions/paste` (`{job, text}` or `{job, usual: true}`), `POST /api/v1/jobs/questions/write`, `POST /api/v1/jobs/questions/edit`, `POST /api/v1/jobs/questions/export` | `offerowl api post /api/v1/jobs/questions/write '{"job": "<job>"}'` |
+
+Gate: no answer holds a problem other than a note, and the person has read each one.
 
 ## 6. The checks are gates
 
@@ -89,8 +110,11 @@ each one at its source (a fact, a sentence, a rule), never by cutting margins or
 look.
 
 Before you call an edition done, read what no check reads: the overview cards (the strengths show the record's breadth and
-hands-on depth; the target names the role, then its scope in the posting's words), the titles (the whole scope), the deck's
-tiles (results, scale, outside validation), a fact for each part of a named family, and a system's result before a facility.
+hands-on depth; the target names the role, then its scope in the posting's words), the top of the resume saying what the
+items say, the titles (the whole scope, ending in the field's own noun for the work), the deck's tiles (results, the scale
+of what the person ran or served, outside validation), a fact for each part of a named family, what the work achieved
+before its setting, the signature work first, one form for parallel rows (schools, roles, a role's items), and no
+definition of a standard term.
 
 | MCP | API | CLI |
 |---|---|---|
@@ -101,9 +125,10 @@ tiles read as above.
 
 ## 7. The depth review: thin items are a gate, the rest suggestions
 
-The review reads each printed project item and each deck page as an engineer who hires reads them. Each unit the agent read
-has a verdict on three core parts: what made the work hard, the decision and the alternative it beat, and why the result
-came about. A part counts only when the unit's own words state it.
+The review reads each printed project item and each deck page as the manager hiring for the role reads them, in that field's
+own terms. Each unit the agent read has a verdict on three core parts: what made the work hard, the decision and the
+alternative it beat, and why the result came about. A part counts only when the unit's own words state it, whatever the field:
+a nurse's care protocol, an analyst's method and an engineer's design all count as why it worked.
 
 - **thin** (two or three parts not stated): a gate. Each finding marked `gate` is fixed from the evidence or answered by the
   person before the edition goes out. Thin units come first in `depth_findings`.
@@ -157,4 +182,32 @@ the person says it was submitted. Never lock on your own judgment.
 | `export_documents`, `lock_submitted` | `POST /api/v1/jobs/export`, `POST /api/v1/jobs/lock` | `offerowl api post /api/v1/jobs/export '{"job": "<job>"}'` |
 
 Gate: the person said yes to what went out. The export keeps its pages and words as the copy that went out: the next
-review and the next build compare with it.
+review and the next build compare with it. What went out is never rewritten: a new rule holds the next edition.
+
+## 10. Mails to the recruiter
+
+A mail goes in a mail's body as plain text: the application, a follow-up, a thank-you after an interview, or the
+answered form questions. Short and led by the posting's own terms, one name per place, nothing about how the documents
+were made. The person's facts only, as in every document; with no agent, the kind's frame for the person to fill.
+
+| MCP | API | CLI |
+|---|---|---|
+| `draft_mail`, `mails`, `edit_mail`, `export_mail` | `POST /api/v1/jobs/mail`, `POST /api/v1/jobs/mail/edit`, `POST /api/v1/jobs/mail/export` | `offerowl api post /api/v1/jobs/mail '{"job": "<job>", "kind": "thank_you"}'` |
+
+Gate: the mail has no problem left (`issues` is empty), and the person read it before it is sent. The export is a text
+file on the Desktop; nothing is sent from here.
+
+## 11. An offer and its letter
+
+Keep the terms the person was offered on the card (`offer_terms`: salary, start, place, probation, bonus, the day to
+answer by). When the letter or the contract comes, bring it in on the card's Progress tab and check it: what differs from
+the terms agreed and from the person's preferences, the clauses that bind after signing (side jobs, non-compete,
+assignment of inventions and the day to declare earlier ones, on-call duty) and what a signing needs (dates, signatures,
+the parties' names). Every finding quotes the letter; a finding the letter does not hold is dropped.
+
+| MCP | API | CLI |
+|---|---|---|
+| `offer_terms`, `check_offer`, `offer` | `POST /api/v1/jobs/offer`, `POST /api/v1/jobs/offer/letter?job=<job>&name=<file>`, `POST /api/v1/jobs/offer/check` | `offerowl api post /api/v1/jobs/offer/check '{"job": "<job>"}'` |
+
+Gate: the person has each finding in front of them before they sign, and the card's result says what they answered
+(`move_job` with `accepted` or `declined`).

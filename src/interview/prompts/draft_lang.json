@@ -1,0 +1,14 @@
+{
+ "_comment": "The parts of draft_scene.md that follow the kit's languages (src/interview/lang.py): the interview's language (speak), the person's own (own), the line under each spoken line (note) and plain words for a speaker of another language (plain). {speak}, {own}, {note}, {iv}, {me} and {tr} are filled in by draft.py; a part that does not apply is left out.",
+ "pairs": "- Every line comes as a pair: the {speak} line, then its {note} translation (\"{tr}\"), a full and natural {note}\n  translation with the same facts in the same order.\n",
+ "marks_plain": "- ` / ` marks a breath every 4 to 8 words, where a speaker would naturally pause, never inside a phrase (\"whether a\n  remap / is pending\" is wrong).\n- ` // ` goes between sentences inside a line, never at the start or the end of a line.\n",
+ "marks": "- ` // ` goes between sentences inside a line, never at the start or the end of a line. No other breath marks.\n",
+ "stage_ko": "- A Korean stage note such as (웃으며) or (잠깐 쉬고) may appear once.\n",
+ "words_plain": "- The candidate's spoken {speak} is limited, and every line has to be easy to say: common verbs, short phrases, one idea\n  in a sentence, no idioms, no rare words that are hard to pronounce.\n",
+ "words": "- Every line is natural spoken {speak} that is easy to say aloud: one idea in a sentence, sentences that follow from\n  each other, no padding.\n",
+ "note_ko": "- In the Korean translation, attach particles directly to Latin words and numbers (Kubernetes로, 2023년), and use no\n  em dash, middle dot or arrows. Never call the candidate 당신. Translate every English word that has a usual Korean\n  word; technical names stay as they are.\n",
+ "speak_ko": "- In the Korean lines, attach particles directly to Latin words and numbers (Excel로, 2023년), and use no em dash,\n  middle dot or arrows. Never call the candidate 당신, and an answer does not open with 저는 out of habit. Use the\n  field's own Korean terms, never a word-for-word translation of an English one; tool and product names stay as they\n  are. A sentence after a connective ending (~하고, ~해서) takes no comma.\n",
+ "title_note": " \"title_note\": \"the question in {speak}\",",
+ "answer": "{{\"title\": \"short {own} title\",{title_note}\n  \"key\": \"the one line to land, in {own}\",\n  \"lines\": {lines},\n  \"caution\": \"a short {own} note for the candidate, or an empty string\"}}\nThe first line is the interviewer's.{after}",
+ "after_note": " Each {iv} and {me} line is followed by its {tr} line."
+}

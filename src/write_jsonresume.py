@@ -5,8 +5,8 @@
 JSON Resume (https://jsonresume.org/schema, v1.0.0) is the open format many resume tools read and write. `import` turns
 one into an Offerowl profile (resume-profile/0.1, the fields of docs/DOCUMENTS.md); `export` turns a profile
 into one, in Korean or English. What has no place on the other side is kept, not dropped: JSON Resume parts that Offerowl
-does not use (volunteer work, interests, references, meta and any unknown keys) travel in the profile under
-"_jsonresume" and come back on export, so a round trip loses nothing.
+does not use (interests, references, meta and any unknown keys) travel in the profile under "_jsonresume" and come back
+on export, so a round trip loses nothing. Volunteer work becomes roles of type volunteer.
 
   python3 src/write_jsonresume.py import <resume.json> [-o profile.json]
   python3 src/write_jsonresume.py export <profile.json> [--lang en|ko] [-o resume.json]
@@ -33,7 +33,7 @@ import sys  # exit codes
 
 SCHEMA = "resume-profile/0.1"  # the Offerowl profile schema
 JR_VERSION = "v1.0.0"  # the JSON Resume schema version written on export
-KNOWN = {"basics", "work", "projects", "education", "skills", "awards", "certificates", "publications", "languages"}  # parts this module maps
+KNOWN = {"basics", "work", "volunteer", "projects", "education", "skills", "awards", "certificates", "publications", "languages"}  # parts this module maps
 SECTION_TITLES = {  # the section a JSON Resume part becomes, per language, and the words that find it again on export
     "awards": {"en": "Awards", "ko": "수상", "find": r"award|수상|prize"},
     "certificates": {"en": "Certificates", "ko": "자격", "find": r"certif|licen|자격|면허"},
@@ -133,12 +133,16 @@ def import_resume(jr: dict) -> dict:
     if b.get("summary"):  # the introduction
         prof["summary"]["intro"] = plain(b["summary"])  # the introduction of the resume
     taken = set()  # role keys in use
-    for w in jr.get("work") or []:  # one role per work entry
+    entries = [(w, None) for w in jr.get("work") or []] + \
+        [({**v, "name": v.get("organization")}, "volunteer") for v in jr.get("volunteer") or [] if isinstance(v, dict)]  # volunteer work names its organization
+    for w, kind in entries:  # one role per work or volunteer entry
         if not isinstance(w, dict) or not (w.get("name") or w.get("position")):  # an entry needs a name or a position
             continue  # skip it
         k = key_of(w.get("name") or w.get("position"), taken)  # the role's key
         role = {"key": k, "org": plain(w.get("name")) or plain(w.get("position")), "title": plain(w.get("position")),  # organisation, position and dates
                 "start": ym_in(w.get("startDate")), "end": ym_in(w.get("endDate")) or None}  # no end date means the role is ongoing
+        if kind:  # volunteer work: printed under its own heading, never counted as employment
+            role["type"] = kind
         if w.get("location"):  # where the role was
             role["place"] = plain(w["location"])  # as the role's place
         if w.get("summary"):  # the line under the company band
@@ -203,7 +207,7 @@ def import_resume(jr: dict) -> dict:
     langs = [f"{plain(l.get('language'))}: {plain(l.get('fluency'))}".rstrip(": ") for l in jr.get("languages") or [] if isinstance(l, dict) and l.get("language")]  # 'Language: fluency' items
     if langs:  # languages are items
         prof["sections"].append({"title": title("languages"), "title_en": "Languages", "_jr": "languages", "items": langs})  # a section of items
-    rest = {k: copy.deepcopy(v) for k, v in jr.items() if k not in KNOWN and k != "$schema"}  # volunteer, interests, references, meta and anything new
+    rest = {k: copy.deepcopy(v) for k, v in jr.items() if k not in KNOWN and k != "$schema"}  # interests, references, meta and anything new
     if rest:  # kept for the way back
         prof["_jsonresume"] = rest  # kept for the way back
     for k in ("summary", "sections", "education", "skills"):  # empty parts are left out
@@ -265,7 +269,7 @@ def export_profile(prof: dict, lang: str = "en") -> dict:
     if not basics["profiles"]:  # no profile at all
         basics.pop("profiles")  # no empty list
     out = {"$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/" + JR_VERSION + "/schema.json", "basics": basics}  # the schema the document follows
-    work = []  # one entry per role
+    work, volunteer = [], []  # one entry per role: volunteer work in its own part
     for r in prof.get("roles") or []:  # one work entry per role
         if not isinstance(r, dict) or not (r.get("org") or r.get("career") or r.get("heading")):  # a role needs a name
             continue  # skip it
@@ -290,9 +294,14 @@ def export_profile(prof: dict, lang: str = "en") -> dict:
             hl = [plain(pick(p.get("title"), lang)) for p in on if pick(p.get("title"), lang)]  # the titles alone
         if hl:  # something to list
             w["highlights"] = hl  # the role's highlights
+        if r.get("type") == "volunteer":  # volunteer work names its organization
+            volunteer.append({"organization": w.pop("name"), **w})
+            continue
         work.append(w)  # in order
     if work:  # at least one role
         out["work"] = work  # the work part
+    if volunteer:  # volunteer work
+        out["volunteer"] = volunteer
     edu = []  # one entry per school
     for e in prof.get("education") or []:  # the plain shape, or the ledger form's {ko: {title, sub}}
         if not isinstance(e, dict):  # a school needs fields

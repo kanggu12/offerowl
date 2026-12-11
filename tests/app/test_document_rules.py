@@ -180,6 +180,11 @@ class StructureTests(unittest.TestCase):
         self.assertEqual([], CLG.section_issues(printed, {"ko": self.ORDER}, "ko", ["자기소개"]))
         self.assertEqual(["section_missing"], codes(CLG.section_issues(printed[1:], {"ko": self.ORDER}, "ko", ["자기소개"])))
 
+    def test_a_pack_that_names_the_skills_by_their_older_title_still_finds_them(self):
+        now = ["개요", "경력요약", "학력사항", "핵심역량", "보유 역량", "상세경력사항", "기타사항", "자기소개", "지원 동기"]   # as the form prints them now
+        self.assertEqual([], CLG.section_issues(now, {"ko": self.ORDER}, "ko"))  # the pack still says 보유기술
+        self.assertEqual([], CLG.section_issues(["Experience", "Skills"], {"en": ["Experience", "Technical Skills"]}, "en"))
+
     def test_figures_about_me_and_titles(self):
         figs = [{"name": "owl_ab12cd34_ko_timeline.png"}, {"name": "owl_ab12cd34_ko_stack.png"}]
         self.assertEqual([], CLG.figure_issues(figs, ["timeline", "stack"]))

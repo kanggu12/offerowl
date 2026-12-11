@@ -101,12 +101,12 @@ function inspEvidence() {                                                       
 function sentenceEditor(text) {
   const view = h("p", { class: "md-preview", "aria-live": "polite" }, marks(text, "hl"));   // drawn as the page draws it
   const box = h("textarea", { name: "s", "data-key": "sentence-edit", rows: 4, "aria-label": t("Your wording"), oninput: (e) => view.replaceChildren(...marks(e.target.value, "hl")) }, text);
-  const mark = h("button", { class: "btn sm", type: "button", title: t("Highlight the chosen words"), onclick: () => {   // a key with its rim: beside the field's name it read as a second name
+  const mark = h("button", { class: "btn sm", type: "button", title: t("Emphasize the chosen words"), onclick: () => {   // a key with its rim: beside the field's name it read as a second name
     const a = box.selectionStart, b = box.selectionEnd;                             // the chosen words
-    if (a === b) { toast(t("Choose the words to highlight first.")); return; }
+    if (a === b) { toast(t("Choose the words to emphasize first.")); return; }
     box.value = box.value.slice(0, a) + "==" + box.value.slice(a, b) + "==" + box.value.slice(b);
     box.dispatchEvent(new Event("input")); box.focus();
-  } }, t("Highlight"));
+  } }, t("Emphasize"));
   return [h("div", { class: "field" }, h("span", { class: "rich-head" }, h("span", { text: t("Your wording") }), mark), box),
     h("span", { class: "md-label", text: t("How it reads") }), view,
     h("p", { class: "hint", text: t("A number, tool or name that the evidence does not have stops the export.") })];
@@ -156,9 +156,9 @@ function builtPages() {                                                         
   const ed = edition(), b = ed && ed.builds && ed.builds[docLang()], n = b && Number(b.maxPages);
   return n && n !== pagesNow() ? h("p", { class: "hint", text: t("The PDF on screen was made with at most {n} pages.", { n }) }) : null;
 }
-function pagesNow() {                                                               // the limit the next PDFs are made with: the one picked in this browser, else the edition's own
+function pagesNow() {                                                               // the limit the next PDFs are made with: the one picked in this browser, else the PDF's own, else the edition's
   const ed = edition(), b = ed && ed.builds && ed.builds[docLang()], n = b && Number(b.maxPages);
-  return UI.maxPagesChosen || !n ? UI.maxPages : n;
+  return UI.maxPagesChosen && UI.maxPages ? UI.maxPages : n || lookOf(docLang()).max_pages || 3;
 }
 function typesetFollows(r) {                                                         // a form, look, colour or corner changed: the live pages follow at once, the typeset ones when made again (said once, with the key, when there are any)
   if (r === null) return;                                                           // the change was refused: its own note said why
@@ -166,7 +166,7 @@ function typesetFollows(r) {                                                    
   if (!b || (job() && job().locked)) return;                                        // none yet, or a submitted application, which is not made again
   toast(t("Changed: the typeset PDF follows when you make the PDFs again."), { words: t("Make PDFs"), run: () => makePdfs() }, "info");
 }
-function setDoc(key, value, store) { UI[key] = value; localStore(store, String(value)); if (key === "maxPages") UI.maxPagesChosen = true; render(); }  // a document setting, kept in this browser
+function setDoc(key, value, store) { UI[key] = value; localStore(store, String(value)); if (key === "maxPages") UI.maxPagesChosen = true; if (key === "theme") act("/api/v1/settings", { doc_theme: value }); render(); }  // a document setting, kept in this browser; the colour is the person's, kept by the server for every browser
 function inspStyle() {                                                              // the documents' language, length and parts
   const seg = (label, key, store, options, now = UI[key]) => h("div", { class: "ins-sec" }, h("h3", { text: t(label) }), h("div", { class: "seg" }, options.map(([v, w]) =>
     h("button", { "aria-pressed": now === v ? "true" : "false", onclick: () => setDoc(key, v, store), text: t(w) }))));   // pressed: the value in force, chosen or not
@@ -185,10 +185,11 @@ function inspStyle() {                                                          
     h("button", { class: "btn small", onclick: () => $("blindpick").click() }, icon("upload"), t("Use your own table")),   // a JSON file of patterns
     bl.own ? h("button", { class: "btn small", onclick: () => act("/api/v1/blind", { table: null }, t("Offerowl's own table is in use again.")), text: t("Use Offerowl's own") }) : null);   // back to the shipped one; the table's file is described in docs/USAGE.md (B-17)
   return [rules, blind, seg("Document language", "docLang", "offerowl-doclang", [["ko", "Korean"], ["en", "English"]], docLang()),   // the language shown, even before one is chosen
-    withKid(seg("Pages at most", "maxPages", "offerowl-maxpages", [[2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"], [6, "6 pages"], [7, "7 pages"]], pagesNow()), builtPages()),   // a long career's description runs to six, in English to seven; the PDF on screen's own limit under it when it differs
+    withKid(seg("Pages at most", "maxPages", "offerowl-maxpages", [[1, "1 page"], [2, "2 pages"], [3, "3 pages"], [4, "4 pages"], [5, "5 pages"], [6, "6 pages"], [7, "7 pages"]], pagesNow()), builtPages()),   // a long career's description runs to six, in English to seven; the PDF on screen's own limit under it when it differs
     h("div", { class: "ins-sec" }, h("h3", { text: t("Corners") }),                // the boxes of the figures, the logo tiles and the deck: rounded, or square
       h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-corners", checked: (S.settings || {}).corners === "square", onchange: (e) => act("/api/v1/settings", { corners: e.target.checked ? "square" : null }).then(typesetFollows) }), h("span", { class: "track" }), t("Square corners on the figures, logos and portfolio")),   // off: the setting goes, and the corners are rounded as before
       null),   // the live pages follow at once; the typeset ones are said when one changes (typesetFollows)
+    madeSec(),                                                                      // the editions and the deck every run makes, as the setup asked them
     h("div", { class: "ins-sec" }, h("h3", { text: t("Tailoring makes") }),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-cover", checked: UI.cover, onchange: (e) => setDoc("cover", e.target.checked, "offerowl-cover") }), h("span", { class: "track" }), t("The cover letter")),
       h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-typeset", checked: UI.typeset, disabled: !!S.engine || null, onchange: (e) => setDoc("typeset", e.target.checked, "offerowl-typeset") }), h("span", { class: "track" }), t("The PDFs too")),
@@ -199,8 +200,15 @@ function inspStyle() {                                                          
       S.engine ? h("p", { class: "hint", text: errorInfo(S.engine).msg }) : null),
     docLang() === "en" && S.profile_lang === "ko" && !S.english ? band("needs_translation") : null];
 }
+function madeSec() {                                                                // the languages a run makes and whether a portfolio deck comes with the resume (the setup's documents step)
+  const s = S.settings || {}, l = Array.isArray(s.langs) && s.langs.length ? s.langs : ["ko", "en"], now = l.length > 1 ? "both" : l[0];   // none chosen: both, as every run made them
+  return h("div", { class: "ins-sec" }, h("h3", { text: t("Every run makes") }),
+    h("div", { class: "seg", role: "group", "aria-label": t("Languages to make") }, [["ko", "Korean"], ["en", "English"], ["both", "Both"]].map(([k, w]) =>
+      h("button", { "data-key": "s-langs-" + k, "aria-pressed": now === k ? "true" : "false", onclick: () => act("/api/v1/settings", { langs: k === "both" ? ["ko", "en"] : [k] }), text: t(w) }))),
+    h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": "t-deck", checked: s.deck !== false, onchange: (e) => act("/api/v1/settings", { deck: e.target.checked }) }), h("span", { class: "track" }), t("The portfolio deck")));   // off: the resume alone
+}
 function inspTheme() {                                                              // the resume's colour pack
-  const packs = [["navy", "Navy", "#1B2E4B"], ["teal", "Teal", "#1D5C63"], ["mono", "Grey", "#E4E4E4"], ["wine", "Wine", "#5E2233"], ["forest", "Forest", "#1F4D3A"], ["slate", "Slate", "#2F3B47"], ["crimson", "Black, crimson", "#18181B", "#BE123C"]];  // src/themes.json's packs and their name band colour; crimson's accent is another hue than its black band, so its name and its chip say both
+  const packs = [["mono", "Grey", "#E4E4E4"], ["navy", "Navy", "#1B2E4B"], ["teal", "Teal", "#1D5C63"], ["wine", "Wine", "#5E2233"], ["forest", "Forest", "#1F4D3A"], ["slate", "Slate", "#2F3B47"], ["crimson", "Black, crimson", "#18181B", "#BE123C"]];  // src/themes.json's packs and their name band colour; crimson's accent is another hue than its black band, so its name and its chip say both
   const set = S.settings || {};                                                     // the saved form and look
   const choice = (key, now, list) => h("div", { class: "seg" }, list.map(([k, w]) => h("button", { "aria-pressed": now === k ? "true" : "false", onclick: () => act("/api/v1/settings", { [key]: k }).then(typesetFollows), text: t(w) })));  // one of a few; the typeset pages' turn said
   return [h("div", { class: "ins-sec" }, h("h3", { text: t("Form of the resume") }),

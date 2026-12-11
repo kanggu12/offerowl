@@ -42,11 +42,11 @@ class Model:
         llm.run = self.real  # restore, even when the test failed
 
 
-def run_draft(style=None, posting=POSTING, **over):
+def run_draft(style=None, posting=POSTING, ledger=None, **over):
     """One drafting run with the stand-in; returns (new profile, record, stand-in)."""
     st = style or W.load_style(PRIVATE)  # the private pack forbids numbers, so the planted "half" must go
     with Model(**over) as m:  # llm.run answers from the table
-        new, rec = W.draft(copy.deepcopy(LEDGER), posting_text=posting, style=st)  # a copy, so no test changes the fixture
+        new, rec = W.draft(copy.deepcopy(ledger or LEDGER), posting_text=posting, style=st)  # a copy, so no test changes the fixture
     return new, rec, m
 
 
@@ -307,6 +307,31 @@ class StyleTests(unittest.TestCase):  # style packs
         self.assertIn("number", codes("Cut the latency by 50%", "en", ["nara-1#5"]))  # numbers are forbidden even when the evidence has them
         self.assertIn("banned_char", codes("Moved the platform — with the team", "en", ["nara-1#3"]))  # a banned character
 
+    def test_the_default_pack_holds_every_draft_to_the_marks_of_machine_prose(self):  # a new graduate's about me and an engineer's alike
+        st = W.load_style(None)  # the shipped default
+        codes = lambda text, lang, kind="about": [i["code"] for i in W.style_issues(text, lang, kind, st)]  # the wording codes of one text
+        self.assertIn("banned_pattern", codes("저는 동아리에서 홍보 영상을 맡았습니다.", "ko"))  # a sentence that opens with 저는
+        self.assertIn("banned_pattern", codes("행사 운영의 중요성을 배웠습니다.", "ko"))  # a lesson in place of what changed
+        self.assertIn("banned_pattern", codes("Additionally, ran the club's newsletter.", "en"))  # an opening connective
+        self.assertIn("banned_pattern", codes("Ran the newsletter · the poster run", "en"))  # a middle dot in English
+        self.assertNotIn("banned_pattern", codes("기획·운영을 맡음", "ko", "item"))  # a Korean middle dot is Korean usage
+        self.assertIn("banned_word", codes("Leveraged the club's channels", "en", "item"))  # a word of the default list
+        self.assertIn("banned_char", codes("Ran the newsletter — weekly", "en", "item"))  # a dash between clauses
+        self.assertEqual([], codes("동아리 홍보 영상 기획 및 제작", "ko", "item"))  # a plain item passes
+
+    def test_a_pack_overrides_only_the_keys_it_sets(self):  # the default's rules lie under a person's own pack
+        with tempfile.TemporaryDirectory() as d:
+            numbers = pathlib.Path(d) / "numbers.json"  # a pack that sets only its number policy
+            numbers.write_text(json.dumps({"resume": {"numbers": "forbid"}}), encoding="utf-8")
+            st = W.load_style(str(numbers))
+            self.assertEqual("forbid", st["resume"]["numbers"])  # its own key
+            self.assertIn("성공적으로", st["resume"]["banned_words"]["ko"])  # the default's words under it
+            self.assertTrue(st["banned_patterns"])  # and its patterns
+            own = pathlib.Path(d) / "own.json"  # a pack that sets its own patterns and characters
+            own.write_text(json.dumps({"banned_chars": "~", "banned_patterns": []}), encoding="utf-8")
+            st = W.load_style(str(own))
+            self.assertEqual(("~", []), (st["banned_chars"], st["banned_patterns"]))  # its own lists, in place of the default's
+
     def test_a_missing_pack_stops(self):  # a typo must never switch the rules off
         with self.assertRaises(SystemExit):  # a missing pack
             W.load_style("no-such-pack")  # stops the run
@@ -318,7 +343,7 @@ class RubricTests(unittest.TestCase):  # 0.11.0: the drafting rubric and the per
         items = m.calls[0][1]  # the items prompt
         self.assertIn("what made the work hard: a constraint, the scale, a failure and its cost", items)  # the scope's difficulty
         self.assertIn("with the alternative set aside", items)  # the decision's alternative
-        self.assertIn("why it worked, the mechanism in technical terms", items)  # the result's mechanism
+        self.assertIn("why it worked, the mechanism in the field's own terms", items)  # the result's mechanism, in any field
         self.assertIn("Prefer projects whose evidence holds a difficulty", items)  # which projects lead
         self.assertIn("Each part says only what its evidence states", items)  # never invented
         self.assertIn("difficulties, alternatives, mechanisms or numbers that it does not state", items)  # the shared rule
@@ -332,14 +357,48 @@ class RubricTests(unittest.TestCase):  # 0.11.0: the drafting rubric and the per
         _, _, m = run_draft()  # one run
         asked = dict(m.calls)  # each stage's prompt by its task
         items, summary, deck = asked["write-items"], asked["write-summary"], asked["write-deck"]
-        self.assertIn("a system the person both ran and improved takes both", items)  # a title says the whole scope
+        self.assertIn("work the person both ran and improved takes both", items)  # a title says the whole scope
         self.assertIn("leading with what the target cares about most", summary)  # the headline
         self.assertIn("then the scope of that role in the posting's own words", summary)  # the target card: the role, then its scope, as an aim
         self.assertIn("the depth of the person's own hands-on scope", summary)  # the strengths card: breadth and depth, not two narrow skills
         self.assertIn("never a bare constraint", deck)  # a proof tile: a result, a scale or an outside validation
         for p in (items, summary, deck):  # the rules every prompt shares
             self.assertIn("gives each part it names at least one fact of its own", p)  # a named family shows each part
-            self.assertIn("leads only when the facility is the work", p)  # the result of the system before a facility detail
+            self.assertIn("leads only when the setting is the work", p)  # what the work achieved before its setting
+
+    def test_the_prompts_hold_in_any_field_and_keep_software_as_one_example(self):  # a nurse, a marketer and an engineer read the same rubric
+        _, _, m = run_draft()  # one run
+        asked = dict(m.calls)  # each stage's prompt by its task
+        items, summary, comps, deck = asked["write-items"], asked["write-summary"], asked["write-competencies"], asked["write-deck"]
+        self.assertIn("software 구축, 설계, 개발, 운영, 이관, 고도화", items)  # the engineer's title nouns stay, as one field's example
+        self.assertIn("nursing 간호, 교육, 개선", items)  # beside the other fields'
+        self.assertNotIn("builds and runs", summary)  # the headline is what the person does
+        self.assertIn("assessment to discharge in nursing", summary)  # the strengths card's breadth, one example per field
+        self.assertIn("research to production in software", summary)
+        self.assertIn("methods, tools and settings the evidence names", comps)  # a competency names methods and settings too
+        self.assertIn("users, patients, a budget, an audience", deck)  # a tile's scale in any field
+        self.assertIn("The top agrees with the items already written", summary)  # the summary says what the items say
+        for p in (items, summary, comps, deck):  # the rules every prompt shares
+            self.assertIn("No definitions of standard terms", p)  # no textbook basics
+            self.assertIn("never join facts of two projects in one sentence", p)  # one project at a time, one fact in one place
+            self.assertIn("Parallel parts share one form", p)  # parallel rows alike
+            self.assertIn("Never name a patient, a student, a customer", p)  # a private person stays unnamed
+            self.assertIn("read by a hiring manager for ", p)  # the posting's role names the reader
+
+    def test_the_signature_work_is_marked_and_comes_first(self):  # the person's signature work leads unless the posting points elsewhere
+        led = copy.deepcopy(LEDGER)  # the fictional ledger
+        led["roles"][0]["projects"][1]["signature"] = True  # its second project is the person's signature work
+        _, _, m = run_draft(ledger=led)
+        asked = dict(m.calls)
+        self.assertIn("(signature work)", asked["write-items"])  # marked where its head stands
+        self.assertIn("a project marked (signature work) comes first", asked["write-items"])
+        self.assertIn("Put the person's signature work (marked (signature work)) first", asked["write-summary"])
+        self.assertEqual(1, asked["write-items"].count(" (signature work)\n"))  # one project carries the mark, at the end of its head
+
+    def test_the_reader_is_the_hiring_manager_for_the_job(self):  # the posting's role, else the person's own headline
+        self.assertIn("read by a hiring manager for Backend Platform Engineer", W.target_text({"role": "Backend Platform Engineer", "company": "Orion", "lines": []}))
+        self.assertIn("read by a hiring manager for Junior marketer", W.target_text(None, profile={"person": {"tagline": "Junior marketer"}}))
+        self.assertIn("read by a hiring manager for 병동 간호사", W.target_text(None, profile={"summary": {"headline": {"ko": "병동 간호사"}}}))  # the other language when English is missing
 
     def pack(self, claims: dict) -> dict:
         """The private pack with a claims object of the test's own."""

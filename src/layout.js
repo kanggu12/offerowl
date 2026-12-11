@@ -51,13 +51,18 @@ const PARAS = [];
 // pixel sizes (a figure an edition lost), the about-me parts (how many), the job titles of the company bands (one form), and
 // the company bands themselves (where the band check measures). The typesetting's own list, so a check never holds a stale copy
 const PARTS = { sections: [], figures: [], about: [], titles: [], bands: [], omitted: [] };   // omitted: titles of parts the edition leaves out on purpose
+// How a marked phrase prints (the edition's highlight switch, job.json "highlight"): "yellow" on the pale fill, "bold" in bold
+// ink, "none" as the words around it. The marks stay in the drafts; only their print follows the switch
+let HL_MODE = "yellow";
+function setHighlight(mode) { HL_MODE = ["yellow", "bold", "none"].includes(mode) ? mode : "yellow"; }   // anything else: the look before the switch
+const marked = o => (HL_MODE === "yellow" ? { ...o, fill: HILITE, color: INK } : HL_MODE === "bold" ? { ...o, bold: true, color: INK } : o);   // a marked phrase's run
 function rich(text, o = {}) {
   PARAS.push(String(text).replace(/==/g, ""));                                  // the paragraph as it reads
   // split() with a capture group puts the captured (marked) phrases at the odd positions. Empty pieces are filtered out
   // only after the pairing, so the parity stays right
   return String(text).split(/==(.+?)==/)
     .map((t, i) => [t, i % 2 === 1]).filter(([t]) => t !== "")
-    .map(([t, marked]) => { if (marked) HIGHLIGHTS.push(t); return run(t, marked ? { ...o, fill: HILITE, color: INK } : o); });   // a highlight, in drawing order
+    .map(([t, hit]) => { if (hit && HL_MODE !== "none") HIGHLIGHTS.push(t); return run(t, hit ? marked(o) : o); });   // a highlight, in drawing order; none prints none
 }
 function p(text, o = {}) {
   return new Paragraph({
@@ -69,6 +74,11 @@ function p(text, o = {}) {
   });
 }
 const CONTENT_W = 11906 - 750 - 750;
+// The sheet (job.json "paper"): A4, or US Letter for an edition sent where Letter is the paper. The body keeps its width on
+// either, so every table and tab stop holds; Letter centres it between wider margins
+const PAPER = { a4: { width: 11906, height: 16838 }, letter: { width: 12240, height: 15840 } };
+let PAGE = "a4";
+function setPaper(name) { PAGE = PAPER[name] ? name : "a4"; }        // anything else: A4, the sheet before the switch
 
 // The career-description layout: education, career summary, core competencies, skills, detailed career, other items,
 // about me, motivation.
@@ -370,7 +380,7 @@ function tcell(c, width, keep = false, bare = false) {
     // c.parts: runs of text inside one paragraph (the skill names of the two-layer skills table), each with its own
     // color and size
     children: c.parts ? [new Paragraph({ spacing: { after: 0, line: 230 }, keepNext: keep,
-      children: c.parts.map(x => run(x.t, { size: x.size || c.size || 17, bold: !!x.bold, color: x.hl ? INK : x.color || BODY, ...(x.hl ? { fill: HILITE } : {}) })) })]
+      children: c.parts.map(x => run(x.t, x.hl ? marked({ size: x.size || c.size || 17, bold: !!x.bold }) : { size: x.size || c.size || 17, bold: !!x.bold, color: x.color || BODY })) })]
     : lines.map((ln, i) => new Paragraph({
       alignment: c.center ? AlignmentType.CENTER : c.right ? AlignmentType.RIGHT : AlignmentType.LEFT,
       spacing: { after: 0, line: 230 },
@@ -423,6 +433,30 @@ function ftable(widths, rows, o = {}) {
     columnWidths: widths,
     borders: TBORDER,
     rows: out,
+  });
+}
+// The table form's personal table: a label column and its values, and the photo in a cell of its own on the right that spans
+// every row, as the standard Korean application has its photo box. With no photo (or in the blind edition, where a face is
+// covered) it is the plain two-column label table
+function fidtable(rows, photo) {
+  const pic = photo && !BL.on ? photo : null;                          // the photo, unless it must stay out
+  if (!pic) return ftable([2000, CONTENT_W - 2000], rows, { key: true, split: true });   // the table as before
+  const PW = PHOTO_W + 200;                                            // the 3:4 box and the cell's margins on both sides
+  const widths = [2000, CONTENT_W - 2000 - PW, PW];                    // label, value, photo
+  const h = PHOTO_H / 20, w = h * 3 / 4;                               // the photo's size in pt: 81 x 60.75
+  const photoCell = new TableCell({
+    width: { size: PW, type: WidthType.DXA }, rowSpan: rows.length, verticalAlign: VerticalAlign.CENTER,   // beside every row
+    margins: { top: 60, bottom: 60, left: 100, right: 100 },
+    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 },
+      children: [new ImageRun({ type: /\.jpe?g$/i.test(pic.file) ? "jpg" : "png", data: fs.readFileSync(pic.file), transformation: { width: w * 4 / 3, height: h * 4 / 3 } })] })],   // a JPEG kept as a JPEG
+  });
+  return new Table({
+    width: { size: CONTENT_W, type: WidthType.DXA }, columnWidths: widths, borders: TBORDER,
+    rows: rows.map((r, i) => new TableRow({ cantSplit: true, children: [
+      tcell({ bold: true, fill: T.key, color: T.acc, t: String(r[0]) }, widths[0]),   // the label, shaded as a key column
+      tcell(typeof r[1] === "string" ? r[1] : String(r[1] ?? ""), widths[1]),          // its value
+      ...(i === 0 ? [photoCell] : []),                                 // the photo starts on the first row and spans the rest
+    ] })),
   });
 }
 // Small inline picture at a fixed height. Nothing is inserted when the file is missing.
@@ -577,7 +611,7 @@ function fheader(name, en, tag, contacts, photo) {
   // One picture per wording and colour: two editions made with different tables (two panels can share this folder) never take
   // each other's band, and the same band is drawn over itself
   const key = require("crypto").createHash("sha1").update([label, note, BL.T.mark_fill].join("|")).digest("hex").slice(0, 10);
-  const out = dir + "/blind_banner_" + BL.lang + "_" + key + ".png", PAGE_W = 11906 / 20, BAND_H = 14.5;
+  const out = dir + "/blind_banner_" + BL.lang + "_" + key + ".png", PAGE_W = PAPER[PAGE].width / 20, BAND_H = 14.5;
   execFileSync("python3", [__dirname + "/blind_banner.py", out, String(PAGE_W), String(BAND_H), label, note]);
   const emu = pt => Math.round(pt * 12700);
   const band = new ImageRun({ type: "png", data: fs.readFileSync(out), transformation: { width: PAGE_W * 4 / 3, height: BAND_H * 4 / 3 },
@@ -742,11 +776,11 @@ function render(ch, outPath) {
       },
       properties: {
         page: {
-          size: { width: 11906, height: 16838 },
+          size: PAPER[PAGE],                                             // the edition's sheet
           // The bottom margin has to be larger than the page number. The page number sits at the footer position of 708
           // twips and its glyphs reach up to 928 twips. If the bottom margin is smaller, the body flows into the
           // page-number area and the two touch. At 1080 twips (54pt) at least 6.5pt stays free.
-          margin: { top: 340, bottom: 1080, left: 750, right: 750, footer: 708 },
+          margin: { top: 340, bottom: 1080, left: (PAPER[PAGE].width - CONTENT_W) / 2, right: (PAPER[PAGE].width - CONTENT_W) / 2, footer: 708 },   // 750 on A4, 917 on Letter
         },
       },
       children: ch,
@@ -763,5 +797,6 @@ function render(ch, outPath) {
 module.exports = {
   INK, GREY, CONTENT_W, run, p, render, prose, fsec, fband, fsub, fbul, focusRows, ftable, tcap, fimage, fline, frow,
   fcards, fquote, setFont, fheader, fhighlights, setTheme, accent2, setLangKo, setFooterLabel, setFooterName, setDocMeta, setPlain,
+  setHighlight, setPaper, fidtable,
   omit: (title) => PARTS.omitted.push(String(title)),   // a section the edition leaves out on purpose: the checks do not miss it
 };

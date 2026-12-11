@@ -1,5 +1,6 @@
-// Offerowl's panel, the setup guide. Four steps over the page: the AI agent that reads the files and writes, the
-// tools that typeset the PDFs, how the panel looks, and a first start (the person's own files, or the fictional example).
+// Offerowl's panel, the setup guide. Five steps over the page: the AI agent that reads the files and writes, the
+// tools that typeset the PDFs, how the panel looks, the documents a run makes (which languages, and whether a portfolio deck
+// comes with the resume), and a first start (the person's own files, or one of the fictional people).
 // Each step says how things stand in the words the panel uses elsewhere (the agent's card, the typesetting's band, the
 // settings menu) and holds the one action that fixes what is missing; a step that needs nothing more shows a tick. It opens
 // by itself while the workspace says its first run is not done (the state's `onboarding`, kept with the workspace, so every
@@ -9,13 +10,13 @@
 
 const SETUP_SEEN = "offerowl-setup-seen";                                          // this browser closed the guide once: read only when the server cannot say
 const SETUP_AT = "offerowl-setup-at";                                              // the step open in this tab and how it opened (sessionStorage), for a reload in the middle of the guide
-const SETUP_STEPS = [["agent", "AI agent", "agent"], ["typeset", "Typesetting", "typeset"], ["look", "Look", "sun"], ["start", "Start", "make"]];   // id, name, sign
+const SETUP_STEPS = [["agent", "AI agent", "agent"], ["typeset", "Typesetting", "typeset"], ["look", "Look", "sun"], ["documents", "Documents", "file"], ["start", "Start", "make"]];   // id, name, sign
 
 function setupState(id) {                                                           // ok (nothing more to do), warn (something to do first) or idle (a choice, optional, or not known yet)
   const a = S.agent || {};                                                          // the agent's card
   if (id === "agent") return a.state === "ready" ? "ok" : a.state === "signed_out" || a.state === "missing" ? "warn" : "idle";   // off is a choice, checking not known yet
   if (id === "typeset") return task("setup").state === "running" ? "idle" : S.engine ? "warn" : "ok";
-  if (id === "look") return "idle";                                                 // a choice with no state to be ready: its number, never a tick
+  if (id === "look" || id === "documents") return "idle";                          // a choice with no state to be ready: its number, never a tick
   return (S.materials || []).length ? "ok" : "idle";                                // files are in
 }
 function setupKept() {                                                              // { at, self } of the guide this tab had open when it was reloaded, or null
@@ -98,6 +99,7 @@ function setupAgent() {                                                         
     : local && a.state === "signed_out" ? t("Nothing answers at this address.") : "";                            // the address below is set, and dead
   return [
     h("p", { class: "setup-lede", text: t("The agent reads your files and writes the documents. Offerowl uses the one this PC is already signed in to.") }),
+    h("p", { class: "setup-note", text: t("Claude Code needs a paid Claude plan or a Claude Console account, and Codex a ChatGPT sign-in or an OpenAI API key. A local model needs neither.") }),   // what an agent costs, said before the person looks for one
     setupCard(name, lamp, words, who, note ? h("p", { class: "setup-note", text: note }) : null, key || gets.length ? h("div", { class: "setup-act" }, key, gets) : null),   // what it is, then what fixes it
     h("label", { class: "field" }, h("span", { text: t("Which agent") }),   // the card above is named after the agent: the menu asks which one
       h("select", { "data-key": "s-backend", onchange: (e) => act("/api/v1/settings", { backend: e.target.value }) },
@@ -134,13 +136,31 @@ function setupLook() {                                                          
         h("button", { type: "button", "data-key": "setup-theme-" + k, "aria-pressed": themeNow === k ? "true" : "false", onclick: () => pickTheme(k), text: t(w) })))),   // by name: both rows have an "Auto"
   ];
 }
-function setupStart() {                                                             // step 4: the first start
+function editionsShown() {                                                         // the editions the documents step shows pressed: the person's setting, else the page's language
+  const l = (S.settings || {}).langs;                                               // ["ko"], ["en"] or both, once chosen
+  return Array.isArray(l) && l.length ? l : [LANG === "en" ? "en" : "ko"];           // a first run's default: the language the person reads the panel in
+}
+function setupDocuments() {                                                         // step 4: the documents a run makes
+  const s = S.settings || {}, langs = editionsShown(), now = langs.length > 1 ? "both" : langs[0], deck = s.deck !== false;   // as the server keeps them (no deck setting: a deck)
+  // the default shown is kept as it is shown: without this the run would still make both languages while one stood pressed
+  if (!Array.isArray(s.langs) && !UI.langsKept) { UI.langsKept = true; act("/api/v1/settings", { langs }); }
+  return [
+    h("p", { class: "setup-lede", text: t("The documents a run makes. The Style tab in Documents changes them any time.") }),
+    h("div", { class: "setup-row" }, h("span", { class: "setup-row-name" }, icon("globe", 15), t("Languages to make")),
+      h("div", { class: "seg" }, [["ko", "Korean"], ["en", "English"], ["both", "Both"]].map(([k, w]) =>
+        h("button", { type: "button", "data-key": "setup-langs-" + k, "aria-pressed": now === k ? "true" : "false", onclick: () => act("/api/v1/settings", { langs: k === "both" ? ["ko", "en"] : [k] }), text: t(w) })))),
+    h("div", { class: "setup-row" }, h("span", { class: "setup-row-name" }, icon("slides", 15), t("Portfolio deck")),
+      h("div", { class: "seg" }, [["on", "On"], ["off", "Off"]].map(([k, w]) =>
+        h("button", { type: "button", "data-key": "setup-deck-" + k, "aria-pressed": deck === (k === "on") ? "true" : "false", onclick: () => act("/api/v1/settings", { deck: k === "on" }), text: t(w) })))),   // the resume alone, or a deck with it
+  ];
+}
+function setupStart() {                                                             // step 5: the first start
   const n = (S.materials || []).length, running = task("autopilot").state === "running";
   return [
-    h("p", { class: "setup-lede", text: t("Bring what you already have: an old resume, a portfolio, notes. Offerowl reads them and makes the rest.") }),
+    h("p", { class: "setup-lede", text: t("Bring what you have: an old resume, a transcript, certificates or licences, internship or activity records, a portfolio, notes on what you did. A few files are enough: what no file says, you can add as a fact after the first read.") }),
     h("div", { class: "setup-start" },
       h("button", { class: "btn primary", type: "button", disabled: running || null, onclick: () => { closeSetup(); go("make"); $("filepick").click(); } }, icon("file"), t("Choose files")),
-      ownFacts() ? null : h("button", { class: "btn", type: "button", "data-act": "setup-example", disabled: running || null, onclick: () => { closeSetup(); seeExample(); } }, icon("person"), t("Try an example"))),   // facts kept already: the example would replace them
+      ownFacts() ? null : exampleKeys("setup-example", running, () => { closeSetup(); seeExample(); })),   // facts kept already: the example would replace them
     n ? h("p", { class: "setup-note" }, pill("ok", tn(n, "{n} file added", "{n} files added"))) : null,
   ];
 }
@@ -161,7 +181,7 @@ function drawSetup(el) {                                                        
       h("span", { class: "n", "aria-hidden": "true" }, st === "ok" ? icon("check", 13) : String(i + 1)), h("span", { class: "name", text: t(name) }));
   }));
   const was = el.querySelector(".setup-body"), keep = was && was.dataset.step === String(at) ? was.scrollTop : 0;   // a redraw of the same step keeps its place (a wide window scrolls the pane)
-  const pane = h("div", { class: "setup-body", role: "tabpanel", "aria-labelledby": "setup-title", "data-step": String(at) }, ({ agent: setupAgent, typeset: setupTypeset, look: setupLook, start: setupStart }[SETUP_STEPS[at][0]])());
+  const pane = h("div", { class: "setup-body", role: "tabpanel", "aria-labelledby": "setup-title", "data-step": String(at) }, ({ agent: setupAgent, typeset: setupTypeset, look: setupLook, documents: setupDocuments, start: setupStart }[SETUP_STEPS[at][0]])());
   // one main key on the sheet: the step's own (sign in, install, choose files) while it shows one, otherwise Next or Done
   const next = pane.querySelector(".btn.primary") ? "btn" : "btn primary";
   fill(el, h("div", { class: "setup-scrim", onclick: closeSetup }),

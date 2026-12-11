@@ -24,6 +24,8 @@ from pathlib import Path  # paths
 
 from .. import applications, documents, profile  # a job added, a build's record, the facts kept and the details filled in, as the panel's keys do
 from ...core.routing import text_field  # a request's text, or refused
+import market  # noqa: E402  src/market.py (on the path the services set): the editions a run makes, their defaults and colour
+import record  # noqa: E402  src/record.py: a role, a school, a project or an activity make a record
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 GENERAL_EDITION = "-general"  # the edition with no job (the documents' drafts.GENERAL has the same name)
@@ -40,7 +42,6 @@ MAX_SEEN = 4000  # files looked at under the paths of one run: a career's folder
 RANK = {".pdf": 0, ".docx": 0, ".pptx": 0, ".md": 1, ".txt": 1, ".json": 1, ".yaml": 2, ".yml": 2, ".csv": 2}  # documents first, then notes; pictures last
 MAX_FILE_BYTES = 60_000_000  # bytes of one file, the same cap as an upload
 SCRIPTS = 10  # interview scripts one run writes for a posting: the likeliest questions
-LANGS = ("ko", "en")  # both editions: a Korean resume and an English one
 EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")  # an address as written
 NOT_A_PERSON = re.compile(r"^(?:git|noreply|no-reply|donotreply|do-not-reply)@|@(?:[\w-]+\.)*(?:github\.com|gitlab\.com|bitbucket\.org)$"
                           r"|\.(?:png|jpe?g|gif|svg|webp|pdf|md|txt|json)$", re.I)  # a clone address, a robot's, or a picture's name (logo@2x.png)
@@ -146,6 +147,28 @@ def pick_contact(texts: list[str], rx: re.Pattern, key: str) -> str:
     return next(v for v in got if counts[norm(v)] == best)  # the first of the most written, as written
 
 
+def pick_links(texts: list[str]) -> list[str]:
+    """The person's own pages from the start of each file, by their shape: a profile site (LinkedIn, GitHub, Behance,
+    Dribbble and the like: src/review.py LINK_NAMES) anywhere in a file's start, any other address only on a line that also
+    holds an email or a phone (a resume's contact line) and written as an address (a scheme, www or a path). Four at most,
+    each once, as first written."""
+    import review  # src/review.py: the sites a person's pages are on, and an address's shape
+    out, seen = [], set()  # the links, and their addresses without the scheme
+    for x in texts:  # each file
+        for line in x[:HEAD].splitlines():  # its start, a line at a time
+            contact = EMAIL.search(line) or PHONE.search(line)  # a contact line
+            for m in review.URL.finditer(EMAIL.sub(" ", line)):  # each address on it, an email's domain left out
+                url = m.group(0).rstrip(".,;:")  # without a sentence's stop
+                bare = url.lower().split("://")[-1].removeprefix("www.").rstrip("/")  # one address however written
+                known = any(host in bare.split("/")[0] for host, _ in review.LINK_NAMES)  # a profile site
+                shaped = "://" in url or url.lower().startswith("www.") or "/" in url  # written as an address, not a file name or a version
+                if bare in seen or not (known or (contact and shaped)):
+                    continue
+                seen.add(bare)
+                out.append(url)
+    return out[:4]
+
+
 def read_questions(api, jid: str) -> list[dict]:
     """A job's application questions as kept, none when it has none: the applications service's own reading."""
     from ..applications import kept_questions  # the owner of questions.json
@@ -191,7 +214,7 @@ def forget_job(ws, jid: str) -> None:
         write_json(f, kept)
 
 
-def chain(api, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "navy", max_pages: int = 3, job: str = "") -> None:
+def chain(api, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "mono", max_pages: int | None = None, job: str = "") -> None:
     """The task: one run, then the one asked for while it ran (a posting pasted during the reading, say). The ending and
     the start of the next run are written in one step under the tasks' lock, so a request that arrives meanwhile is
     either queued here or starts a task of its own, never both and never lost."""
@@ -259,14 +282,14 @@ def start(api, req: dict) -> dict:
     with_job = bool(posting.strip() or url.strip())  # a posting turns on the job's steps
     again = api.need_job({"job": req["again"]}) if req.get("again") else ""  # one edition's PDFs once more
     job = api.need_job({"job": req["job"]}) if req.get("job") else ""  # a job already added: its documents from the facts kept
-    if job and not api.facts.profile().get("roles"):  # nothing to tailor yet
+    if job and not record.has_record(api.facts.profile()):  # nothing to tailor yet
         raise ValueError("no_files")
-    theme = req.get("theme") if req.get("theme") in documents.THEMES else "navy"  # the colour the person picked on the canvas
-    pages = max(1, min(7, int(req.get("max_pages") or 3))) if str(req.get("max_pages") or "3").isdigit() else 3  # the page limit, 1 to 7 as /jobs/build takes it (routes.pages_of) and the panel offers
-    if not again and not job and not mids and not paths and not (with_job and api.facts.profile().get("roles")):  # nothing to read, and no career kept to tailor
+    theme = req.get("theme") if req.get("theme") in documents.THEMES else market.doc_theme(api.settings())  # the colour the person picked on the canvas, else in the settings, else mono
+    pages = max(1, min(7, int(req["max_pages"]))) if str(req.get("max_pages") or "").isdigit() else None  # the page limit, 1 to 7 as /jobs/build takes it (routes.pages_of); none asked for, each edition's own
+    if not again and not job and not mids and not paths and not (with_job and record.has_record(api.facts.profile())):  # nothing to read, and no record kept to tailor
         raise ValueError("no_files")
     files, skipped = collect(paths)  # what the paths hold (walked once: the run reads this list)
-    if paths and not files and not mids and not again and not job and not (with_job and api.facts.profile().get("roles")):
+    if paths and not files and not mids and not again and not job and not (with_job and record.has_record(api.facts.profile())):
         raise ValueError("no_files_at_paths")  # nothing readable where the person pointed: said now, not by a run that stops at once
     if (api.card.chosen() or "none") == "none":  # no agent: only Offerowl's own profile files can be read
         names = [Path(str(f)).name for f in files] + [m.get("name") or "" for m in api.ws.materials() if m["id"] in mids]
@@ -301,8 +324,9 @@ class Run:
         """The steps this run will take. Without new files (fresh False) a posting is tailored from the facts already kept;
         again makes one edition's PDFs once more (after the person filled in a missing name, say); a job already added and
         read (analyze False) goes straight to the writing."""
+        made = (["english"] if "en" in market.edition_langs(self.api.settings()) else []) + (["figures"] if self.deck() else [])  # a step for an edition or a deck the person turned off is not listed
         ids = ["typeset", "export"] if again else (["collect", "read", "keep", "contact"] if fresh else []) + (["analyze"] if with_job and analyze else []) + \
-            ["write", "english", "figures"] + (["answers"] if answers else []) + ["typeset"] + (["interview"] if with_job else []) + ["export"]
+            ["write"] + made + (["answers"] if answers else []) + ["typeset"] + (["interview"] if with_job else []) + ["export"]
         self.steps = [{"id": s, "state": "waiting", "detail": ""} for s in ids]  # all waiting
         self.show(started=time.time())  # the page's clock counts from here
 
@@ -342,9 +366,9 @@ class Run:
         return self.t.autopilot_stop.is_set()
 
     def find_contact(self, mids: list[str]) -> list[str]:
-        """Step 4: the person's name, email and phone from the files just read, for the fields "Your details" does not
-        have yet. The email and the phone are found by their shape; the name is asked of the agent in a question of its
-        own and kept only when the files write it. Returns the fields filled in."""
+        """Step 4: the person's name, email, phone and links from the files just read, for the fields "Your details" does
+        not have yet. The email, the phone and the links are found by their shape; the name is asked of the agent in a
+        question of its own and kept only when the files write it. Returns the fields filled in."""
         import llm  # src/llm.py: the one door to a model
         api, t = self.api, self.t  # short names
         person, det = api.facts.profile().get("person") or {}, api.facts.details()  # what the profile has now
@@ -357,6 +381,10 @@ class Run:
                 got = pick_contact(texts, rx, key)  # the one a person's own files write most
                 if got:
                     found[key] = got
+        if not have("links") and not person.get("links"):  # the person's pages, by their shape, one a line as Your details keeps them
+            links = pick_links(texts)
+            if links:
+                found["links"] = "\n".join(links)
         if not have("name") and texts and t.backend() != "none":  # the name needs a reader
             head = "\n\n".join(x.strip()[:1500] for x in texts)[:6000]  # the start of each file: where a name is written
             try:
@@ -417,13 +445,13 @@ class Run:
         # 3. keeping: every fact whose quote checked out
         self.step("keep", "running")
         kept = profile.keep_all(api)  # the panel's own "keep all"
-        if not api.facts.profile().get("roles"):  # no job held in what was read: a resume needs one
-            self.step("keep", "failed", "no_roles")
-            return {"state": "error", "error": {"code": "no_roles"}}
+        if not record.has_record(api.facts.profile()):  # no role, school, project or activity in what was read: nothing to tell
+            self.step("keep", "failed", "no_record")
+            return {"state": "error", "error": {"code": "no_record"}}
         self.step("keep", "done", str(kept))
         return None
 
-    def go(self, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "navy", max_pages: int = 3, job: str = "") -> dict:
+    def go(self, mids: list[str], paths: list[str], posting: str, url: str, again: str = "", theme: str = "mono", max_pages: int | None = None, job: str = "") -> dict:
         """The whole run. Each step's own task keeps its details; this one keeps the order and the summary. Returns how
         it ended ({state, result} or {state, error}); the caller writes it, together with the next run's start."""
         api, t = self.api, self.t  # short names
@@ -446,8 +474,8 @@ class Run:
                 except Exception as exc:  # noqa: BLE001  a missing name is said at the PDFs, with a field to fill
                     log.exception("autopilot contact failed")
                     self.step("contact", "failed", type(exc).__name__)
-        elif not api.facts.profile().get("roles"):  # a posting alone, and no job kept yet to tailor
-            return {"state": "error", "error": {"code": "no_roles"}}
+        elif not record.has_record(api.facts.profile()):  # a posting alone, and no record kept yet to tailor
+            return {"state": "error", "error": {"code": "no_record"}}
         jid = job or GENERAL_EDITION  # the job asked for, else the edition with no job, unless a posting came
         if with_job and not job and not self.stopped():  # 4. the posting: its card, then the agent's reading of it
             self.step("analyze", "running")
@@ -459,10 +487,16 @@ class Run:
                 self.step("analyze", "failed", str(exc))
                 jid = GENERAL_EDITION  # the general documents still come out
         self.show(job=jid)  # the application this run makes: its Documents tab says so while it runs
+        langs, deck = self.langs(), self.deck()  # the editions this run makes, and whether it draws the deck
         for sid, fn in (("write", lambda: t._write(jid, "ko")), ("english", lambda: self.task_result("translate", lambda: t._translate(None if jid == GENERAL_EDITION else jid))),
                         ("figures", lambda: t._figures(jid, "ko"))):  # 5 to 7: the words, the English, the figures
             if self.stopped():  # the person asked to stop
                 break
+            if not any(s["id"] == sid for s in self.steps):  # a step this run does not take (no deck: no figures for it)
+                continue
+            if (sid == "english" and ("en" not in langs or t.profile_lang() == "en")) or (sid == "figures" and not deck):  # no English edition to translate for, or no deck to draw for
+                self.step(sid, "skipped")
+                continue
             self.step(sid, "running")
             try:
                 res = fn() or {}  # the panel's own step: {state, ...}
@@ -495,14 +529,25 @@ class Run:
         written = self.export(jid, made) if not self.stopped() else []  # 10. the Desktop
         return self.ending(jid, written, t0, made)
 
-    def typeset(self, jid: str, with_cover: bool, theme: str, max_pages: int) -> list[str]:
-        """Step 8: both languages typeset by the panel's own build; a reason per language that failed. Returns the
-        languages made by this run: only those are copied and shown, never an older edition left in the folder."""
+    def langs(self) -> list[str]:
+        """The editions a run makes: the ones the person picked (settings "langs", both when none was picked). A profile
+        written in English makes the English one only: a Korean edition is made from Korean words."""
+        langs = market.edition_langs(self.api.settings())  # Korean, English or both, in that order
+        return ["en"] if self.t.profile_lang() == "en" else langs
+
+    def deck(self) -> bool:
+        """Whether a run draws the portfolio (settings "deck", on when the person never said)."""
+        return self.api.settings().get("deck") is not False
+
+    def typeset(self, jid: str, with_cover: bool, theme: str, max_pages: int | None) -> list[str]:
+        """Step 8: the editions the person picked, typeset by the panel's own build; a reason per language that failed.
+        Returns the languages made by this run: only those are copied and shown, never an older edition left in the folder."""
         self.step("typeset", "running")
         made = []  # the languages made
-        for lang in LANGS:  # Korean, then English
+        deck = self.deck()  # the portfolio, unless the person turned it off
+        for lang in self.langs():  # Korean, then English, as picked
             try:
-                res = self.task_result(f"build:{jid}", lambda: self.t._build(jid, lang, theme, max_pages, with_cover=with_cover, write_cover=with_cover))  # the panel's own build
+                res = self.task_result(f"build:{jid}", lambda: self.t._build(jid, lang, theme, max_pages, with_cover=with_cover, write_cover=with_cover, deck=deck))  # the panel's own build
                 if res.get("state") == "done":  # typeset and checked
                     made.append(lang)
                 else:  # the build's own reason, such as a missing name or translation, with its detail for the result's sentence
@@ -548,7 +593,7 @@ class Run:
         return {"state": "done", "result": {"job": jid, "langs": list(made or []), "files": written, "seconds": round(time.time() - t0), "stopped": self.stopped(),
                                             "problems": self.problems[:12]}}
 
-    def again(self, jid: str, theme: str, max_pages: int) -> dict:
+    def again(self, jid: str, theme: str, max_pages: int | None) -> dict:
         """One edition's PDFs once more, and their copies on the Desktop (the person filled in what was missing)."""
         self.plan(False, again=True)
         t0 = time.time()  # the run's clock

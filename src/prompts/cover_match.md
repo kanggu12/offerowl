@@ -15,7 +15,7 @@ For every posting line give:
 - "basis": one short sentence in English that names what in the entries answers the line, or what is absent.
 
 Then give:
-- "groups": a plan for the body of a one-page cover letter, which has room for three to five paragraphs and about ten lines in all. Pick the lines that matter most for this role. Prefer duties to requirements, and keep a requirement the entries show in part: answering the part the person can show is better than silence. Leave out lines that are routine (a degree, years of experience, a certificate) or already answered by another line. Put the lines you keep into groups of neighbouring lines that tell one story. Keep the posting's order: no line may sit in an earlier group than a line that comes before it. "theme" is a short phrase for what the paragraph is about.
+- "groups": a plan for the body of a one-page cover letter, which has room for three to five paragraphs and about ten lines in all. Pick the lines that matter most for this role. Prefer duties to requirements, and keep a requirement the entries show in part: answering the part the person can show is better than silence. Leave out lines that are routine (a degree, years of experience, a certificate) or already answered by another line; a licence the role requires and the entries hold is named once in the opening, without a paragraph of its own. Put the lines you keep into groups of neighbouring lines that tell one story. Keep the posting's order: no line may sit in an earlier group than a line that comes before it. "theme" is a short phrase for what the paragraph is about.
 - "fit": up to five entry ids that best show who this person is for this role overall. They feed the opening of the letter.
 
 Return JSON only, in this shape:

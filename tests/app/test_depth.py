@@ -51,8 +51,9 @@ def stand_in(prompt_log: list | None = None, rated: dict | None = None):
 class Base(unittest.TestCase):
     """One data folder per test, the fictional example kept."""
 
-    def world(self, agent: str = "none"):
-        """The API on a fresh data folder with the example person's facts kept; agent 'none' or 'standin'."""
+    def world(self, agent: str = "none", person: str | None = None):
+        """The API on a fresh data folder with the example person's facts kept (the engineer, or another fictional person by
+        id); agent 'none' or 'standin'."""
         self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-depth-"))  # the data folder
         self.addCleanup(shutil.rmtree, self.tmp, True)  # gone afterwards
         env = {"OFFEROWL_DESKTOP": str(self.tmp / "Desktop"), "OFFEROWL_LANG": "en"}  # no real Desktop; the command's words in English
@@ -64,7 +65,7 @@ class Base(unittest.TestCase):
             os.environ.pop("OFFEROWL_PANEL_AGENT", None)
         c = Client(self.tmp / "data")  # the API in this process
         self.addCleanup(lambda: c.settle(60))  # no task writes after the folder goes
-        c.post("/api/v1/example", {"lang": "ko"})  # the fictional person
+        c.post("/api/v1/example", {"lang": "ko", **({"person": person} if person else {})})  # the fictional person
         c.wait("ingest")  # read
         c.post("/api/v1/facts/keep-all", {})  # every fact kept
         return c
@@ -169,6 +170,35 @@ class ReviewTests(Base):
         c.post("/api/v1/sentences/edit", {"sid": sid, "text": "주문 장애 유형별 대응 절차를 문서로 만들었다.", "lang": "ko"})  # new words
         third = self.review(c, stand_in())
         self.assertEqual("open", self.finding(third, "item:beta-3", "depth_mechanism")["state"])  # asked again
+
+
+class OutsideEmployment(Base):
+    """A new graduate's capstone and club are projects outside employment (projects[]): reviewed as items, and an answer or
+    a rewrite lands in that project, never in a role."""
+
+    def test_the_projects_outside_employment_are_reviewed_and_answered(self):
+        c = self.world(person="newgrad-marketing-ko")
+        rec = self.review(c, stand_in())
+        ids = [u["id"] for u in rec["units"]]
+        self.assertIn("item:capstone", ids)  # the work the person did at school
+        self.assertIn("item:club", ids)  # and in a club
+        cap = next(u for u in rec["units"] if u["id"] == "item:capstone")
+        self.assertIn("캡스톤", cap["where"])  # where it belongs: its context, not an empty employer
+        f = self.finding(rec, "item:capstone", "depth_mechanism")
+        c.post("/api/v1/jobs/depth/answer", {"job": GENERAL, "lang": "ko", "finding": f["id"], "text": "인터뷰 손님이 직접 게시물을 공유해 새 팔로워가 왔다"})
+        prof = c.api.tasks.facts.profile()  # the profile now
+        capstone = next(p for p in prof["projects"] if p.get("id") == "capstone")
+        self.assertIn("인터뷰 손님이 직접 게시물을 공유해", capstone.get("body_md") or "")  # one more line of its own ledger
+
+    def test_a_rewrite_names_the_canvas_sentence_of_a_project_outside_employment(self):
+        prof = {"roles": [{"key": "dara", "org": "다라식품", "projects": [{"id": "dara-1", "summary": "가. 나."}]}],
+                "projects": [{"id": "capstone", "summary": "카페 인스타그램을 운영했다. 팔로워가 늘었다."}]}
+
+        class Canvas:  # the canvas's sentences, as documents.resume numbers them
+            sent = {"roles.0.projects.0.summary.s0": {"text": "가."}, "projects.0.summary.s0": {"text": "카페 인스타그램을 운영했다."},
+                    "projects.0.summary.s1": {"text": "팔로워가 늘었다."}}
+        sid, n, words = DEP.sentence_id(Canvas, prof, "capstone", "팔로워가 늘었다.")
+        self.assertEqual(("projects.0.summary.s1", 1), (sid, n))  # the project's own sentence, not a role's
 
 
 class EditionTests(Base):

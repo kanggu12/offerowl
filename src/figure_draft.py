@@ -20,6 +20,7 @@ The checks run on every proposal before anyone sees it, and again on apply:
   facts   every number, date and name in the figure must be in that project's evidence (src/factcheck.py rules): values, counts,
           YYYY.MM dates, numbers inside labels, Latin names in Korean text, proper names in English text, Korean company names
   style   the style pack's banned characters and patterns
+  pictures an image or a gallery names only the pictures the person attached to that project (files), and they must be there
 Tests use a stand-in for the model (propose(..., ask=fn)) or --stand-in answers.json; nothing here calls a model on its own.
 """
 import copy  # profiles are never changed in place
@@ -35,19 +36,26 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 sys.path.insert(0, str(ROOT / "src"))  # the sibling modules
 import factcheck as F  # noqa: E402  the one fact-check rule set
 import llm  # noqa: E402  the one place that talks to a model
+from resume import figure_pictures  # noqa: E402  where a figure names its pictures (the builds stage them by it too)
 
 SCHEMA = "offerowl-figure-proposals/1"  # the proposals file's format
 SLOTS = {"main": (760, 570), "side": (470, 240)}  # the canvas each slot is drawn on in the chapter deck (src/deck_slides.js)
-MEASURED = ("metric", "bars", "columns", "trend", "cluster")  # the views that show numbers
-# A number with a unit of measure, not a year or a version: what a chart could show
-MEASURE = re.compile(r"(?<![\d.])\d[\d,.]*\s*(?:%|배|ms|초|분|시간|일|주|개월|대|장|개|명|건|GB|TB|PB|Gbps|kW|MW|억|만|천|달|회|x\b|times\b|nodes?\b|GPUs?\b|hours?\b|seconds?\b|minutes?\b|days?\b|weeks?\b|months?\b)")
+MEASURED = ("metric", "bars", "columns", "trend", "cluster", "funnel")  # the views that show numbers
+# A number with a unit of measure, not a year or a version: what a chart could show. Units of every field: time, size, money (a
+# currency word after the number, or a sign before it, with k, M or bn), percent and percent points, and counts of people and things
+MEASURE = re.compile(r"(?<![\d.])\d[\d,.]*\s*(?:%p?|%포인트|퍼센트포인트|포인트|배|ms|초|분|시간|일|주|개월|대|장|개|명|건|곳|개국|개사|병상|권|편|점|위|"
+                     r"GB|TB|PB|Gbps|kW|MW|억|만|천|원|달러|유로|엔|달|회|x\b|times\b|nodes?\b|GPUs?\b|hours?\b|seconds?\b|minutes?\b|days?\b|weeks?\b|months?\b|"
+                     r"(?:USD|KRW|EUR|GBP|JPY)\b|percentage points?\b|pp\b|points?\b|people\b|users?\b|customers?\b|clients?\b|patients?\b|"
+                     r"students?\b|visitors?\b|members?\b|orders?\b|leads?\b|sign-?ups?\b|downloads?\b|beds?\b|cases?\b|stores?\b|accounts?\b|countries\b)"
+                     r"|[$€£¥₩]\s?\d[\d,.]*(?:\s?(?:[kKmMbB]n?|million|billion)\b)?")
 MEASURED_LEAST = 3  # numbers a project's own text must hold before it is asked about: two rarely make a chart
 MEASURED_PER_CALL = 4  # projects in one call of the measured step
-SIDE_TYPES = ("metric", "bars", "columns", "trend", "cluster", "phases", "pipeline")  # templates that fit the side column; the prompt lists them in this order, the measured views first
+# Templates that fit the side column; the prompt lists them in this order, the measured views first
+SIDE_TYPES = ("metric", "bars", "columns", "trend", "cluster", "funnel", "phases", "pipeline", "image")
 # The system prompt: evidence only, structure over invented numbers, JSON back
 SYSTEM = ("You turn a person's evidence into figure data for portfolio slides. Use only facts in the evidence: never add numbers, "
-          "dates, tools, products, clients or results that are not there. Prefer structure (zones, steps, phases, before and after) "
-          "over numbers when the evidence has few numbers. Return only JSON.")
+          "dates, tools, products, clients or results that are not there. Prefer structure (steps, phases, before and after, a hierarchy) "
+          "or the person's own pictures over numbers when the evidence has few numbers. Return only JSON.")
 
 
 # ---------------------------------------------------------------- profile reading
@@ -109,6 +117,7 @@ def evidence_of(prof: dict, chapter: dict, proj: dict) -> str:
         if e in index:  # an unknown id adds nothing
             parts += [t for k in PROJECT_TEXT for t in texts(index[e].get(k))]  # the linked entry's own words
     parts += [t for k in ROLE_TEXT for t in texts(chapter.get(k))]  # the chapter's facts (scale, clients, stack)
+    parts += [t for _f, cap in attached(proj) for t in texts(cap)]  # the person's own words about the pictures they attached
     return widen_dates("\n".join(parts))  # one text, short dates widened
 
 
@@ -117,6 +126,29 @@ def figures_of(proj: dict) -> list:
     pages = proj.get("pages") or [proj]  # a project without pages is its own page
     # Per page the main figure, then the others, without empty slots
     return [[f for f in ([pg.get("figure")] if pg.get("figure") else []) + list(pg.get("figures") or []) if f] for pg in pages]
+
+
+PICTURE = re.compile(r"\.(png|jpe?g|gif|webp|svg)$", re.I)  # the picture kinds a slide shows (src/deck_figures.js PICTURE_KINDS)
+
+
+def attached(proj: dict) -> list:
+    """The pictures the person attached to a project (files: a path, or {file, caption}), as (path as written, caption or "")"""
+    out = []  # in the order the list gives them
+    for x in proj.get("files") if isinstance(proj.get("files"), list) else []:  # a list of them, nothing else
+        f, cap = (x, "") if isinstance(x, str) else ((x.get("file"), x.get("caption") or "") if isinstance(x, dict) else (None, ""))  # a path, or an object
+        if isinstance(f, str) and PICTURE.search(f):  # only pictures: a slide shows nothing else
+            out.append((f, cap))
+    return out
+
+
+def picture_file(f: str, base) -> pathlib.Path | None:
+    """Where a picture is: as written when absolute, else from base (the profile's folder), else from the repository; None when it
+    is not there (src/deck_figures.js pictureAt reads paths the same way)"""
+    p = pathlib.Path(f)  # as written
+    for c in ([p] if p.is_absolute() else [pathlib.Path(base) / p] if base else []) + ([] if p.is_absolute() else [ROOT / p]):  # the places to look
+        if c.is_file():
+            return c
+    return None
 
 
 def cards_of(page: dict, lang: str) -> list:
@@ -146,11 +178,16 @@ def prompt_for(batch: list, langs: list, cat: dict) -> str:
     lines += ["", "Rules:",
               "- Per project page, give a main figure and, when the page has room for one and the evidence holds a second view, a side figure.",
               "- The main figure is usually 'panels' with 2 to 4 sub-figures; give each panel a short title and the number (mark) of the card it explains.",
-              # The view follows what the work was; a pipeline is the easy default, so it is held to real sequences
-              "- Pick the view that shows the work: a system as zones of nodes (architecture; give a node 'units' when the evidence states how many "
-              "GPUs or servers it holds), a cluster or a data center as racks (rack), an organization or a stack as a hierarchy (tree), options "
-              "against criteria (matrix), a schedule (timeline, gantt), a change (beforeAfter), measured numbers (metric, bars, columns, trend). "
-              "A pipeline is for a real sequence of steps: at most one per page.",
+              # The view follows the kind of evidence, in any field; a pipeline is the easy default, so it is held to real sequences, and
+              # the system views are held to evidence that names systems or hardware
+              "- Pick the view by the kind of evidence: measured numbers make a chart (metric, bars, columns, trend; funnel for counts that "
+              "narrow stage by stage); the person's own pictures listed under the project (screens, designs, photos of the work) make an image, "
+              "or a gallery of 2 to 4 of them; a real sequence of steps makes a pipeline, at most one per page; a schedule makes a timeline or a "
+              "gantt; a change makes a beforeAfter; options against criteria make a matrix; an organization or a hierarchy makes a tree.",
+              "- Draw an architecture (zones of nodes) only when the evidence names the systems it connects, and a rack only when it names the "
+              "machines (servers, switches, racks); give a node 'units' only when the evidence states how many machines it holds.",
+              "- An image or a gallery names only the files listed under 'Pictures' for its own project, exactly as written there. A project "
+              "with no pictures gets no image.",
               # A pipeline is the easy answer: without this a page whose evidence has numbers still drew its steps
               "- Where the evidence states measured numbers, show them: a before and an after under stated conditions is a metric, one number "
               "per item is bars, numbers per group are columns, numbers over ordered points are a trend, counts of nodes per role are a cluster. "
@@ -178,6 +215,8 @@ def prompt_for(batch: list, langs: list, cat: dict) -> str:
             side = "no side column" if room is None else "no side figure (the cards fill the column)" if room < 110 else f"side room {int(min(300, room))} px"
             # The card heads, how many figures the page already has, and the room for a side figure
             lines.append(f"Page {k}: cards: " + ("; ".join(pg["cards"]) or "none") + (f" (has {pg['have']} figure(s) already)" if pg["have"] else "") + f"; {side}")
+        if b.get("pictures"):  # the person's own pictures of this project, the only files an image may name
+            lines.append("Pictures: " + "; ".join(f + (f" ({pick(cap, langs[0]) or ''})" if pick(cap, langs[0]) else "") for f, cap in b["pictures"]))
         lines.append("Evidence:\n<<<\n" + b["evidence"][:12000] + "\n>>>\n")  # the evidence, fenced and capped so one project cannot crowd the prompt
     return "\n".join(lines)  # one prompt for the batch
 
@@ -224,6 +263,8 @@ def measured_prompt(batch: list, langs: list, cat: dict) -> str:
     lines += ["", "Rules:", "- Every number must appear in the project's lines below, as written. No sums, ratios, estimates or rounding of your own.",  # the facts check holds it to this
               "- One figure shows one kind of thing in one unit. Numbers in different units, or about different things, do not share a figure.",
               "- A metric is one thing before and after, with its conditions in the caption or the labels. Bars need at least two items a reader would compare.",
+              "- Counts that narrow stage by stage (visits, sign-ups, orders; referrals, admissions) are a funnel, its stages in their order.",
+              "- Money and percent points keep their unit as the evidence writes it (원, 만원, $, %p): a currency sign alone is the unit, written before the number.",
               "- Keep the comparison honest: numbers measured under different conditions say so in their labels, or stay out of the figure.",
               "- A chart compares results: one thing before and after, one option against another, or a result per item measured the same way. "
               "Settings, specifications, sizes, intervals that were tried, and the two ends of a range are not results, and a chart of them says nothing.",
@@ -320,7 +361,8 @@ def call_model(prompt: str) -> dict:
 # ---------------------------------------------------------------- checks
 
 # Keys that steer the drawing; their values are not facts to check
-NON_FACT_KEYS = {"type", "layout", "kind", "unitKinds", "better", "scheme", "mark", "split", "delta", "id", "legend", "_w", "_h", "_lang"}
+NON_FACT_KEYS = {"type", "layout", "kind", "unitKinds", "better", "scheme", "mark", "split", "delta", "id", "legend", "_w", "_h", "_lang", "_base",
+                 "file", "crop", "rates"}  # and a picture's file and how it is cropped: the pictures have their own check (picture_findings)
 # Words that are drawing instructions where they stand in a list: a kind after a label ([title, sub, "mine"]), a matrix cell mark
 NON_FACT_WORDS = {"mine", "key", "old", "ext", "data", "plan", "stop", "hl", "off", "yes", "partial", "no", ""}
 
@@ -350,6 +392,8 @@ def facts_in(fig, lang, path="figure"):
                 v = {**v, "groups": [[g[0]] if isinstance(g, list) else g for g in v["groups"]]}  # the band label stays, its indexes go
             if v.get("type") == "matrix" and isinstance(v.get("highlight"), (int, float)):  # a column index, not a value
                 v = {k: x for k, x in v.items() if k != "highlight"}  # the index is dropped
+            if v.get("type") == "gallery" and isinstance(v.get("items"), list):  # [file, label, crop]: the label is shown, the file is a picture
+                v = {**v, "items": [it[1:2] if isinstance(it, list) else it for it in v["items"]]}  # an object item's file and crop are layout keys already
             if v.get("type") == "architecture" and isinstance(v.get("links"), list):  # link ends are ids; the label is shown
                 v = {**v, "links": [lk[2:3] if isinstance(lk, list) else [lk.get("label")] for lk in v["links"]]}  # only the label stays
             for k, x in v.items():  # each field
@@ -430,12 +474,13 @@ def side_rooms(prof: dict) -> dict:
     return out  # rooms per project
 
 
-def prune(prof: dict, langs: list | None = None, only=None) -> tuple:
+def prune(prof: dict, langs: list | None = None, only=None, base=None) -> tuple:
     """The profile without the figures whose drawing today's checks turn down at their slot (a figure drawn before a check was
     added, or after its slide changed): a page's first figure is drawn at the main size, a later side-type figure at the side
     size. A figure of the deck's simple templates (flow, compare, layers) is not the library's to draw, and a later figure of
     another type joins the main one as a panel on the slide: neither is judged here. Returns (new profile, [(project id, page,
-    caption)] taken out). A later propose() asks again for the gaps this leaves."""
+    caption)] taken out). A picture that is not there any more (base: the profile's folder) takes its figure out the same way.
+    A later propose() asks again for the gaps this leaves."""
     new = copy.deepcopy(prof)  # the input is never changed
     langs = langs or profile_langs(new)  # every language the deck prints
     lib = set(catalog())  # the types the library draws and audits
@@ -451,7 +496,7 @@ def prune(prof: dict, langs: list | None = None, only=None) -> tuple:
                 items += [(f, "main" if i == 0 else "side", lang) for lang in langs]  # drawn in every language
     if not items:  # nothing drawn yet
         return new, []
-    drawn, per = check_drawing(items), len(langs)  # one node run; drawings per figure
+    drawn, per = check_drawing(items, base), len(langs)  # one node run; drawings per figure
     bad, gone = set(), []  # the figures turned down, and their record
     for n, (p, k, f) in enumerate(spots):  # each figure
         if any(d.get("error") or d.get("issues") or d.get("cut") for d in drawn[n * per:(n + 1) * per]):  # the review would flag it today
@@ -469,11 +514,12 @@ def prune(prof: dict, langs: list | None = None, only=None) -> tuple:
     return new, gone
 
 
-def check_drawing(items: list) -> list:
-    """Draw every (figure, slot or (width, height), lang) with the library; per item {ok, issues, cut, error} (one node run for all)"""
+def check_drawing(items: list, base=None) -> list:
+    """Draw every (figure, slot or (width, height), lang) with the library; per item {ok, issues, cut, error} (one node run for all).
+    base is the folder a picture's relative path starts from (the profile's)"""
     size = lambda slot: SLOTS[slot] if isinstance(slot, str) else slot  # noqa: E731  a slot name or an explicit size
-    # Each figure in one language, carrying its size and language for the command
-    figs = [{**localize(f, lang), "_w": size(slot)[0], "_h": size(slot)[1], "_lang": lang} for f, slot, lang in items]
+    # Each figure in one language, carrying its size, language and pictures' folder for the command
+    figs = [{**localize(f, lang), "_w": size(slot)[0], "_h": size(slot)[1], "_lang": lang, **({"_base": str(base)} if base else {})} for f, slot, lang in items]
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as t:  # node reads the figures from a file
         json.dump(figs, t, ensure_ascii=False)  # written as UTF-8 text
     r = subprocess.run(["node", "src/deck_figures.js", "--audit", t.name], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")  # one node run audits every item
@@ -483,9 +529,24 @@ def check_drawing(items: list) -> list:
     return json.loads(r.stdout)  # one result per item, in order
 
 
-def review_one(fig, slot: str, evidence: str, langs: list, style: dict, drawn: list, room=None) -> dict:
-    """All checks of one proposal; drawn holds its drawing results per language, room the side room of its page (None: unknown)"""
+def picture_findings(fig, pictures: list, base=None) -> list:
+    """The pictures a figure names that the person did not attach to its project (a model may only show their own files, never one
+    it guessed), or that are not there"""
+    names = {f for f, _cap in pictures}  # the attached pictures, as the project's list writes them
+    out = []  # one finding per picture
+    for f in figure_pictures(copy.deepcopy(fig)) if isinstance(fig, dict) else []:  # every picture it names
+        if f not in names:  # not on the list
+            out.append(f"the picture '{f}' is not one the person attached to this project")
+        elif picture_file(f, base) is None:  # on the list, but gone
+            out.append(f"the picture '{f}' is not there")
+    return out
+
+
+def review_one(fig, slot: str, evidence: str, langs: list, style: dict, drawn: list, room=None, pictures=None, base=None) -> dict:
+    """All checks of one proposal; drawn holds its drawing results per language, room the side room of its page (None: unknown),
+    pictures the ones the person attached to its project and base the folder their paths start from"""
     shape = [d.get("error") for d in drawn if d.get("error")]  # data the library refused
+    shape += picture_findings(fig, pictures or [], base)  # a picture that is not the person's own, or not there
     if slot == "side" and room is not None and room < 110:  # the deck has no side figure on this page: its cards fill the column
         # Worded so repair() can tell it apart and not send it again
         shape.append(f"no room for a side figure on this page (the cards leave {int(room)} px); it would have to join the main figure")
@@ -515,10 +576,11 @@ def profile_langs(prof: dict) -> list:
     return ["ko", "en"] if pairs else ["ko" if any(re.search(r"[가-힣]", str(p.get("title"))) for _, _, p in deck_projects(prof)) else "en"]
 
 
-def propose(prof: dict, *, only=None, langs=None, max_calls=8, per_call=None, ask=None, style=None, measured_calls=4) -> dict:
+def propose(prof: dict, *, only=None, langs=None, max_calls=8, per_call=None, ask=None, style=None, measured_calls=4, base=None) -> dict:
     """Ask for figures for every deck project short of two per page, then ask about the measured numbers of the projects that hold
     some (measured_calls more calls at most), check each proposal, and return the proposals document.
-    ask(prompt) -> answer dict is the model call (llm.run by default; tests pass a stand-in)"""
+    ask(prompt) -> answer dict is the model call (llm.run by default; tests pass a stand-in); base is the profile's folder, where
+    the pictures attached to a project are found"""
     ask = ask or call_model  # the model call, unless a test passes a stand-in
     langs = langs or profile_langs(prof)  # the profile's languages unless given
     style = style if style is not None else style_pack()  # an empty pack given on purpose is kept
@@ -534,6 +596,7 @@ def propose(prof: dict, *, only=None, langs=None, max_calls=8, per_call=None, as
         # Where it is, its chapter, the project, its id (or path) and title
         todo.append({"where": where, "chapter": ch, "project": p, "id": p.get("id") or where, "title": pick(p.get("title"), langs[0]),
                      "evidence": evidence_of(prof, ch, p),  # the facts every proposal must keep to
+                     "pictures": [(f, c) for f, c in attached(p) if picture_file(f, base)],  # the person's own pictures that are there
                      # Each page's card heads, figure count and side room
                      "pages": [{"cards": cards_of(pg, langs[0]), "have": len(have[k]), "room": ((rooms.get(p.get("id")) or [])[k:k + 1] or [None])[0]}
                                for k, pg in enumerate(pages)]})
@@ -597,7 +660,7 @@ def propose(prof: dict, *, only=None, langs=None, max_calls=8, per_call=None, as
     stopped = any(str(x).startswith("stopped:") for x in doc["errors"])  # the backend went away during the first step
     if measured_calls and not stopped:  # the numbers get a question of their own
         ask_measured(prof, doc, only, langs, cat, rooms, ask, measured_calls)  # at most this many calls
-    recheck(doc, style, prof)  # every check on every proposal, lighter forms included
+    recheck(doc, style, prof, base)  # every check on every proposal, lighter forms included
     settle_measured(doc, prof)  # which charts stand
     for e in doc["projects"]:  # the evidence was only for the checks
         e.pop("_evidence", None)  # the file stays small and free of copied text
@@ -657,14 +720,16 @@ def lighter(fig: dict) -> list:
     return forms  # tried in this order
 
 
-def recheck(doc: dict, style: dict, prof: dict | None = None) -> dict:
+def recheck(doc: dict, style: dict, prof: dict | None = None, base=None) -> dict:
     """Run every check on every proposal (after propose, and again before apply with the profile's evidence). A proposal that does
     not fit its slot gets its lighter forms tried in turn (lighter()), and the first one that passes every check stands in for it,
-    with the change recorded in 'fitted' and the model's own version kept in 'proposed'"""
+    with the change recorded in 'fitted' and the model's own version kept in 'proposed'. base is the profile's folder: a picture
+    is the person's own when its project lists it, and is there"""
     langs = doc["langs"]  # the languages the proposals were made in
     index = {p.get("id") or w: (ch, p) for w, ch, p in deck_projects(prof)} if prof else {}  # projects by id (or path), to find their evidence
     # Each project's evidence: kept from propose, else from the profile, else none
     evs = {e["id"]: e.get("_evidence") or (evidence_of(prof, *index[e["id"]]) if e["id"] in index else "") for e in doc["projects"]}
+    pics = {e["id"]: attached(index[e["id"]][1]) if e["id"] in index else [] for e in doc["projects"]}  # each project's own pictures
     figs = [(e, f) for e in doc["projects"] for f in e["figures"]]  # every proposal with its project
     for _e, f in figs:  # start from the model's version each time (apply checks again on its own profile)
         if f.get("proposed"):  # a lighter form stood in last time
@@ -684,9 +749,9 @@ def recheck(doc: dict, style: dict, prof: dict | None = None) -> dict:
     def run(cands):  # check a list of (proposal, figure) in one drawing pass; returns the reviews
         ids = [owner[id(f)] for f, _ in cands]  # each candidate's project id
         items = [(fig, slot_of(f, e_id), lang) for (f, fig), e_id in zip(cands, ids) for lang in langs]  # one drawing per candidate and language
-        drawn = check_drawing(items) if items else []  # one node run for all of them
-        # Each candidate's checks, with its slice of the drawings
-        return [review_one(fig, f["slot"], evs[e_id], langs, style, drawn[i * len(langs):(i + 1) * len(langs)], room_of(f, e_id))
+        drawn = check_drawing(items, base) if items else []  # one node run for all of them
+        # Each candidate's checks, with its slice of the drawings and its project's pictures
+        return [review_one(fig, f["slot"], evs[e_id], langs, style, drawn[i * len(langs):(i + 1) * len(langs)], room_of(f, e_id), pics[e_id], base)
                 for i, ((f, fig), e_id) in enumerate(zip(cands, ids))]  # i picks the candidate's drawings
 
     owner = {id(f): e["id"] for e, f in figs}  # proposal (by identity) -> project id
@@ -711,7 +776,7 @@ def recheck(doc: dict, style: dict, prof: dict | None = None) -> dict:
     return doc  # the same document, updated
 
 
-def repair(doc: dict, prof: dict, *, ask=None, style=None, max_calls=1) -> dict:
+def repair(doc: dict, prof: dict, *, ask=None, style=None, max_calls=1, base=None) -> dict:
     """One more call for the proposals that failed a check: each goes back with its findings, its slot's size and its project's
     evidence, and the answer goes through every check again. A repaired figure stands in for the proposal ('repaired' records it,
     'proposed' keeps the model's first version). A side figure with no room on its page is not sent: no data makes room"""
@@ -731,6 +796,7 @@ def repair(doc: dict, prof: dict, *, ask=None, style=None, max_calls=1) -> dict:
              "at most 3 panels in a main figure, at most 4 nodes in a zone, at most 4 steps in a side figure. A side figure is short: one row of "
              "steps whose titles are one or two short words, or a chart. Keep the type and the marks when you can.",
              "- A link crossing: change the order of the nodes in their zones so that the links run without crossing.",
+             "- A picture: name only the files listed under 'Pictures' for that proposal, exactly as written; with none listed, draw another view.",
              "- Keep the language pairs {\"ko\": ..., \"en\": ...} as they are.",
              'Return JSON: {"fixes": [{"n": "<proposal id>", "figure": {...}}]}', ""]
     for e, f in todo:  # one block per proposal
@@ -744,6 +810,7 @@ def repair(doc: dict, prof: dict, *, ask=None, style=None, max_calls=1) -> dict:
         # The proposal's id, slot, size, findings, figure and evidence
         lines += [f"### Proposal {f['n']} ({f['slot']} figure, drawn at {size})", "Findings: " + "; ".join(found)[:1500],
                   "Figure: " + json.dumps(f.get("proposed") or f["figure"], ensure_ascii=False),
+                  *(["Pictures: " + "; ".join(x for x, _c in attached(index[e["id"]][1]) if picture_file(x, base))] if attached(index[e["id"]][1]) else []),  # the person's own
                   "Evidence:\n<<<\n" + evidence_of(prof, *index[e["id"]])[:5000] + "\n>>>", ""]
     try:  # a missing backend or a bad answer leaves the proposals as they were
         ans = ask("\n".join(lines))  # the one repair call
@@ -758,7 +825,7 @@ def repair(doc: dict, prof: dict, *, ask=None, style=None, max_calls=1) -> dict:
             f.pop("proposed", None)  # first now holds the model's version
             f.pop("fitted", None)  # an old fit note no longer applies
             f["figure"], f["repaired"] = fixes[f["n"]], True  # the fix stands in, and the review says so
-    return recheck(doc, style, prof)  # every proposal checked again (a repaired one may still need a lighter form)
+    return recheck(doc, style, prof, base)  # every proposal checked again (a repaired one may still need a lighter form)
 
 
 def review(doc: dict, accept=None, reject=None) -> list:
@@ -811,11 +878,11 @@ def number_cards(page: dict, marks: set) -> None:
         page["cards"] = mark_list(cards)  # numbered in place of the old list
 
 
-def apply(doc: dict, prof: dict, style: dict | None = None) -> tuple:
-    """The profile with the accepted figures added (main first, then side), after the checks ran again on this profile's evidence.
-    Returns (new profile, number added, notes)"""
+def apply(doc: dict, prof: dict, style: dict | None = None, base=None) -> tuple:
+    """The profile with the accepted figures added (main first, then side), after the checks ran again on this profile's evidence
+    and its pictures (base: the profile's folder). Returns (new profile, number added, notes)"""
     new = copy.deepcopy(prof)  # the input profile is never changed
-    recheck(doc, style if style is not None else style_pack(), new)  # the checks again, with this profile's evidence and rooms
+    recheck(doc, style if style is not None else style_pack(), new, base)  # the checks again, with this profile's evidence, rooms and pictures
     index = {p.get("id") or w: p for w, _, p in deck_projects(new)}  # the copy's projects by id
     added, notes = 0, []  # the count and the notes for the command line
     for e in doc["projects"]:  # every project in the proposals
@@ -851,7 +918,8 @@ def main(argv=None) -> int:  # the command line; argv lets tests call it
         f = pathlib.Path(a[1])  # the proposals file
         doc = json.loads(f.read_text(encoding="utf-8"))  # read
         before = sum(1 for e in doc["projects"] for x in e["figures"] if x["status"] == "ok")  # passing proposals before the repair
-        repair(doc, json.loads(pathlib.Path(a[2]).read_text(encoding="utf-8")), style=style_pack(opt("--style", "default")))  # the call, with the profile's evidence
+        repair(doc, json.loads(pathlib.Path(a[2]).read_text(encoding="utf-8")), style=style_pack(opt("--style", "default")),  # the call, with the profile's evidence
+               base=pathlib.Path(a[2]).resolve().parent)  # and its pictures, beside it
         f.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")  # written back to the same proposals file
         after = sum(1 for e in doc["projects"] for x in e["figures"] if x["status"] == "ok")  # passing proposals after it
         # The gain, the total and the calls spent
@@ -869,7 +937,8 @@ def main(argv=None) -> int:  # the command line; argv lets tests call it
                       langs=opt("--langs").split(",") if opt("--langs") else None, max_calls=int(opt("--max-calls", 8)),  # --langs and the call budget
                       per_call=int(opt("--per-call")) if opt("--per-call") else None,  # projects per call
                       # The stand-in answers in order (an empty answer when they run out), and the style pack
-                      ask=(lambda _p: next(answers, {"projects": []})) if stand is not None else None, style=style_pack(opt("--style", "default")))
+                      ask=(lambda _p: next(answers, {"projects": []})) if stand is not None else None, style=style_pack(opt("--style", "default")),
+                      base=src.resolve().parent)  # the pictures a project lists are found beside the profile
         dst = pathlib.Path(opt("--out") or src.with_name(src.stem + ".figures.json"))  # next to the profile unless --out
         dst.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")  # the proposals file
         n = sum(len(e["figures"]) for e in doc["projects"])  # proposals made
@@ -894,7 +963,7 @@ def main(argv=None) -> int:  # the command line; argv lets tests call it
     if a[0] == "apply" and len(a) > 2:  # apply <proposals.json> <profile.json>
         doc = json.loads(pathlib.Path(a[1]).read_text(encoding="utf-8"))  # the proposals
         src = pathlib.Path(a[2])  # the profile
-        new, added, notes = apply(doc, json.loads(src.read_text(encoding="utf-8")))  # the checks run again inside apply
+        new, added, notes = apply(doc, json.loads(src.read_text(encoding="utf-8")), base=src.resolve().parent)  # the checks run again inside apply
         dst = pathlib.Path(opt("--out") or src.with_name(src.stem + ".figs.json"))  # a new file next to the profile unless --out
         if dst.resolve() == src.resolve():  # the input profile is never overwritten
             print("apply: --out must name a new file")  # says what to change

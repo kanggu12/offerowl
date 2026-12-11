@@ -1,0 +1,125 @@
+{
+ "schema": "resume-profile/0.1",
+ "_comment": "A fictional product designer applying in the US: no photo, no birth date, a resume of one or two pages. sources/ holds the files such a person brings. No real person, company or school; the figures are made up for the example.",
+ "person": {
+  "name": "Jordan Avery",
+  "email": "jordan.avery@example.com",
+  "phone": "(206) 555-0142",
+  "location": "Seattle, WA",
+  "links": [
+   ["LinkedIn", "linkedin.com/in/jordan-avery-example", "https://www.linkedin.com/in/jordan-avery-example"],
+   ["Portfolio", "averydesign.example", "https://averydesign.example"]
+  ],
+  "tagline": "PRODUCT DESIGNER"
+ },
+ "summary": {
+  "headline": "Product designer for booking and health apps",
+  "intro": "Designs checkout and scheduling flows for web and iOS, tests them with customers before they ship, and keeps two apps on one set of design tokens."
+ },
+ "roles": [
+  {
+   "key": "delta",
+   "type": "full-time",
+   "org": "Delta Travel",
+   "title": "Senior Product Designer",
+   "dept": "Booking",
+   "place": "Seattle, WA",
+   "start": "2022.04",
+   "end": null,
+   "projects": [
+    {
+     "id": "delta-1",
+     "title": "Booking checkout redesign",
+     "period": "2022.09 ~ 2023.03",
+     "signature": true,
+     "summary": "Three payment flows had grown into one long form, lengthened by legal copy. Split it into four short steps, each with its required notice, and tested the prototype with 8 customers. In a six-week A/B test, ==checkout completion rose from 61% to 68%==.",
+     "points": [
+      "Set aside a single-page form with collapsible sections: in the sessions, customers missed the collapsed price details",
+      "Worked with two engineers and the payments lawyer on which copy could move to later steps",
+      "The gain came from fewer fields per screen: drop-off on the old payment section fell the most"
+     ]
+    },
+    {
+     "id": "delta-2",
+     "title": "Shared design tokens for web and iOS",
+     "period": "2023.06 ~ 2024.01",
+     "summary": "The web and iOS teams had drifted into two component sets with different spacing and color names. Started from the 12 components used on most screens instead of a full library and defined their tokens with both teams. Within two quarters, ==both apps shipped on one token set==.",
+     "points": [
+      "Ran a component inventory across 140 screens to pick the 12",
+      "Wrote the token names with the iOS lead so they read the same in Figma and in code"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "epsilon",
+   "type": "full-time",
+   "org": "Epsilon Health",
+   "title": "Product Designer",
+   "dept": "Patient app",
+   "place": "Portland, OR",
+   "start": "2019.06",
+   "end": "2022.03",
+   "projects": [
+    {
+     "id": "epsilon-1",
+     "title": "Accessible appointment scheduling",
+     "period": "2020.10 ~ 2021.04",
+     "summary": "Patients over 65 phoned to book because the app's date picker failed with screen readers and large text. Audited the flow against WCAG 2.1 AA and replaced the picker with a list of open times. In the next quarter, ==phone bookings from that group fell by 25%==.",
+     "points": [
+      "Ran the audit with a researcher and found 23 issues; fixed the 9 that blocked booking first",
+      "Tested the new list with 6 patients who use VoiceOver or 200% text"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "zeta",
+   "type": "intern",
+   "org": "Zeta Learning",
+   "title": "UX Design Intern",
+   "place": "Portland, OR",
+   "start": "2018.06",
+   "end": "2018.08",
+   "projects": [
+    {
+     "id": "zeta-1",
+     "title": "Course search usability study",
+     "period": "2018.06 ~ 2018.08",
+     "summary": "Ran five moderated sessions on course search and wrote up the three most common failures; ==the team rebuilt the filters from that report==."
+    }
+   ]
+  }
+ ],
+ "education": [
+  {
+   "school": "Omega State University",
+   "major": "Interaction Design",
+   "degree": "BFA",
+   "start": "2014.09",
+   "end": "2018.05",
+   "honors": "cum laude"
+  }
+ ],
+ "skills": [
+  {"category": "Design", "items": ["Figma", "Prototyping", "Design systems", "Accessibility (WCAG 2.1)"]},
+  {"category": "Research", "items": ["Usability testing", "Customer interviews", "A/B test design"]},
+  {"category": "Collaboration", "items": ["Jira", "Notion"]}
+ ],
+ "sections": [
+  {"title": "Languages", "kind": "language", "items": ["English, native", "Spanish, conversational"]}
+ ],
+ "competencies": [
+  {"name": "Flow design", "text": "Breaks long flows into short steps and tests them with customers before they ship", "evidence": ["delta-1", "epsilon-1"]},
+  {"name": "Design systems", "text": "Starts a system from the components most screens use", "evidence": ["delta-2"]},
+  {"name": "Accessibility", "text": "Audits flows against WCAG 2.1 AA and fixes what blocks a task first", "evidence": ["epsilon-1"]}
+ ],
+ "preferences": {
+  "salary": {"min": 150000, "max": 175000, "currency": "USD", "basis": "year"},
+  "start": "2027.01",
+  "notice": "2 weeks",
+  "work_authorization": "US citizen",
+  "locations": ["Seattle, WA", "Remote (US)"],
+  "remote": "hybrid"
+ }
+}

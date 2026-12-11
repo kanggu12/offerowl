@@ -41,6 +41,7 @@ import sys  # exit codes
 import cover as C  # evidence units, word matching, the posting reader, the name and number rules, the style loader
 import factcheck as F  # numbers, Latin words, organisations, claim strength
 import llm  # the one door to a model
+import record  # every place work is listed (the roles, then the projects outside employment) and the kinds of work
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 PROMPTS = ROOT / "src" / "prompts"  # prompt templates (write_*.md)
@@ -198,7 +199,7 @@ def load_style(spec: str | None = None, hints=()) -> dict:
     """The style pack (cover.py's loader: banned characters and patterns, the cover options) with the resume options merged in."""
     st = C.load_style(spec, hints)  # stops with a message when the pack is missing, so a typo never switches the rules off
     f = pack_file(spec, hints)  # the same file, read again for its resume object
-    raw = json.loads(f.read_text(encoding="utf-8")) if f else {}  # the pack as written
+    raw = C.with_defaults(json.loads(f.read_text(encoding="utf-8")) if f else {})  # the pack as written, over the default pack
     res = copy.deepcopy(RESUME_DEFAULTS)  # the defaults, overridden by the pack
     for k, v in (raw.get("resume") or {}).items():  # nested options merge, plain ones replace
         res[k] = {**res[k], **v} if isinstance(v, dict) and isinstance(res.get(k), dict) else v  # dict options merge key by key, others are replaced whole
@@ -232,7 +233,7 @@ def ledger_view(profile: dict) -> dict:
     """The profile as the ledger had it before drafting: drafted titles and summaries go back to what they replaced. Evidence
     ids are block numbers, and a drafted summary would become block 1 of its project and shift every other block."""
     out = copy.deepcopy(profile)  # never change the caller's profile
-    for r in C.as_list(out.get("roles")):  # every project of every role
+    for r in record.work_roles(out):  # every project of every role, and the projects outside employment (the same entries)
         for p in C.as_list(r.get("projects")):  # a drafted project keeps its ledger fields under 'ledger'
             if isinstance(p, dict) and isinstance(p.get("ledger"), dict):  # a drafted project keeps what it replaced here
                 old = p["ledger"]  # what the draft replaced
@@ -257,6 +258,8 @@ class Ctx:
         self.vocab = C.tool_vocab(self.U["ko"])  # tool names of the profile: a text may not use one its evidence lacks
         self.where = C.name_locations(self.U["ko"])  # where each name lives, for the hint under a rejected name
         self.glossary = F.glossary_of(base)  # names across languages (factcheck.py)
+        self.signature = {pid for x in roles_of(base) for _, pid, p in x["projects"] if p.get("signature") is True} \
+            | {str(p.get("id")) for p in C.as_list(base.get("projects")) if isinstance(p, dict) and p.get("signature") is True and p.get("id")}  # the person's signature work: first unless the posting points elsewhere
         self.style = style  # the style pack with the resume options
         self.posting = posting or {}  # company, role, overview, lines
         P = base.get("person") or {}  # the person's own names may stand anywhere
@@ -351,7 +354,7 @@ def style_issues(text: str, lang: str, kind: str, style: dict) -> list:
         if wrong and wrong in plain:  # a coined term stands in the text
             bad.append(issue("coined", detail=f"{wrong} -> {right}"))  # the right term goes into the message
     if lang == "ko" and R["ko_ending"] == "nominal" and kind in ("item", "competency", "desc", "card", "target", "row") and re.search(r"(?:다|요)\.?$", plain.strip()):  # item-like texts only; the about me and the motivation are prose
-        bad.append(issue("ending", detail=plain.strip()[-6:]))  # resume bullet style ends in a noun (~구축, ~설계, ~함)
+        bad.append(issue("ending", detail=plain.strip()[-6:]))  # resume bullet style ends in a noun (~구축, ~기획, ~함)
     return bad
 
 
@@ -484,9 +487,10 @@ def project_id(p: dict, rk: str, pi: int) -> str:
 
 
 def roles_of(profile: dict) -> list:
-    """The roles that have projects: [{key, role, months, projects: [(index, id, project)]}], in the profile's order."""
+    """The roles that have projects: [{key, role, months, projects: [(index, id, project)]}], in the profile's order, the
+    projects outside employment last under the key "projects" (src/record.py), as cover.units_of lists them."""
     out = []  # roles in the profile's order
-    for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # numbered from 1, as cover.units_of numbers them
+    for ri, r in enumerate(record.work_roles(profile), 1):  # numbered from 1, as cover.units_of numbers them
         rk = role_key(r, ri)  # the role's key
         ps = [(pi, project_id(p, rk, pi), p) for pi, p in enumerate(C.as_list(r.get("projects")), 1) if isinstance(p, dict)]  # each project with its position and id
         if ps:  # a role without projects has nothing to draft
@@ -494,19 +498,58 @@ def roles_of(profile: dict) -> list:
     return out
 
 
-def shares(roles: list, total: int, words: int = 1200) -> dict:
-    """How much each role may take: space in proportion to tenure (space follows time, measured in words,
-    not items), at least one item, at most the role's projects. Returns {key: (low, high, words)}."""
-    months = sum(x["months"] for x in roles) or 1  # all tenure
+def shares(roles: list, total: int, words: int = 1200, space: str = "tenure", fit: dict | None = None) -> dict:
+    """How much each role may take, measured in words, not items: at least one item, at most the role's projects. Returns
+    {key: (low, high, words)}. space "tenure": in proportion to the time at each role. space "relevance" (a record with no
+    full-time job, or a change of field): in proportion to the share of the posting's lines a role's work answers (fit:
+    {key: lines}; with no posting, its number of projects) times its time, so an internship that speaks to the job outweighs
+    a longer one that does not."""
+    if space == "relevance":  # what the work says to the job, scaled by its time
+        lines = {x["key"]: (fit or {}).get(x["key"], 0) for x in roles}  # the lines each role answers
+        if not any(lines.values()):  # no posting, or no line answered: every project counts the same
+            lines = {x["key"]: len(x["projects"]) for x in roles}
+        weight = {x["key"]: lines[x["key"]] * x["months"] for x in roles}  # matched share times tenure
+        if not any(weight.values()):  # nothing weighs anything: time alone
+            weight = {x["key"]: x["months"] for x in roles}
+    else:  # time alone
+        weight = {x["key"]: x["months"] for x in roles}
+    months = sum(weight.values()) or 1  # all of it
     out = {}  # role key to (low, high, words)
     for x in roles:  # each role
-        share = x["months"] / months  # its tenure share
+        share = weight[x["key"]] / months  # its share
         base = total * share  # its share of the items
         n = len(x["projects"])  # its projects
         lo = max(1, min(n, int(base * 0.7)))  # at least one
         hi = max(lo, min(n, math.ceil(base * 1.3)))  # room for a role the job cares about, none for a short role
         out[x["key"]] = (lo, hi, max(40, round(words * share)))  # the bounds and the words of this role
     return out
+
+
+def line_roles(ctx, roles: list) -> dict:
+    """The posting's lines each role answers: {role key: lines}, each line counted for the role of the project the word index
+    (cover.Lex) ranks first for it. Empty with no posting."""
+    owner = {pid: x["key"] for x in roles for _, pid, _ in x["projects"]}  # project id to its role
+    out = {}  # role key to lines
+    for line in (ctx.posting or {}).get("lines") or []:  # each line, "[kind] text"
+        text = re.sub(r"^\[[^\]]*\]\s*", "", str(line))  # its words without the kind
+        best = next((pid for pid, score in ctx.lex.rank(text, 5) if pid in owner and score > 0), None)  # the project that answers it best
+        if best:  # answered by some work
+            out[owner[best]] = out.get(owner[best], 0) + 1
+    return out
+
+
+def space_of(ctx, roles: list) -> tuple[str, dict | None]:
+    """How the items share the space (shares): ("relevance", lines per role) for a record with no full-time job, or for a
+    change of field (a posting whose lines the employment answers less than half of); else ("tenure", None)."""
+    prof = ctx.profile  # the ledger view
+    fit = line_roles(ctx, roles)  # the lines each role answers
+    if not record.has_full_time(prof):  # a new graduate, a part-timer, an intern: what speaks to the job comes first
+        return "relevance", fit
+    employed = {role_key(r, ri) for ri, r in enumerate(C.as_list(prof.get("roles")), 1) if record.role_type(r) in record.EMPLOYED}  # jobs held
+    held = sum(n for k, n in fit.items() if k in employed)  # lines the jobs answer
+    if fit and held * 2 < sum(fit.values()):  # most of what the job asks is answered elsewhere: a change of field
+        return "relevance", fit
+    return "tenure", None
 
 
 def posting_of(text: str | None) -> dict | None:
@@ -528,16 +571,34 @@ def prompt_text(name: str, **kw) -> str:
     return text.strip()
 
 
-def target_text(posting: dict | None, overview: bool = False) -> str:
-    """What the resume is for, as the prompts say it. With `overview`, also what the posting says about the company and the
-    team: the motivation and the target card connect the person's record with it."""
+def reader_of(posting: dict | None, profile: dict | None = None) -> str:
+    """Who reads the documents, as the prompts say it: a hiring manager for the posting's role, else for the person's own
+    headline (the tagline, then the summary's headline), else one in the person's own field. No field is assumed: the words
+    of the role carry it, so a nurse's review reads as a nurse's manager would read it."""
+    role = str((posting or {}).get("role") or "").strip()  # the job's own title
+    if not role and isinstance(profile, dict):  # a general edition: the person's own words for what they do
+        P, S = profile.get("person") or {}, profile.get("summary") or {}  # where the headline lives
+        for v in ((P.get("tagline") if isinstance(P, dict) else None), (S.get("headline") if isinstance(S, dict) else None)):  # the tagline first, as a cover letter's header takes it
+            text = str(pick(v, "en") or "").replace("==", "").strip()  # one language's side, without marks
+            if text:  # the first one written
+                role = text.splitlines()[0].strip()  # its first line: a headline may break
+                break
+    role = " ".join(role.split())[:80]  # one line, never a paragraph
+    return f"a hiring manager for {role}" if role else "a hiring manager in the person's own field"
+
+
+def target_text(posting: dict | None, overview: bool = False, profile: dict | None = None) -> str:
+    """What the resume is for, as the prompts say it, and who reads it (reader_of). With `overview`, also what the posting
+    says about the company and the team: the motivation and the target card connect the person's record with it."""
     if not posting:  # no posting: a general resume
-        return "The resume is a general one for the person's own field: choose and phrase by the strength of the work."
+        return (f"The resume is a general one, read by {reader_of(None, profile)}: choose and phrase by the strength of the work, "
+                "in the terms that reader uses.")  # the reader's own field, never one assumed
     lines = "\n".join("- " + ln for ln in posting["lines"][:40])  # the posting's lines, capped
     about = (f"\nWhat the posting says about the company and the team (facts about the company, not about the person):\n{posting['overview']}"  # the motivation's only source on the company
              if overview and posting.get("overview") else "")  # the motivation's only source on the company
     return (f"The resume is for this job: {posting.get('role') or '(role not stated)'}" + (f" at {posting['company']}" if posting.get("company") else "")
-            + f". What the job asks for:\n{lines}{about}\nWrite for this job: choose and phrase what the job asks for, and claim nothing the evidence lacks.")  # the job is the target, but never a reason to claim more
+            + f", read by {reader_of(posting, profile)}. What the job asks for:\n{lines}{about}\nWrite for this job: choose and phrase what the job asks for, "
+            "in the terms the posting uses, and claim nothing the evidence lacks.")  # the job is the target, but never a reason to claim more
 
 
 def rules_text(style: dict) -> str:
@@ -564,13 +625,18 @@ def rules_text(style: dict) -> str:
 def ko_style(style: dict) -> str:
     """The Korean sentence style the pack asks for, in words."""
     if style["resume"]["ko_ending"] == "nominal":  # the usual Korean resume style
-        return "resume bullet style: end each sentence with a noun or a nominal form (~구축, ~설계, ~함), never with ~했다 or ~습니다."
+        return "resume bullet style: end each sentence with a noun or a nominal form (~구축, ~기획, ~개선, ~함), never with ~했다 or ~습니다."
     return "plain past tense (~했다)."
 
 
 def unit_line(U: dict, uid: str) -> str:
     """One evidence line of a prompt."""
     return f"[{uid}] {U['index'][uid]['text']}"
+
+
+def head_line(ctx: Ctx, pid: str) -> str:
+    """A project's head as a prompt shows it: its id, its head, and a mark when it is the person's signature work."""
+    return f"{pid}: {ctx.U['ko']['heads'].get(pid, pid)}" + (" (signature work)" if pid in ctx.signature else "")  # the mark the prompts name
 
 
 def role_listing(ctx: Ctx, roles: list) -> str:
@@ -583,7 +649,7 @@ def role_listing(ctx: Ctx, roles: list) -> str:
             out.append(f"\n## {rk}\n[{head}] {U['index'][head]['text']}")  # the head names the organisation and the role
         out += [unit_line(U, u["id"]) for u in U["units"] if u["kind"] == "context" and u["id"].startswith(rk + "#c")]  # its context blocks
         for _, pid, _p in x["projects"]:  # each project with its blocks
-            out.append(f"\n{pid}: {U['heads'].get(pid, pid)}")  # the project head: role, title and period
+            out.append("\n" + head_line(ctx, pid))  # the project head: role, title and period
             out += ["  " + unit_line(U, b) for b in U["proj"].get(pid, [])]  # one line per block, with its id
     return "\n".join(out).strip()
 
@@ -622,10 +688,10 @@ def cited_listing(ctx: Ctx, view: list, extra=()) -> str:
             u = U["index"][uid]  # the unit behind the id
             if u["pid"] and u["pid"] not in heads:  # the project's head first, once
                 heads.add(u["pid"])  # printed once
-                out.append(f"{u['pid']}: {U['heads'].get(u['pid'], '')}")  # the project's head
+                out.append(head_line(ctx, u["pid"]))  # the project's head
             out.append(("  " if u["pid"] else "") + unit_line(U, uid))  # blocks of a project are indented under its head
         elif uid in U["proj"]:  # a whole project: its blocks
-            out.append(f"{uid}: {U['heads'].get(uid, '')}")  # the head of a whole project
+            out.append(head_line(ctx, uid))  # the head of a whole project
             out += ["  " + unit_line(U, b) for b in U["proj"][uid]]  # all of its blocks
     return "\n".join(out)
 
@@ -813,7 +879,8 @@ KIND_WORDS = {"item": "a sentence of a work-history item", "title": "a project t
 def stage_items(dr: Draft, ask, roles: list, total: int, posting: dict | None) -> tuple[list, dict]:
     """Work-history items and company lines, one call per group of roles. Returns (items, company lines by role key)."""
     ctx, R, U = dr.ctx, dr.ctx.style["resume"], dr.ctx.U["ko"]  # context, options, units
-    bounds = shares(roles, total, per_lang(R.get("work_words"), "en", 1200))  # how many items and words each role may take
+    space, fit = space_of(ctx, roles)  # by time, or by what speaks to the job
+    bounds = shares(roles, total, per_lang(R.get("work_words"), "en", 1200), space, fit)  # how many items and words each role may take
     groups, cur, size = [], [], 0  # roles grouped so that each prompt stays below a size
     for x in roles:  # in the profile's order
         n = sum(len(U["index"][b]["text"]) for _, pid, _ in x["projects"] for b in U["proj"].get(pid, []))  # the role's evidence text
@@ -829,14 +896,14 @@ def stage_items(dr: Draft, ask, roles: list, total: int, posting: dict | None) -
         listing = "\n".join(f"{x['key']} | {U['index'].get('role:' + x['key'], {}).get('text', x['key'])} | {x['months']} | "  # one line per role of the group
                             f"{bounds[x['key']][0]} to {bounds[x['key']][1]} items, about {bounds[x['key']][2]} English words in all" for x in g)  # key, head, tenure, the items to choose and their space
         listing += "\nSpace follows tenure: keep each role near its words (fewer, fuller items or more, shorter ones); the job decides which projects."  # the rule the counts come from
-        prompt = prompt_text("write_items", target=target_text(posting), rules=rules_text(ctx.style), roles=listing,  # the items template with every placeholder
+        prompt = prompt_text("write_items", target=target_text(posting, profile=ctx.profile), rules=rules_text(ctx.style), roles=listing,  # the items template with every placeholder
                              evidence=role_listing(ctx, g) + hierarchy_rows(ctx), title_ko=per_lang(R["title_chars"], "ko", 34),  # every block of the group's roles
                              title_en=per_lang(R["title_words"], "en", 12), ko_style=ko_style(ctx.style),  # the Korean bullet style of the pack
                              hl_ko="{}-{}".format(*per_lang(R["highlight"], "ko", [6, 24])), hl_en="{}-{}".format(*per_lang(R["highlight"], "en", [2, 9])),  # the pack's highlight sizes
                              item_ko=per_lang(R["item_chars"], "ko", 300), item_en=per_lang(R["item_words"], "en", 75))  # the pack's item lengths
         dr.calls += 1  # one call for the group
         got = ask("write-items", prompt, ("roles",))  # {"roles": [{key, desc, items}]}
-        ordinary = english_words(got) | set(re.findall(r"(?<![A-Za-z])[a-z][a-z-]{2,}(?![A-Za-z])", target_text(posting)))  # words the answer and the posting use as ordinary words
+        ordinary = english_words(got) | set(re.findall(r"(?<![A-Za-z])[a-z][a-z-]{2,}(?![A-Za-z])", target_text(posting, profile=ctx.profile)))  # words the answer and the posting use as ordinary words
         keys = {x["key"]: x for x in g}  # the roles of this group
         for r in C.as_list((got or {}).get("roles")):  # the model's roles
             if not isinstance(r, dict) or str(r.get("key")) not in keys:  # unknown roles are ignored
@@ -892,7 +959,7 @@ def stage_summary(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     avoid = list(C.as_list(R.get("avoid_lead")))  # roles not to lead with
     lead_rule = ("- Do not lead the headline or the introduction with these roles: " + ", ".join(avoid) + ".") if avoid else ""  # a pack may keep a role off the top of the resume
     roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the introduction and the industries
-    prompt = prompt_text("write_summary", target=target_text(posting, overview=True), rules=rules_text(ctx.style), items=items_listing(view),  # the summary template
+    prompt = prompt_text("write_summary", target=target_text(posting, overview=True, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the summary template
                          evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx),  # the items' blocks, every role's head and the loose rows
                          n_highlights=R["highlights"], headline_ko=per_lang(R["headline_chars"], "ko", 48),  # the pack's numbers and lengths
                          headline_en=per_lang(R["headline_words"], "en", 16), intro_ko=per_lang(R["intro_chars"], "ko", 170),  # headline and introduction limits
@@ -934,7 +1001,7 @@ def stage_competencies(dr: Draft, ask, items: list, posting: dict | None) -> lis
     ctx, R = dr.ctx, dr.ctx.style["resume"]  # context and options
     view = item_view(dr, items)  # what the items say so far
     lo, hi = R["competencies"]  # how many
-    prompt = prompt_text("write_competencies", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the competencies template
+    prompt = prompt_text("write_competencies", target=target_text(posting, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the competencies template
                          evidence=cited_listing(ctx, view) + "\n" + loose_listing(ctx), min=lo, max=hi, ko_style=ko_style(ctx.style),  # the items' blocks and the loose rows
                          comp_ko=per_lang(R["competency_chars"], "ko", 190), comp_en=per_lang(R["competency_words"], "en", 52))  # the pack's lengths
     dr.calls += 1  # one call
@@ -956,7 +1023,7 @@ def stage_about(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     view = item_view(dr, items)  # what the items say so far
     quote_rule = ('- "quote": one boxed statement of how the person works, two or three sentences in each language, with "title" (two or three words) and "ev".'  # the box is optional
                   if R.get("about_quote") else '- Leave "quote" out.')  # the quote box only when the pack asks for it
-    prompt = prompt_text("write_about", target=target_text(posting, overview=True), rules=rules_text(ctx.style), items=items_listing(view),  # the about me template
+    prompt = prompt_text("write_about", target=target_text(posting, overview=True, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the about me template
                          evidence=cited_listing(ctx, view) + "\n" + loose_listing(ctx), n_about=R["about_items"], quote_rule=quote_rule,  # the items' blocks and the loose rows
                          about_ko=per_lang(R["about_chars"], "ko", 420), about_en=per_lang(R["about_words"], "en", 110),  # section limits
                          mot_ko=per_lang(R["motivation_chars"], "ko", 320), mot_en=per_lang(R["motivation_words"], "en", 85))  # motivation limits
@@ -986,7 +1053,7 @@ def stage_deck(dr: Draft, ask, items: list, posting: dict | None) -> dict:
     view = item_view(dr, items)  # what the items say so far
     roles = [u["id"] for u in ctx.U["ko"]["units"] if u["kind"] == "role"]  # every role's head, for the contents and the glance
     printed = {it["role"] for it in items}  # the roles with a project on the resume: a career path has a station for these
-    prompt = prompt_text("write_deck", target=target_text(posting), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
+    prompt = prompt_text("write_deck", target=target_text(posting, profile=ctx.profile), rules=rules_text(ctx.style), items=items_listing(view),  # the deck template
                          evidence=cited_listing(ctx, view, roles) + "\n" + loose_listing(ctx), ko_style=ko_style(ctx.style),  # the items' blocks, the role heads and the loose rows
                          stat_ko=per_lang(R["stat_chars"], "ko", 9), stat_en=per_lang(R["stat_words"], "en", 3), stat_en_chars=R["stat_en_chars"],  # a tile's value
                          note_ko=per_lang(R["stat_note_chars"], "ko", 30), note_en=per_lang(R["stat_note_words"], "en", 9),  # the note under it
@@ -1079,9 +1146,9 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
                 if dr.ok(s["entries"]):  # that survives
                     link(f"project.{it['project']}.summary", s["entries"], form=True, part=s["part"])  # linked as printed
         res["_trimmed"] = trimmed  # the record says which items gave way
-        for ri, r in enumerate(C.as_list(new.get("roles")), 1):  # write into the roles and projects
+        for ri, r in enumerate(record.work_roles(new), 1):  # write into the roles and projects, and the projects outside employment
             rk = role_key(r, ri)  # the role's key
-            if rk in descs and dr.ok(descs[rk]):  # the company line
+            if rk in descs and dr.ok(descs[rk]) and not record.is_projects_role(r):  # the company line (work outside employment has no company)
                 put(r, "desc", dr.pair(descs[rk]))  # the company line in both languages
                 link(f"role.{rk}.desc", descs[rk])  # its evidence
             ps = [p for p in C.as_list(r.get("projects")) if isinstance(p, dict)]  # the role's projects
@@ -1101,6 +1168,8 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
             if any(ids[id(p)] in chosen for p in ps):  # chosen items newest first, the others after them
                 ps.sort(key=lambda p: (ids[id(p)] not in chosen, -ym(p.get("period"))))  # drafted first, newest first
                 r["projects"] = ps  # the new order
+                if record.is_projects_role(r):  # the projects outside employment are the profile's own list
+                    new[record.PROJECTS_KEY] = ps
     if "summary" in res:  # the top of the resume
         sm = res["summary"]  # the stage's texts
         for key in ("headline", "intro"):  # one text each
@@ -1123,9 +1192,10 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
                 if not x:  # a project outside the profile has no place line
                     return ""
                 p = next((p for _, q, p in x["projects"] if q == pid), {})  # the project
+                name = C.clean_text(pick(p.get("context"), l)) if record.is_projects_role(x["role"]) else role_name(x["role"], l)  # where it was done: the company, or the school or club
                 years = sorted({int(ym(s)) for s in re.split(r"\s*[~–]\s*|\s+-\s+", str(p.get("period") or "")) if ym(s)})  # the years it spans
                 span = "" if not years else str(years[0]) if years[0] == years[-1] else f"{years[0]}{' - ' if l == 'en' else ' ~ '}{years[-1]}"  # one year, or the first and last year
-                return role_name(x["role"], l) + ("  " + span if span else "")
+                return name + ("  " + span if span else "")
             put(S, "highlights", {l: [{"title": h["title"][l]["text"], "where": where(h["project"], l),  # title, place line and rows per language
                                        "rows": [[LABELS["rows"][l][k], h["rows"][k][l]["text"]] for k in ROW_KEYS]} for h in hl] for l in L})
             for i, h in enumerate(hl):  # positions after the incomplete cards are gone
@@ -1137,7 +1207,7 @@ def assemble(profile: dict, dr: Draft, res: dict, overwrite: bool, space: dict |
         comps = []  # (competency, its projects)
         for c in res["competencies"]:  # each drafted competency
             if dr.ok(c["name"]) and dr.ok(c["text"]):  # both its name and its text survived
-                printed = {project_id(p, role_key(r, ri), pi) for ri, r in enumerate(C.as_list(new.get("roles")), 1)  # the items the resume prints, with their ids after reordering
+                printed = {project_id(p, role_key(r, ri), pi) for ri, r in enumerate(record.work_roles(new), 1)  # the items the resume prints, with their ids after reordering
                            for pi, p in enumerate(C.as_list(r.get("projects")), 1) if isinstance(p, dict) and p.get("resume") is not False and p.get("summary")}  # items the resume prints
                 pids = list(dict.fromkeys(C.project_of(U, e) for e in c["text"][L[0]]["ev"] if C.project_of(U, e) in printed))[:3]  # the printed projects it cites: another would print its ledger title
                 comps.append((c, pids))  # kept with the projects it names
@@ -1231,14 +1301,16 @@ def existing_items(dr: Draft, roles: list) -> list:
 
 
 def draft(profile: dict, *, posting_text: str | None = None, style: dict | None = None, langs=LANGS, parts=None, total: int | None = None,
-          backend: str | None = None, ask=None, raw: list | None = None) -> tuple[dict, dict]:
-    """Write the parts. Returns (new profile, record). Raises Stopped when the model never answered."""
+          backend: str | None = None, ask=None, raw: list | None = None, skip=()) -> tuple[dict, dict]:
+    """Write the parts. Returns (new profile, record). Raises Stopped when the model never answered. skip: parts no edition
+    being made prints (the about-me and the motivation of an English-only resume), never asked for."""
     style = style or load_style(None)  # the default pack when none is given
     posting = posting_of(posting_text)  # company, role, overview and lines, or None
     ctx = Ctx(profile, style, posting)  # what every text is checked against
     dr = Draft(ctx, langs)  # the run's state
     ask = ask or model_ask(backend, raw)  # the model, a replay or a test stand-in
     wanted = list(parts) if parts else (list(PARTS) if posting else missing_parts(profile))  # a posting redrafts every part
+    wanted = [x for x in wanted if x not in skip]  # nothing no edition prints
     res, stopped = {}, ""  # stage results; why the model stopped
     roles = roles_of(ledger_view(profile))  # roles and projects as the ledger has them
     try:
@@ -1262,7 +1334,8 @@ def draft(profile: dict, *, posting_text: str | None = None, style: dict | None 
         if not dr.texts:  # nothing at all: the caller says so
             raise  # the caller says nothing was drafted
     dr.settle()  # what still fails is dropped
-    space = shares(roles, total or style["resume"]["items"], per_lang(style["resume"].get("work_words"), "en", 1200)) if roles else {}  # each role's bounds and words
+    how, fit = space_of(ctx, roles) if roles else ("tenure", None)  # by time, or by what speaks to the job
+    space = shares(roles, total or style["resume"]["items"], per_lang(style["resume"].get("work_words"), "en", 1200), how, fit) if roles else {}  # each role's bounds and words
     new = assemble(profile, dr, res, overwrite=bool(posting) or bool(parts), space=space)  # the drafted parts, each role trimmed to its space
     new["_draft"] = {"schema": SCHEMA_RECORD, "at": datetime.date.today().isoformat(), "style": style.get("name"),  # when, with which pack, from which profile and posting
                      "from": hashlib.sha256(json.dumps(profile, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16],
@@ -1327,7 +1400,7 @@ def field_texts(profile: dict, lang: str) -> list:
     mot = pick(profile.get("motivation"), lang)  # one text or several paragraphs
     if mot:  # a motivation is printed
         out.append(("motivation", " ".join(map(str, C.as_list(mot)))))  # paragraphs joined
-    for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # company lines and items
+    for ri, r in enumerate(record.work_roles(profile), 1):  # company lines and items, the projects outside employment last
         rk = role_key(r, ri)  # the role's key
         d = pick(r.get("desc"), lang)  # its company line
         if isinstance(d, str) and d.strip():  # printed
@@ -1365,7 +1438,7 @@ def kind_of(at: str) -> str:
 def parts_present(profile: dict, lang: str) -> dict:
     """Which resume parts a profile has in a language: what the renderer would print."""
     S = profile.get("summary") or {}  # the top of the resume
-    projects = [p for r in C.as_list(profile.get("roles")) for p in C.as_list(r.get("projects")) if isinstance(p, dict) and p.get("resume") is not False]  # the projects the resume prints
+    projects = [p for r in record.work_roles(profile) for p in C.as_list(r.get("projects")) if isinstance(p, dict) and p.get("resume") is not False]  # the projects the resume prints, outside employment too
     return {"headline": bool(pick(S.get("headline"), lang)), "intro": bool(pick(S.get("intro"), lang)),
             "cards": len(pick(S.get("cards"), lang) or []), "highlights": len(pick(S.get("highlights"), lang) or []),
             "competencies": len(pick(profile.get("competencies"), lang) or []),
@@ -1472,6 +1545,15 @@ class SavedList(list):
         write_json(self.path, {"schema": SCHEMA_RECORD, "answers": list(self)})  # and save every answer so far
 
 
+def profile_lang(profile: dict) -> str:
+    """The language a profile is written in, as the panel reads it (apps/api/services/profile/task_facts.py profile_lang):
+    Korean when Hangul makes up a fair share of its text."""
+    text = json.dumps(profile, ensure_ascii=False)  # every word of it
+    han = sum(1 for ch in text if "\uac00" <= ch <= "\ud7a3")  # Hangul syllables
+    latin = sum(1 for ch in text if ch.isascii() and ch.isalpha())  # Latin letters
+    return "ko" if han * 3 >= latin * 0.5 and han > 20 else "en"  # a syllable carries more than a letter
+
+
 def cmd_write(a) -> int:
     """write: reads a profile (and a posting), writes a new profile beside it and the record."""
     src = pathlib.Path(a.profile)  # the input
@@ -1480,7 +1562,7 @@ def cmd_write(a) -> int:
     posting = pathlib.Path(a.job).read_text(encoding="utf-8") if a.job else None  # the posting, when given
     raw = SavedList(a.raw) if a.raw else None  # the model's answers, saved after each one when asked to keep them
     ask = replay_ask(read_json(a.replay).get("answers", [])) if a.replay else None  # stored answers instead of the model
-    langs = tuple(x for x in (a.langs or "ko,en").split(",") if x in LANGS) or LANGS  # the languages to write
+    langs = tuple(x for x in (a.langs or profile_lang(prof)).split(",") if x in LANGS) or LANGS  # the languages to write: the profile's own unless told
     parts = [x for x in a.parts.split(",") if x in PARTS] if a.parts else None  # the parts to write
     try:
         new, rec = draft(prof, posting_text=posting, style=style, langs=langs, parts=parts, total=a.items, backend=a.backend, ask=ask, raw=raw)  # every stage, the repair and the check
@@ -1536,7 +1618,7 @@ def main(argv=None) -> int:
     w.add_argument("profile")  # the profile to draft from
     w.add_argument("--job", help="a job posting (Markdown or text) to write for")  # the posting
     w.add_argument("--style", help="style pack name or path")  # the style pack
-    w.add_argument("--langs", help="ko,en (default both)")  # the languages
+    w.add_argument("--langs", help="ko, en or ko,en (default: the profile's own language)")  # the languages
     w.add_argument("--parts", help="items,summary,competencies,about (default: all with --job, else what is missing)")  # the parts
     w.add_argument("--items", type=int, help="work-history items in all (default from the style pack)")  # the item budget
     w.add_argument("--backend", help="model backend (default: OFFEROWL_LLM or the default order)")  # the backend

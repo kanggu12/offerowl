@@ -26,6 +26,7 @@ from pathlib import Path  # paths
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 import review  # noqa: E402  the merge rules of the review step
+import record  # noqa: E402  what makes a record: a role, a school, a project or an activity
 
 from ...core.stamps import content_hash, file_hash  # noqa: E402  the profile's hashes
 from ...core.workspace import Workspace, read_json, write_json  # noqa: E402  files and undo
@@ -35,8 +36,10 @@ FACT_FILES = ["sources/candidates.json", "sources/review.json", "sources/edits.j
               "profile/base.json", "profile/profile.json", "sources/materials.json", "profile/evidence.json",  # the evidence map follows the profile
               "sources/locks.json"]  # locked sentences: later drafts keep them
 # The person's own fields, edited in "Your details" and laid over the profile.
-DETAIL_KEYS = ("name", "name_en", "email", "phone", "tagline", "headline", "intro")  # the fields 'Your details' edits
-PERSON_KEYS = ("name", "name_en", "email", "phone")  # who the person is: the same in every edition (an application's own edition borrows them)
+PREF_KEYS = ("pref_salary_min", "pref_salary_max", "pref_currency", "pref_basis", "pref_start", "pref_notice",  # what the person wants from an
+             "pref_work_authorization", "pref_locations", "pref_remote")  # offer: the interview's logistics questions and the offer check read them
+DETAIL_KEYS = ("name", "name_en", "email", "phone", "tagline", "headline", "intro", "location", "links") + PREF_KEYS  # the fields 'Your details' edits
+PERSON_KEYS = ("name", "name_en", "email", "phone", "location", "links") + PREF_KEYS  # who the person is: the same in every edition (an application's own edition borrows them)
 # How long a fact typed or edited by the person may be: its title a line or two, its words a long page. The page's fields hold
 # no more (views.js), and the routes refuse longer (actions.py), so nothing is ever cut short without a word.
 FACT_MAX = {"title": 200, "statement": 20000}  # characters the person's own form takes; the store keeps its 2000 for the rest (a title a canvas edit grew)
@@ -358,7 +361,7 @@ def build_with_evidence(base: dict | None, cands: list, status: dict, edits: dic
     _remove(draft, drops)  # after the edits, so the paths were still right while editing
     draft = review.normalize(draft)  # every key the rules below expect
     person, summ = draft["person"], draft["summary"]  # where the details go
-    for k in ("name", "name_en", "email", "phone", "tagline"):  # the person's own fields
+    for k in ("name", "name_en", "email", "phone", "tagline", "location"):  # the person's own fields
         if k in details:  # only fields the person set
             if isinstance(person.get(k), dict):  # a per-language value: the Korean side; the English one stays
                 person[k] = {**person[k], "ko": details[k]}
@@ -374,6 +377,11 @@ def build_with_evidence(base: dict | None, cands: list, status: dict, edits: dic
             summ["intro"]["ko"] = details["intro"]  # the Korean text; an English one stays
         else:
             summ["intro"] = details["intro"]  # a plain text stays plain
+    if "links" in details:  # the person's own links, one address a line: they replace the profile's
+        person["links"] = links_of(details["links"])
+    prefs = preferences_of(details)  # what the person wants from an offer
+    if prefs:
+        draft["preferences"] = prefs
     for c in cands:  # facts read from files, and typed ones
         if c.get("origin") in ("ingest", "typed") and status.get(c["cid"]) == "accepted":  # kept facts from files or typed
             review.accept(draft, edited(c, edits), c["cid"])  # the review step's rule
@@ -397,6 +405,11 @@ def evidence_map(draft: dict, tags: dict, texts: dict, details: dict) -> dict:
             add(f"roles.{ri}.projects.{pi}", tags.get(id(pr)) or pr.get("cand"))  # imported or read from a file
             for c in (pr.get("cand_lines") or {}):  # the person's answers kept as lines of its ledger (src/review.py accept)
                 add(f"roles.{ri}.projects.{pi}", c)  # they are its evidence too
+    for pi, pr in enumerate(draft.get("projects") or []):  # work outside employment
+        if isinstance(pr, dict):
+            add(f"projects.{pi}", tags.get(id(pr)) or pr.get("cand"))  # imported or read from a file
+            for c in (pr.get("cand_lines") or {}):  # the person's answers kept as lines of its ledger
+                add(f"projects.{pi}", c)
     for ei, e in enumerate(draft.get("education") or []):  # schools
         add(f"education.{ei}", tags.get(id(e)) or e.get("cand"))  # imported or read from a file
     for si, sk in enumerate(draft.get("skills") or []):  # skill groups
@@ -434,16 +447,54 @@ def evidence_map(draft: dict, tags: dict, texts: dict, details: dict) -> dict:
 
 
 def problems(draft: dict) -> list[str]:
-    """What stops a resume from being made, as codes the panel words in either language."""
+    """What stops a resume from being made, as codes the panel words in either language. No job held is no reason: a
+    school, a project or an activity make a record, and a resume with no full-time job opens with the education."""
     out = []  # codes
     p = draft.get("person") or {}  # who
     if not str(p.get("name") or "").strip():  # a resume needs a name
         out.append("name_missing")  # the band offers 'Your details'
     if not str(p.get("email") or "").strip():  # and an email
         out.append("email_missing")  # the band offers 'Your details'
-    if not draft.get("roles"):  # and at least one job held
-        out.append("no_roles")  # the band offers the profile
+    if not record.has_record(draft):  # and something to tell: a role, a school, a project or an activity
+        out.append("no_record")  # the band offers the profile
     return out  # codes, worded by the page
+
+
+def links_of(text) -> list:
+    """The person's links typed one a line ("https://github.com/sam", or a name then the address) as the header prints them:
+    [name, shown text, address], named by their shape (review.link_of) unless the line names one. Four at most."""
+    out = []  # the links
+    for line in str(text or "").splitlines():  # one address a line
+        line = line.strip()
+        got = review.link_of(line) if line else None  # its address and the name its site has
+        if not got:  # no address on the line
+            continue
+        before = line[:line.find(got[1].split("/")[0])].strip(" :-|") if got[1] else ""  # words before the address: the person's own name for it
+        before = re.sub(r"(?i)https?://(www\.)?$", "", before).strip(" :-|")
+        out.append([before or got[0], got[1], got[2]])
+    return out[:4]
+
+
+def preferences_of(details: dict) -> dict:
+    """What the person wants from an offer, from 'Your details' (PREF_KEYS), in the profile's shape (preferences): the salary
+    as numbers with its currency and basis, the places as a list. Only what was typed."""
+    num = lambda k: float(re.sub(r"[^\d.]", "", str(details.get(k) or "")) or 0) or None  # noqa: E731  '4,500' reads 4500; nothing reads None
+    salary = {k: v for k, v in (("min", num("pref_salary_min")), ("max", num("pref_salary_max")),
+                                 ("currency", str(details.get("pref_currency") or "").strip()[:8]),
+                                 ("basis", str(details.get("pref_basis") or "").strip())) if v}  # each part typed
+    if salary.get("basis") not in (None, "year", "month", "hour"):  # only a basis a salary has
+        salary.pop("basis")
+    out = {"salary": salary} if salary else {}
+    for k in ("start", "notice", "work_authorization"):  # words as typed
+        v = " ".join(str(details.get("pref_" + k) or "").split())
+        if v:
+            out[k] = v[:200]
+    places = [x.strip() for x in re.split(r"[,\n;]", str(details.get("pref_locations") or "")) if x.strip()]  # a list typed with commas
+    if places:
+        out["locations"] = places[:12]
+    if details.get("pref_remote") in ("onsite", "hybrid", "remote"):  # one of the ways to work
+        out["remote"] = details["pref_remote"]
+    return out
 
 
 class Facts:
@@ -616,7 +667,8 @@ class Facts:
     def add_typed(self, fields: dict) -> str:
         """A fact the person typed: its own quote, kept at once (they wrote it)."""
         c = {k: str(fields.get(k) or "")[:max(2000, FACT_MAX.get(k, 0))] for k in ("kind", "org", "period", "title", "statement")}  # the fields, bounded, never below what the route takes whole
-        if c["kind"] not in ("role", "project", "education", "skill", "paper", "patent", "award", "certificate", "other"):  # only the kinds the review rules know
+        if c["kind"] not in ("role", "internship", "project", "activity", "education", "skill", "licence", "certificate", "language", "training",  # only the kinds the review rules know
+                             "award", "paper", "patent", "service", "link", "other"):
             c["kind"] = "other"  # unknown kinds are listed as other
         if c["kind"] == "project" and re.fullmatch(r"[\w.:#-]{1,80}", str(fields.get("project") or "")):  # an answer about a project already there (the depth review's)
             c["project"] = str(fields["project"])  # it becomes one more line of that project's ledger (src/review.py accept)

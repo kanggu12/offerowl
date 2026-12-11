@@ -1,0 +1,14 @@
+{
+ "_comment": "Kit settings for a fictional new graduate interviewed in Korean (docs/INTERVIEW.md lists every key). The interview's language, the line under each line and the person's path follow from the posting and the profile; nothing here names them.",
+ "ui": "ko",
+ "sections": {"O": "첫 인사", "A": "소개", "D": "인성", "E": "상황", "K": "마무리"},
+ "synonyms": [["세타마켓", "theta"], ["재방문", "repeat visit", "retention"], ["후기", "review"]],
+ "fallback": "K1",
+ "weak_hint": {"ko": "K1 틀로 답하세요: \"직접 해 본 적은 없습니다. 가장 가까운 경험은 ...이고, 정한다면 ...부터 확인하겠습니다.\"",
+               "en": "Use the K1 frame: \"I haven't done that myself. The closest thing I've done is ..., and I would check ... first.\""},
+ "examples": {"ko": "자기소개, 재방문 쿠폰, 왜 세타마켓, E1", "en": "tell me about yourself, repeat visit coupon, why Theta Market, E1"},
+ "company": {"ko": "세타마켓", "en": "Theta Market"},
+ "profile": "people/seoyun_ko.json",
+ "stories": "people/seoyun_stories.md",
+ "grow_skip": ["O", "K"]
+}

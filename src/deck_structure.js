@@ -2,7 +2,7 @@
 // and the project slide header. Every value comes
 // from the normalized profile (src/profile_loader.js), so any profile gets the same structure:
 //   chapter divider  logo, chapter number, company, role, period, location, clients, a lead paragraph, the chapter's projects with
-//                    their page numbers, the core stack and the career timeline with this chapter's bar dark
+//                    their page numbers, the key skills and the career timeline with this chapter's bar dark
 //   contents         chapter bars sized by slide count, then each chapter with its projects, taglines and pages
 //   rail             book-edge tabs on the left, one per chapter, the current one dark, a marker at the current slide
 //   project header   breadcrumb (chapter number, company, PROJECT n / m, period), title with a one-line tagline, client logo plate,
@@ -15,13 +15,14 @@ const { SQUARE } = require("./corners");          // square corners asked for: t
 
 const esc = h.esc;                                // HTML escaping
 
-// Words of the deck structure per language. A chart keeps its label and no line on how to read it (a dark bar, a bar's length)
+// Words of the deck structure per language. A chart keeps its label and no line on how to read it (a dark bar, a bar's length).
+// The skills and tools labels read for any field: a nurse's equipment and a designer's tools stand there as well as a stack
 const WORDS = {
   ko: { chapter: "CHAPTER", projects: "PROJECTS", project: "PROJECT", role: "직무", period: "기간", place: "근무지", clients: "고객",
-        overview: "개요", contents: "목차", stack: "주요 기술", pRole: "역할", pContext: "맥락", pStack: "환경", timeline: "경력 타임라인",
+        overview: "개요", contents: "목차", stack: "주요 기술", pRole: "역할", pContext: "맥락", pStack: "도구", timeline: "경력 타임라인",
         structure: "구성" },
   en: { chapter: "CHAPTER", projects: "PROJECTS", project: "PROJECT", role: "Role", period: "Period", place: "Location", clients: "Clients",
-        overview: "Overview", contents: "Contents", stack: "Core stack", pRole: "Role", pContext: "Context", pStack: "Stack", timeline: "Career timeline",
+        overview: "Overview", contents: "Contents", stack: "Key skills", pRole: "Role", pContext: "Context", pStack: "Tools", timeline: "Career timeline",
         structure: "Structure" },
 };
 
@@ -61,7 +62,7 @@ function projectHeader(html, o) {
   return out;
 }
 
-// One chapter divider: left navy panel (logo, number, name, meta, lead), right panel (projects with pages, core stack, timeline)
+// One chapter divider: left navy panel (logo, number, name, meta, lead), right panel (projects with pages, key skills, timeline)
 function chapterSlide(ch, lang) {
   const W = WORDS[lang], rows = ch.projects;                 // the edition's words and the chapter's projects
   const mode = rows.length > 10 ? "two" : rows.length > 5 ? "dense" : rows.length === 1 ? "solo" : "rich";   // the list modes
@@ -77,7 +78,7 @@ function chapterSlide(ch, lang) {
       (mode === "dense" ? "" : (p.tagline ? `<span class="tg">${esc(p.tagline)}</span>` : "") +
         ((p.role || p.context) ? `<span class="rc">${p.role ? `<b>${esc(W.pRole)}</b>${esc(p.role)}` : ""}${p.context ? `<b>${esc(W.pContext)}</b>${esc(p.context)}` : ""}</span>` : "")) +
       `</span><span class="per">${esc(p.period || "")}</span><span class="pg">${p.page}</span></div>`;
-  // The core stack band: category and names per row, folded to two columns when the list is dense or the stack is long
+  // The key skills band: category and names per row, folded to two columns when the list is dense or long
   const skills = mode !== "two" && ch.stack && ch.stack.length
     ? `<div class="skills${mode === "dense" || ch.stack.length > 6 ? " compact" : " roomy"}${rows.length <= 2 ? " airy" : ""}"><div class="lab">${esc(W.stack.toUpperCase())}</div>` +
       ch.stack.map(([k, items]) => `<div class="r"><b>${esc(k)}</b><span class="names">${esc([].concat(items).join(", "))}</span></div>`).join("") + `</div>` : "";

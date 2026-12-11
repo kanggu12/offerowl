@@ -196,20 +196,24 @@ def translate(prompt: str) -> dict:
 
 
 def figures(prompt: str) -> dict:
-    """The deck's figures (src/figure_draft.py): one pipeline per project whose steps are its evidence's own first words, with no number."""
+    """The deck's figures (src/figure_draft.py): one pipeline per project whose steps are its evidence's own first words, with no
+    number; a project that lists pictures of its own shows the first one as its main figure, its steps beside it."""
     pair = "Write every shown text as a pair" in prompt  # two languages
     out = []  # one per project
-    for pid, body in re.findall(r"^### Project (\S+?): .*?\nEvidence:\n<<<\n(.*?)\n>>>", prompt, re.M | re.S):  # each project asked about
+    for pid, head, body in re.findall(r"^### Project (\S+?): (.*?)\nEvidence:\n<<<\n(.*?)\n>>>", prompt, re.M | re.S):  # each project asked about
         words = []  # the steps
         for line in body.splitlines():  # the evidence's lines
             picked = [w for w in re.findall(r"[가-힣]{2,}", line)][:2]  # plain Korean words: no number, no name of a tool
             if len(picked) == 2 and " ".join(picked) not in words:  # a step
                 words.append(" ".join(picked))  # kept
         steps = [[{"ko": w, "en": ("First", "Next", "Last")[k]} if pair else w] for k, w in enumerate(words[:3])]  # at most three
-        if len(steps) >= 3:  # a real sequence
-            cap = {"ko": "**단계** 근거의 낱말", "en": "**Steps** from the record"} if pair else "**Steps** from the record"  # the caption
-            fig = {"type": "pipeline", "caption": cap, "steps": steps}  # three steps fit the main frame and the side column alike
-            out.append({"id": pid, "why": "its evidence", "pages": [{"page": 0, "main": fig, "side": dict(fig)}]})  # a page with a main figure keeps it and takes the side one
+        pic = re.search(r"^Pictures: ([^;\n]+?)(?: \(|;|$)", head, re.M)  # the first picture the project lists, as written
+        shot = {"type": "image", "caption": {"ko": "**화면** 첨부한 그림", "en": "**Screen** an attached picture"} if pair else "**Screen** an attached picture",
+                "file": pic.group(1)} if pic else None  # the person's own picture
+        cap = {"ko": "**단계** 근거의 낱말", "en": "**Steps** from the record"} if pair else "**Steps** from the record"  # the steps' caption
+        fig = {"type": "pipeline", "caption": cap, "steps": steps} if len(steps) >= 3 else None  # a real sequence: three steps fit the main frame and the side column alike
+        if fig or shot:  # something to show; a page with a main figure keeps it and takes the side one
+            out.append({"id": pid, "why": "its evidence", "pages": [{"page": 0, "main": shot or fig, "side": dict(fig) if fig else None}]})
     return {"projects": out}  # the shape the step asks for
 
 
@@ -217,7 +221,7 @@ def scene(prompt: str) -> dict:
     """An interview scene (src/interview/draft.py): a general way of working in the present tense, which claims nothing of the person."""
     m = re.search(r"^Planned question: (.+)$", prompt, re.M)  # the question it answers
     q = m.group(1).strip() if m else "What do you do first?"  # as asked
-    return {"title_ko": "질문", "title_en": q[:90], "key": "기록부터 봅니다", "caution": "",  # the card's head
+    return {"title": "질문", "title_note": q[:90], "key": "기록부터 봅니다", "caution": "",  # the card's head: the title, and the question as asked
             "lines": [["면접관", q], ["해석", "이 질문에 어떻게 답하시겠어요?"],  # the question and its translation
                       ["나", "In general, / I read the **logs** first, / and then I check ==what changed last==."], ["해석", "일반적으로 저는 기록을 먼저 읽고, 그다음 마지막으로 바뀐 것을 확인합니다."]]}  # the answer and its translation
 
@@ -266,6 +270,63 @@ def talk(prompt: str) -> dict:
     return {}
 
 
+def posting_lines(prompt: str) -> dict:
+    """A posting's lines as the model lists them: each line of the posting with words, a requirement when it asks for
+    experience or a licence, else a duty; the words copied, so the text check keeps them."""
+    text = prompt.partition("<<<")[2].partition(">>>")[0]  # the posting
+    items = []  # its lines
+    for line in text.splitlines():
+        line = line.strip(" -•·*\t")  # without a bullet
+        if len(line) < 8:  # a heading or a blank
+            continue
+        need = re.search(r"경험|경력|자격|면허|우대|required|experience|licen[cs]e|years", line, re.I)  # what a requirement says
+        items.append({"kind": "requirement" if need else "duty", "text": line})
+    return {"company": "", "role": "", "items": items[:20]}
+
+
+def mail(prompt: str) -> dict:
+    """A mail as the model writes one: a greeting, the role, the first fact's words, the name; grounded by construction and
+    within the limit the prompt gives."""
+    m = re.search(r"^From (.+?), to (.+?), about the role (.+?)\.$", prompt, re.M)  # who, to whom, which role
+    name, company, role = (m.group(1), m.group(2), m.group(3)) if m else ("", "", "")
+    ko = "in Korean" in prompt  # the mail's language
+    lim = re.search(r"at most (\d+) ", prompt)  # its bound
+    limit = int(lim.group(1)) if lim else 150
+    rows = re.findall(r"^\[([^\]]+)\] (.+)$", prompt.partition("each after its id in brackets:")[2], re.M)  # the facts
+    first = (rows[0][1].partition(": ")[2] or rows[0][1]) if rows else ""  # the first fact's own words
+    open_ = f"{company} {role} 포지션에 지원합니다." if ko else f"I am applying for the {role} role at {company}."
+    body = f"{'안녕하세요.' if ko else 'Hello,'}\n\n{open_}\n{first}\n\n{name}"
+    while (len(body) if ko else len(body.split())) > limit and first:  # within the bound: the fact shortened
+        first = first[: max(0, len(first) - 20)].rstrip()
+        body = f"{'안녕하세요.' if ko else 'Hello,'}\n\n{open_}\n{first}\n\n{name}"
+    subject = f"[지원] {role} - {name}" if ko else f"Application: {role} - {name}"
+    return {"subject": subject, "body": body, "cites": [rows[0][0]] if rows else []}
+
+
+def offer_check(prompt: str) -> dict:
+    """A letter's check as the model makes one: each line that names a term or a binding clause, quoted whole; a term
+    marked as differing when the agreed words do not occur in its line; a blank line to fill as a defect."""
+    agreed = dict(re.findall(r"^- (salary|start|place|probation|bonus): (.*)$", prompt.partition("agreed")[2].partition("What the person wants")[0], re.M))  # the agreed terms
+    letter = prompt.partition("The letter:\n<<<")[2].partition(">>>")[0]  # the letter's words
+    words = {"salary": r"연봉|급여|salary", "start": r"입사일|start date", "place": r"근무\s*장소|place of work", "probation": r"수습|probation", "bonus": r"상여|성과급|bonus"}
+    kinds = {"side_jobs": r"겸업|겸직|outside employment", "non_compete": r"경업|경쟁|non-compet", "ip_assignment": r"직무발명|지식재산|intellectual property|invention",
+             "on_call": r"당직|대기|on-call"}
+    terms, clauses, defects = [], [], []
+    for line in (x.strip() for x in letter.splitlines()):
+        if not line:
+            continue
+        for key, rx in words.items():  # a term the line names
+            if re.search(rx, line, re.I) and key not in [t["key"] for t in terms]:
+                said = agreed.get(key, "").strip()
+                terms.append({"key": key, "letter": line, "quote": line, "same": (re.sub(r"\s+", "", said) in re.sub(r"\s+", "", line)) if said else None})
+        for kind, rx in kinds.items():  # a clause that binds
+            if re.search(rx, line, re.I):
+                clauses.append({"kind": kind, "quote": line, "note": "Read this clause before signing."})
+        if "____" in line:  # a space left to fill
+            defects.append({"kind": "blanks", "quote": line, "note": "A blank is left to fill."})
+    return {"terms": terms, "clauses": clauses, "defects": defects}
+
+
 def answer(prompt: str) -> str:
     """The stand-in's reply to one of Offerowl's prompts, as the text a model would write."""
     if "job-interview talk" in prompt or "a talk one person gives in a job interview" in prompt or "a talk in a job interview" in prompt:  # src/interview/talk_write.py
@@ -302,8 +363,8 @@ def answer(prompt: str) -> str:
         out.pop("_comps", None)  # only the keys the task asks for
         return json.dumps(out, ensure_ascii=False)
     if "You write one answer to a job application's question" in prompt:  # apps/api/services/applications/answers.py
-        m = re.search(r"^Limit: (\d+) (\w+)", prompt, re.M)  # the question's limit and how the form counts it
-        limit, by_words = (int(m.group(1)), m.group(2) == "words") if m else (300, False)
+        m = re.search(r"^Limit: (\d+) ([\w ]+)\. Aim for \d+ to (\d+)", prompt, re.M)  # the question's limit, how the form counts it and the top of its aim
+        limit, by_words = (int(m.group(3)), m.group(2) == "words") if m else (200, False)  # filled to the top of the aim; no limit on the form: a short answer
         size = (lambda x: len(x.split())) if by_words else len  # noqa: E731  words or characters
         rows = re.findall(r"^\[([^\]]+)\] (.+)$", prompt.partition("each after its id in brackets:")[2], re.M)  # the facts, with their ids
         words, cites = "", []  # the answer, and what it rests on
@@ -313,6 +374,12 @@ def answer(prompt: str) -> str:
                 break
             words, cites = (words + " " + body).strip(), cites + [fid]
         return json.dumps({"answer": words, "cites": cites}, ensure_ascii=False)  # grounded by construction
+    if "You read one job posting and list what it asks for" in prompt:  # src/cover.py llm_posting, for a posting its parser cannot read
+        return json.dumps(posting_lines(prompt), ensure_ascii=False)
+    if "You write one email for a person's job application" in prompt:  # apps/api/services/applications/mail.py
+        return json.dumps(mail(prompt), ensure_ascii=False)
+    if "You check a job offer letter or employment contract" in prompt:  # apps/api/services/applications/offer.py
+        return json.dumps(offer_check(prompt), ensure_ascii=False)
     if "Rewrite this resume sentence" in prompt:  # the canvas's regenerate (apps/api/services/documents/task_write.py _regen)
         ev = re.search(r"Evidence:\n<<<\n(.*?)\n>>>", prompt, re.S)  # the evidence block
         first = re.split(r"(?<=[.!?다])\s+", (ev.group(1) if ev else "").strip().splitlines()[0] if ev and ev.group(1).strip() else "")[0]  # its first sentence

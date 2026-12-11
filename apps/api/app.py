@@ -26,6 +26,7 @@ from .services.agent import BACKENDS, AgentCard, finished_runs  # the agent card
 from .services.documents import DECK_STYLES, FORMS, THEMES  # the choices a document offers
 from .services.profile import Facts, problems  # facts and the profile
 from .tasks import Tasks  # long tasks
+import market  # noqa: E402  src/market.py (on the path the services set): what each edition prints, the documents' colour packs
 
 log = logging.getLogger("offerowl.api")  # the panel's log
 ROOT = Path(__file__).resolve().parents[2]  # the repository (or the app's bundle)
@@ -36,7 +37,9 @@ GENERAL = "-general"  # the folder of the edition with no job; a company name ne
 START = {"backend": os.environ.get("OFFEROWL_LLM", "").strip(), "llm_url": os.environ.get("OFFEROWL_LLM_URL", "").strip(),
          "llm_model": os.environ.get("OFFEROWL_LLM_MODEL", "").strip()}
 SETTING_KEYS = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "export_extras", "export_pptx",
-                "desk_portfolio", "photo", "corners", "deck_max_mb", "motion")  # what POST /api/v1/settings changes: a request names one at least
+                "desk_portfolio", "photo", "corners", "deck_max_mb", "motion",
+                "langs", "deck", "doc_theme", "editions")  # what POST /api/v1/settings changes: a request names one at least
+EDITION_LANGS = ("ko", "en")  # the languages an edition is made in, in the order a run makes them
 
 
 def data_dir() -> Path:
@@ -142,8 +145,11 @@ class Api:
         s = self.saved_settings()  # saved choices
         # each setting's type: a value of the wrong type is refused with the setting's name; a string the page no longer
         # offers (a stale page's form) is left as before, ignored, so the rest of that request still applies
-        text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "motion")  # strings
-        flags = ("export_extras", "export_pptx", "desk_portfolio", "photo")  # booleans
+        text = ("lang", "theme", "backend", "agent", "form", "deck_style", "style", "llm_url", "llm_model", "motion", "doc_theme")  # strings
+        flags = ("export_extras", "export_pptx", "desk_portfolio", "photo", "deck")  # booleans
+        editions = self._editions_of(req) if "editions" in req else None  # the editions' own choices, checked whole before anything is kept
+        if "langs" in req and (not isinstance(req["langs"], list) or not req["langs"] or any(x not in ("ko", "en") for x in req["langs"])):  # one edition at least, of the two there are
+            raise ValueError("langs")
         for k in text:
             if k in req and not isinstance(req[k], str):
                 raise ValueError(k)  # 400 bad_request, what names the setting
@@ -200,6 +206,26 @@ class Api:
             s["corners"] = req["corners"]
         if isinstance(req.get("photo"), bool):  # the photo on the resume, or not
             s["photo"] = req["photo"]  # kept for the next build
+        if "langs" in req:  # the editions a run makes: Korean, English or both (missing: both, as every workspace had them)
+            langs = req["langs"]  # a list of language codes
+            if not isinstance(langs, list) or not langs or any(x not in EDITION_LANGS for x in langs):  # "ko", [], ["fr"] and ["ko", 1] keep nothing
+                raise ValueError("langs")  # 400 bad_request, what names the setting
+            s["langs"] = [x for x in EDITION_LANGS if x in langs]  # in the run's order, each once
+        if isinstance(req.get("deck"), bool):  # a portfolio deck with the documents, or the resume alone (missing: a deck)
+            s["deck"] = req["deck"]  # every build reads it (task_build.py), the run's figures step too
+        if isinstance(req.get("doc_theme"), str) and req["doc_theme"] in market.themes():  # the documents' colour pack, the person's as the theme is
+            s["doc_theme"] = req["doc_theme"]
+        if editions is not None:  # each edition's own choices, laid over the ones kept
+            kept = s.get("editions") if isinstance(s.get("editions"), dict) else {}  # what was chosen before
+            for lang, mine in editions.items():  # each edition named
+                now = dict(kept.get(lang) or {}) if isinstance(kept.get(lang), dict) else {}
+                for k, v in mine.items():  # each key named: a value sets it, null goes back to the edition's default
+                    if v is None:
+                        now.pop(k, None)
+                    else:
+                        now[k] = v
+                kept[lang] = now
+            s["editions"] = {lang: v for lang, v in kept.items() if v}  # an edition with nothing chosen says nothing
         if isinstance(req.get("style"), str) and (req["style"] == "default" or req["style"] in profile.style_names(self)):  # the writing rules: the shipped pack, or one of the workspace's own
             s["style"] = req["style"]  # every draft and check uses it from now on (Tasks.style_spec)
         for k in ("llm_url", "llm_model"):  # the local model server's address and model
@@ -210,6 +236,18 @@ class Api:
         self.keep_bad_settings()  # a damaged file is kept beside before the write replaces it
         write_json(self.settings_file, s)  # saved
         return turned_on
+
+    @staticmethod
+    def _editions_of(req: dict) -> dict:
+        """The editions' own choices of a request ({"ko": {key: value or null}, "en": {...}}), every key and value one an
+        edition takes (src/market.py KEYS and valid), else refused "editions" whole."""
+        eds = req.get("editions")  # as sent
+        if not isinstance(eds, dict) or not eds or any(lang not in market.LANGS or not isinstance(mine, dict) for lang, mine in eds.items()):
+            raise ValueError("editions")
+        for mine in eds.values():  # each edition's keys
+            if any(k not in market.KEYS or (v is not None and not market.valid(k, v)) for k, v in mine.items()):  # a key no edition has, or a value it does not take
+                raise ValueError("editions")
+        return eds
 
     def set_settings(self, req: dict) -> dict:
         """Change the settings that were sent (each one checked)."""
@@ -344,6 +382,7 @@ class Api:
             "undo": undo_label, "undo_id": undo_id, "history": self.ws.history_count(),  # the steps counted by their files' names, not read
             "removed": library.removed_counts(self),  # what the Trash holds, by kind: put back or deleted for good there
             "themes": list(THEMES), "stages": list(STAGES),
+            "looks": {lang: market.edition_defaults(lang, prof, self.settings()) for lang in market.LANGS},  # what each edition prints now (src/market.py): the Settings' Editions block shows it
             "today": today(), "due": applications.due(jobs), "open": prefs.get("open")}  # the step an entry point asked to open first (apps/panel/review.py opens the facts)
 
 _VERSION = None  # read once: it changes only with a new copy of Offerowl

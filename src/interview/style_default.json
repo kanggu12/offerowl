@@ -1,5 +1,5 @@
 {
- "_comment": "Built-in wording rules for interview scenes. A style pack (<workspace>/style/<name>.json, chosen with kit.json \"style\" or --style) adds to them: its banned_chars and its \"interview\" object. Patterns are Python regular expressions, matched without case. fillers are the words practice mode counts in a spoken answer (whole words; \"like\" only between commas).",
+ "_comment": "Built-in wording rules for interview scenes. A style pack (<workspace>/style/<name>.json, chosen with kit.json \"style\" or --style) adds to them: its banned_chars and its \"interview\" object. Patterns are Python regular expressions, matched without case. banned_words_ko and padding_ko are the same for the lines of an interview held in Korean, matched inside words (a Korean word takes its particle). fillers are the words practice mode counts in a spoken answer (whole words; \"like\" only between commas).",
  "banned_chars": "·—→",
  "interview": {
   "banned_words": [
@@ -9,6 +9,13 @@
   ],
   "padding": [
    "Good question\\. // Let me explain", "step by step\\. //", "simple and clear\\. //", "Let me explain how I think"
+  ],
+  "banned_words_ko": [
+   "혁신적", "획기적", "시너지", "패러다임", "극대화", "선도적", "독보적", "탁월한", "열정", "주도적으로 이끌", "역량을 십분",
+   "한 단계 도약", "새로운 지평", "게임 체인저", "원동력"
+  ],
+  "padding_ko": [
+   "좋은 질문(?:입니다|이네요|이에요)", "질문 주셔서 감사합니다", "한마디로 정리하자면"
   ],
   "forbidden": [],
   "spaced_josa": true,

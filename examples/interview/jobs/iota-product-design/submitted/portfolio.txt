@@ -1,0 +1,27 @@
+# Jordan Avery
+
+Portfolio
+
+# Checkout redesign
+
+Kestrel Books, 2022.02 - 2022.07
+Problem: readers gave up during checkout, and nobody knew at which step.
+How I went about it: ran usability tests with 8 readers on the old checkout, marked where each one stopped, and drew
+three shorter flows. Tested the shortest with the same number of readers before the engineers built it.
+Result: the checkout went from 5 steps to 3, and the address step changed its layout in the first release.
+
+# Shared design system
+
+Kestrel Books, 2023.01 - 2023.10
+Problem: screens in Figma and components in code had drifted apart, so every handoff needed a long list of fixes.
+How I went about it: listed every component in use with the front-end team, merged the duplicates, and wrote usage notes
+for each of 40 components. A monthly review keeps the two in step.
+Result: designers and engineers pick the same parts by the same names.
+
+# Clinic booking site
+
+Lumen Studio, 2020.05 - 2020.11
+Problem: the clinic's front desk spent the morning answering the same calls.
+How I went about it: interviewed 5 front-desk staff about the calls they get, and put opening hours and cancellations
+on the first screen of the booking flow.
+Result: the first screen answers the questions the front desk heard most.

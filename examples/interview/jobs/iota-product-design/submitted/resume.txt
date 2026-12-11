@@ -1,0 +1,25 @@
+Jordan Avery
+PRODUCT DESIGNER
+jordan@example.com
+
+Summary
+Product designer who runs small usability tests early and turns what people stumble on into simpler flows.
+
+Kestrel Books, Product Designer, Toronto (2021.04 - present)
+- Redesigned the book store checkout after usability tests with 8 readers, cutting it from 5 steps to 3
+- Built a shared component library in Figma with the front-end team, with usage notes for each of 40 components
+- Held a monthly design system review with the front-end team
+
+Lumen Studio, Designer (contract), Toronto (2019.09 - 2021.03)
+- Designed the booking flow of a small clinic's website after interviewing 5 front-desk staff
+- Put opening hours and cancellations on the first screen
+
+Projects
+Reading habit tracker (side project, 2024.03 - 2024.06)
+- A small app prototype to log reading time, tested with 6 friends over two weeks
+
+Skills
+Figma, FigJam, Maze, HTML, CSS
+
+Education
+Northfield College, B.Des. Interaction Design (2015.09 - 2019.06)

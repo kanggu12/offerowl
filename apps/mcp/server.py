@@ -24,8 +24,12 @@ from pathlib import Path  # the version file
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # the MCP revisions this server speaks, newest first
 STAGES = ("preparing", "submitted", "interview", "result")  # the board's columns (apps/api/core/workspace.py)
-ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "other")  # an interview round's kind (apps/api/services/applications/tracker.py)
+ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "aptitude", "presentation", "group",
+               "portfolio", "case", "reference", "health", "other")  # an interview round's kind (apps/api/services/applications/tracker.py)
+ROUND_FORMATS = ("video", "phone", "in_person")  # how a round is held (the same file)
 LANGS = ("ko", "en")  # the document languages
+MAIL_KINDS = ("application", "follow_up", "thank_you", "answers")  # what a mail is for (apps/api/services/applications/mail.py)
+OFFER_FIELDS = ("received", "reply_by", "start", "salary", "place", "probation", "bonus", "notes")  # an offer's terms (apps/api/services/applications/offer.py)
 THEMES = ("navy", "teal", "mono", "wine", "forest", "slate", "crimson")  # the colour packs: src/themes.json's seven, as apps/api/services/documents/task_build.py takes them
 FILES = ("resume.txt", "resume.pdf", "deck.pdf", "cover.pdf")  # an edition's files the API serves by name
 LOCAL = ("127.0.0.1", "localhost")  # the panel answers on this PC only
@@ -123,7 +127,7 @@ def need(args: dict, name: str) -> str:
 def card(j: dict) -> dict:
     """A job's card as an agent needs it: who, where it stands, its fit and editions, without the panel's drawing data."""
     keep = ("id", "company", "role", "stage", "dates", "days", "next", "result", "reminders", "rounds", "locked", "removed", "kind",
-            "posting_head", "fit", "builds", "own")  # the fields that say something (days: the stages' days that count; rounds: the interviews)
+            "posting_head", "fit", "builds", "own", "closes", "offer")  # the fields that say something (days: the stages' days that count; rounds: the interviews; closes: the day applications close)
     out = {k: j[k] for k in keep if k in j}  # only those present
     out["questions"] = len(j.get("questions") or [])  # the application's own questions, counted
     out["materials"] = len(j.get("materials") or [])  # the interview materials brought in, counted
@@ -246,7 +250,7 @@ def S(props: dict, required: tuple = ()) -> dict:
 
 JOB = {"type": "string", "description": "the job's id, as list_jobs shows it ('-general' for the general edition)"}  # every job tool takes it
 LANG = {"type": "string", "enum": list(LANGS), "description": "the document language (default ko)"}  # Korean or English
-THEME = {"type": "string", "enum": list(THEMES), "description": "the colour pack (default navy)"}  # the seven packs
+THEME = {"type": "string", "enum": list(THEMES), "description": "the colour pack (default: the one picked in the panel, else mono)"}  # the seven packs
 
 
 OPEN_WORLD = {"add_job"}  # tools that may reach outside this PC: add_job fetches a posting's link
@@ -457,6 +461,21 @@ class Server:
                      "owner": (r.get("owner") or {}).get("job") or (r.get("owner") or {}).get("edition") or "profile"} for r in rows[off:off + lim]]
             return {"counts": d.get("counts"), "total": len(rows), "offset": off, "rows": page, "more": off + lim < len(rows)}
 
+        @tool("offer", "An application's offer: the terms kept on its card (`offer`: received, reply_by, start, salary, place, "
+                       "probation, bonus, notes), its letter (name, day) and the letter's last check (`check`: the checklist with "
+                       "the letter's lines for each point; with the agent, the terms that differ, the clauses that bind and the "
+                       "signing defects, each quoted).",
+              S({"job": JOB}, ("job",)))
+        def offer(a):
+            j = p.get(f"/api/v1/jobs/{jpath(need(a, 'job'))}")  # the card holds them
+            return {"offer": j.get("offer") or {}, **(j.get("offer_file") or {})}
+
+        @tool("mails", "An application's mails drafted so far, by kind (application, follow_up, thank_you, answers): each "
+                       "subject, body, language, who wrote it (agent, frame, answers, edited) and its problems.",
+              S({"job": JOB}, ("job",)))
+        def mails(a):
+            return {"mails": p.get(f"/api/v1/jobs/{jpath(need(a, 'job'))}").get("mails") or {}}  # the card holds them
+
         @tool("task", "A task's state (the key a write tool returned, like tailor:<job>), or every task without `key`. "
                       "`wait` waits up to that many seconds for it to end.",
               S({"key": {"type": "string"}, "wait": {"type": "integer", "minimum": 0, "maximum": WAIT_MAX}}))
@@ -554,33 +573,35 @@ class Server:
             return {"started": out.get("started"), "task": out.get("task")}
 
         @tool("move_job", "Move an application on the board or edit its card: a stage, the stage's date (YYYY-MM-DD), any stage's "
-                          "day (`dates`: {stage: YYYY-MM-DD}, empty to clear), the next step or the result. `advance` moves it "
+                          "day (`dates`: {stage: YYYY-MM-DD}, empty to clear), the next step, the result (offer, accepted, declined, "
+                          "rejected, withdrawn, closed, or the person's words) or the day applications close (`closes`). `advance` moves it "
                           "one column right. Write a link the next step comes with (a meeting's, a booking page's) into `next` "
                           "whole, as it was given: the panel shows it as a link to open. One undo step.",
               S({"job": JOB, "stage": {"type": "string", "enum": list(STAGES)}, "date": {"type": "string"},
                  "dates": {"type": "object", "properties": {s: {"type": "string"} for s in STAGES}, "additionalProperties": False},
-                 "next": {"type": "string"}, "result": {"type": "string"}, "advance": {"type": "boolean"}}, ("job",)), read=False)
+                 "next": {"type": "string"}, "result": {"type": "string"}, "closes": {"type": "string"}, "advance": {"type": "boolean"}}, ("job",)), read=False)
         def move_job(a):
             jid = need(a, "job")  # which card
             if a.get("advance") is True:  # the card's move-on button
                 p.post("/api/v1/tracker/next", {"job": jid})  # one column right
-            fields = {k: a[k] for k in ("stage", "date", "next", "result") if isinstance(a.get(k), str)}  # only what was sent
+            fields = {k: a[k] for k in ("stage", "date", "next", "result", "closes") if isinstance(a.get(k), str)}  # only what was sent
             if isinstance(a.get("dates"), dict):  # any stage's day
                 fields["dates"] = {k: v for k, v in a["dates"].items() if k in STAGES and isinstance(v, str)}
             if fields:  # an edit too
                 p.post("/api/v1/tracker/edit", {"job": jid, **fields})  # one undo step
             if not fields and a.get("advance") is not True:  # nothing asked
-                raise PanelError("nothing to change: pass `stage`, `date`, `dates`, `next`, `result` or `advance`")
+                raise PanelError("nothing to change: pass `stage`, `date`, `dates`, `next`, `result`, `closes` or `advance`")
             return card(next(j for j in p.get("/api/v1/jobs")["jobs"] if j["id"] == jid))  # the card as it is now
 
-        @tool("log_round", "Keep an interview round on an application: its kind, its day (`at` YYYY-MM-DD or YYYY-MM-DDTHH:MM), "
+        @tool("log_round", "Keep an interview round on an application: its kind, its day (`at` YYYY-MM-DD or YYYY-MM-DDTHH:MM), how it is held (`format`), "
                            "the questions asked (`asked`, one a line) and how it went (`notes`, with any link it came with "
                            "written whole). With `id`, change that round; "
                            "with `id` and `remove`, take it off. A recorded round counts as an interview reached. One undo step.",
-              S({"job": JOB, "kind": {"type": "string", "enum": list(ROUND_KINDS)}, "at": {"type": "string"}, "asked": {"type": "string"},
+              S({"job": JOB, "kind": {"type": "string", "enum": list(ROUND_KINDS)}, "format": {"type": "string", "enum": list(ROUND_FORMATS) + [""]},
+                 "at": {"type": "string"}, "asked": {"type": "string"},
                  "notes": {"type": "string"}, "id": {"type": "string"}, "remove": {"type": "boolean"}}, ("job",)), read=False)
         def log_round(a):
-            body = {k: a[k] for k in ("job", "kind", "at", "asked", "notes", "id", "remove") if k in a}  # as sent
+            body = {k: a[k] for k in ("job", "kind", "format", "at", "asked", "notes", "id", "remove") if k in a}  # as sent
             return {"round": p.post("/api/v1/tracker/round", body).get("round")}  # the round as kept
 
         @tool("depth_review", "Review an edition's depth now with the AI backend (task depth:<job>; with no backend, only the checks "
@@ -636,6 +657,45 @@ class Server:
         def reminder(a):
             body = {k: a[k] for k in ("job", "at", "text", "id", "done", "remove") if k in a}  # as sent
             return {"reminder": p.post("/api/v1/reminders", body).get("reminder")}  # the new one, if any
+
+        @tool("offer_terms", "Keep the terms of an offer on its card: the days (received, reply_by, start: YYYY-MM-DD) and the "
+                             "terms in the person's words (salary, place, probation, bonus, notes); a field sent replaces the one "
+                             "kept, empty clears it. A card not at an offer moves to its result as `offer`; `reply_by` gets a "
+                             "reminder the day before. One undo step.",
+              S({"job": JOB, "offer": {"type": "object", "properties": {k: {"type": "string"} for k in OFFER_FIELDS}, "additionalProperties": False},
+                 "lang": LANG}, ("job", "offer")), read=False)
+        def offer_terms(a):
+            return p.post("/api/v1/jobs/offer", {"job": need(a, "job"), "offer": a.get("offer") or {}, "lang": a.get("lang") or "ko"})  # the terms as kept
+
+        @tool("check_offer", "Check the offer letter brought in for an application (task offer:<job>) against the terms on its "
+                             "card and the person's preferences: with the agent, what differs, the clauses that bind and the "
+                             "signing defects, quoted from the letter; with no agent, the checklist alone. Read it with `offer`.",
+              S({"job": JOB, "lang": LANG}, ("job",)), read=False)
+        def check_offer(a):
+            out = p.post("/api/v1/jobs/offer/check", {"job": need(a, "job"), "lang": a.get("lang") or "ko"})  # started
+            return {"started": out.get("started"), "task": out.get("task")}
+
+        @tool("draft_mail", "Draft a mail for an application as the plain text of a mail's body (task mail:<job>): `kind` is "
+                            "application, follow_up, thank_you or answers (the answered form questions set as a mail). Short and "
+                            "keyword-led, checked against the facts; with no agent, the kind's frame. Read it with `mails`.",
+              S({"job": JOB, "kind": {"type": "string", "enum": list(MAIL_KINDS)}, "lang": LANG}, ("job", "kind")), read=False)
+        def draft_mail(a):
+            out = p.post("/api/v1/jobs/mail", {"job": need(a, "job"), "kind": need(a, "kind"), **({"lang": a["lang"]} if a.get("lang") else {})})  # started
+            return {"started": out.get("started"), "task": out.get("task")}
+
+        @tool("edit_mail", "Replace a drafted mail's subject and body with the person's own words, checked as a drafted one is.",
+              S({"job": JOB, "kind": {"type": "string", "enum": list(MAIL_KINDS)}, "subject": {"type": "string"}, "body": {"type": "string"}},
+                ("job", "kind", "body")), read=False)
+        def edit_mail(a):
+            jid = need(a, "job")  # which application
+            p.post("/api/v1/jobs/mail/edit", {"job": jid, "kind": need(a, "kind"), "subject": a.get("subject") or "", "body": need(a, "body")})
+            return {"mail": (p.get(f"/api/v1/jobs/{jpath(jid)}").get("mails") or {}).get(a["kind"])}  # as kept, with its problems
+
+        @tool("export_mail", "Save one mail as a text file on the person's Desktop (<name>_<company>_메일_<day>.txt, _mail_ in "
+                             "English), refused while it has a problem to fix.",
+              S({"job": JOB, "kind": {"type": "string", "enum": list(MAIL_KINDS)}}, ("job", "kind")), read=False)
+        def export_mail(a):
+            return p.post("/api/v1/jobs/mail/export", {"job": need(a, "job"), "kind": need(a, "kind")})  # the name written
 
         return {k: v for k, v in t.items() if v[2] or not self.read_only}  # without the writes when asked
 

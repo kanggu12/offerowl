@@ -8,7 +8,8 @@ docs/DOCUMENTS.md lists is there and nothing leaks.
   python3 tests/parts/run.py --no-build check the outputs already in output/
 
 Checks per build:
-  - the loader unit tests (tests/parts/loader_test.js) and the layout choices (tests/parts/form_choices_test.js)
+  - the loader unit tests (tests/parts/loader_test.js), the layout choices (tests/parts/form_choices_test.js) and the record
+    and the editions (tests/parts/record_test.js)
   - the document check passes on the build (src/check_documents.py: missing roles and projects, page cap, footer, overflow)
   - no raw markup or empty values in the PDF text ('==', '**', 'undefined', 'NaN', '[object', 'null', '\\n')
   - resume parts: tenure and total, the competencies' evidence where the hierarchy figure does not name the projects, structured
@@ -104,6 +105,8 @@ def main():
     ok("form choices tests", r.returncode == 0, (r.stdout + r.stderr).strip()[-400:])  # its summary line, or what failed
     r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "loader_test.js")], capture_output=True, text=True)
     ok("loader unit tests", r.returncode == 0, r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:])
+    r = subprocess.run(["node", str(ROOT / "tests" / "parts" / "record_test.js")], capture_output=True, text=True)  # the record and how each edition prints it
+    ok("record tests", r.returncode == 0, (r.stdout + r.stderr).strip()[-400:])  # its summary line, or what failed
     def lum(h):  # a colour's relative luminance
         return sum(w * ((c / 255) / 12.92 if c / 255 <= 0.03928 else (((c / 255) + 0.055) / 1.055) ** 2.4) for w, c in zip((0.2126, 0.7152, 0.0722), (int(h[i:i + 2], 16) for i in (0, 2, 4))))
     contrast = lambda a, b: (max(lum(a), lum(b)) + 0.05) / (min(lum(a), lum(b)) + 0.05)  # noqa: E731  WCAG's ratio
@@ -167,7 +170,7 @@ def main():
             flat = re.sub(r"\s+", " ", t)  # the text on one line
             for r in profile["roles"]:  # every employer
                 ok(f"{name}: shows {r['org']}", r["org"] in flat)  # nothing dropped: the document check holds its projects too
-            words = {"ko": ("보유기술", "학력사항", "기타사항", "상세경력사항"), "en": ("Technical Skills", "Education", "Credentials", "Professional Experience")}[edition]  # the parts every form prints
+            words = {"ko": ("보유 역량", "학력사항", "기타사항", "상세경력사항"), "en": ("Skills", "Education", "Credentials", "Professional Experience")}[edition]  # the parts every form prints
             for w in words:  # each part
                 ok(f"{name}: has '{w}'", w in flat)  # by its heading
             if form == "compact":  # one column

@@ -41,7 +41,7 @@ def add_style(api, req: dict, step: bool = True) -> str:
         raise ValueError("style")
     printed = pack.get("printed", {})  # the rules for printed words (docs/WRITING.md "Printed words")
     if not isinstance(printed, dict) or not words(printed.get("colloquial", [])) or not words(printed.get("highlight_names", [])) \
-            or printed.get("lines", "polish") not in ("fail", "polish") or not isinstance(printed.get("editing_notes", []), list) \
+            or printed.get("lines", "polish") not in ("fail", "polish") or printed.get("words", "fail") not in ("fail", "polish") or not isinstance(printed.get("editing_notes", []), list) \
             or not (printed.get("not_a_but_b") is None or (isinstance(printed.get("not_a_but_b"), int) and not isinstance(printed.get("not_a_but_b"), bool))):
         raise ValueError("style")
     import check_parity  # src/check_parity.py: the parity object's own shape (docs/DOCUMENTS.md "Checks across documents")

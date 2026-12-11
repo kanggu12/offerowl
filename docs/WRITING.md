@@ -25,14 +25,14 @@ them, and JSON Resume import and export.
 |---|---|---|
 | Headline | `summary.headline` | one line that leads with what the target cares about most, no highlight |
 | Introduction | `summary.intro` | one or two sentences with one `==highlight==` |
-| Overview cards | `summary.cards` | target role (the role first, then its scope in the posting's words: an aim, not a claim of past work), focus, strengths (the breadth of the record across its field and the depth of the person's own hands-on scope, not two narrow skills), industries; the target card may use the posting's words |
+| Overview cards | `summary.cards` | target role (the role first, then its scope in the posting's words: an aim, not a claim of past work), focus (the methods, tools and settings central to the target), strengths (the breadth of the record across its field and the depth of the person's own hands-on scope, not two narrow skills), industries; the target card may use the posting's words |
 | Selected projects | `summary.highlights` | challenge, action and result rows; the result row has one highlight; the place line ("Nara Cloud  2024 ~ 2025") is computed, not written |
 | Core competencies | `competencies` | four to six (the pack decides), each `{name, text, evidence}`; `evidence` is the projects its cited blocks belong to |
 | Company line | `roles[].desc` | one sentence per role, from the role's head and context blocks |
 | Work-history items | `roles[].projects[].title`, `short`, `summary` | one item is one project; sentences in the order scope, decision, result ([The rubric](#the-rubric)); exactly one highlight per item |
 | About me | `about` | the pack's number of sections (three by default), an optional quote box |
 | Motivation | `motivation` | two or three sentences; a sentence about the company may only use the posting's own text |
-| Deck cover and overview | `summary.stats`, `summary.focus`, `roles[].journey`, `summary.contents`, `summary.glance` | four proof tiles `[value, note]` (each a result, the scale of a system or an outside validation, never a bare constraint or a count of facilities or parts), four focus columns `[title, line]` and a career path station per printed role `{phase, line, key}` for the deck's cover, one line over the contents and one over the career at a glance; no highlight |
+| Deck cover and overview | `summary.stats`, `summary.focus`, `roles[].journey`, `summary.contents`, `summary.glance` | four proof tiles `[value, note]` (each a result, the scale of what the person ran or served (users, patients, a budget, an audience, a system's load) or an outside validation, never a bare constraint or a count of facilities or parts), four focus columns `[title, line]` and a career path station per printed role `{phase, line, key}` for the deck's cover, one line over the contents and one over the career at a glance; no highlight |
 
 Every text is written in Korean and in English (`--langs ko,en`), as a language pair (`{"ko": ..., "en": ...}`), which the
 profile loader (`src/profile_loader.js`) reads for each edition. Projects the draft does not choose stay in the profile with
@@ -48,21 +48,32 @@ What the prompts ask of each part, in `src/prompts/write_items.md` and the rules
 - **Scope** says what the person was responsible for and the situation, and what made the work hard when the evidence says:
   a constraint, the scale, a failure and its cost, requirements that pulled against each other, or what did not work first.
 - **Decision** says what the person decided and how, with the alternative set aside when the evidence holds one.
-- **Result** says what came of it and why it worked: the mechanism in technical terms. The selected-project cards' result
+- **Result** says what came of it and why it worked: the mechanism in the field's own terms. The selected-project cards' result
   row and the deck's proof tiles say it too when the evidence does.
-- **Which projects lead**: those whose evidence holds a difficulty, a decision and a result with its mechanism.
+- **Which projects lead**: those whose evidence holds a difficulty, a decision and a result with its mechanism. A project
+  marked `signature: true` (the person's signature work) comes first in its role and among the selected projects, unless the
+  posting asks most for other work.
+- **Who reads it**: the manager hiring for the posting's role, else for the person's own headline (`person.tagline`, then
+  `summary.headline`), else one in the person's own field. No field is assumed: where a field's terms help, the prompts give
+  one short example per field (software, marketing, nursing, finance, design, data).
 - **Never invented**: a difficulty, a reason, an alternative or a mechanism the evidence does not state is never written.
   When the evidence holds none, the item says less, and the depth review asks the person.
-- **Circumstances are not achievements**: the only, first or sole developer, working alone, a team's size, the day the
+- **Circumstances are not achievements**: the only, first or sole one in a role, working alone, a team's size, the day the
   person joined. The work stands in their place.
+- **No filler**: no definition of a standard term or explanation of a standard method; a thin record writes less. One
+  project at a time, and each fact in one part of the document. Parallel parts (a role's items, the cards, a card's rows)
+  share one form. A patient, a student, a customer or another private person is never named. The top of the resume
+  (headline, intro, cards, selected projects) gives a project the same scope, part and result as its items.
 - **The person's own forms stand**: a job title with two positions or a gloss in parentheses is written whole, and a
   phrase the person's rules keep is never rewritten (below).
-- **A title says the whole scope**: a system the person both ran and improved is titled for both (운영 및 고도화, operation
-  and upgrade), and a design names what was designed, never one bare verb for wider work.
+- **A title says the whole scope**: work the person both ran and improved is titled for both (운영 및 고도화, operation
+  and upgrade), and a design names what was designed (온보딩 화면 설계, onboarding flow design), never one bare verb for wider
+  work. A title ends with the field's own noun for the work (구축 or 이관 in software, 기획 or 집행 in marketing, 간호 or 교육 in
+  nursing, 결산 or 감사 in finance).
 - **A named family shows each part**: a title, card or opening line that names a family, a suite or a set of parts gives
   each part it names a fact of its own, or names only the parts the evidence covers.
-- **The system leads**: where the work has a result of a system or a model, it comes first; a facility or hardware detail
-  (rooms, racks, power, a count of machines) leads only when the facility is the work.
+- **The result leads**: what the work achieved comes first; its setting (a place, its equipment, its size: rooms, racks, a
+  ward, a count of machines) leads only when the setting is the work.
 
 A part added to a prompt can make the fields it already wrote worse, so each addition is one clause. One real draft of the
 fictional example before and after the rubric (the six calls of a draft): 184 and 182 texts, 20 and 14 sent to repair on
@@ -113,7 +124,7 @@ Each language of each text is held against the text of the ids it cites:
 | facts | `unknown_id`, `no_ev`, `frame_where`, `number`, `number_word`, `name`, `org`, `name_src`, `empty` | dropped after the repair round |
 | style | `banned_char`, `banned_pattern`, `banned_word`, `coined`, `too_long`, `highlight`, `retired` (a phrase the person's pack retired) | dropped after the repair round |
 | claims | `claim`, `proposal` (work the pack says ended as a proposal, written as done) | sent to repair; dropped when still too strong |
-| polish | `ending` (a Korean item ending like prose), `routine` (a highlight that reads as a routine duty), `title_end`, `circumstance` (the only developer, alone, a team's size, a join date) | reported only |
+| polish | `ending` (a Korean item ending like prose), `routine` (a highlight that reads as a routine duty), `title_end`, `circumstance` (the only, first or sole one in a role, alone, a team's size, a join date) | reported only |
 
 - **Numbers** follow the pack: `evidence` (the default) allows a number the cited evidence states; `forbid` allows none
   in the prose. A product name that starts with digits (`389DS`) is a name; a figure with a unit (`400Gbps`) is a number.
@@ -146,18 +157,20 @@ What the checks stopped when the AI backend drafted for the fictional example:
 
 ## The depth review
 
-The checks above hold every sentence to its evidence. A sentence can be true and still say nothing a hiring engineer can
-weigh ("ran the payment platform"). The depth review (`src/depth_review.py`, its prompt `src/prompts/depth_review.md`)
-reads each project item the edition prints and each page of its last deck, in one language, and says what each leaves out.
+The checks above hold every sentence to its evidence. A sentence can be true and still say nothing a hiring manager can
+weigh ("ran the payment platform", "covered the night shift"). The depth review (`src/depth_review.py`, its prompt
+`src/prompts/depth_review.md`) reads each project item the edition prints and each page of its last deck, in one language, as
+the manager hiring for the role reads them (the posting's role, else the person's headline, else the person's own field;
+`write_resume.reader_of`), and says what each leaves out.
 
 | Code | What is missing |
 |---|---|
 | `depth_scope` | what the person was responsible for, and the situation |
 | `depth_hard` | what made the work hard: a constraint, the scale, a failure and its cost, requirements that pulled against each other, what did not work first |
 | `depth_decision` | what the person decided, and the alternative set aside |
-| `depth_mechanism` | why the result came about, in technical terms |
-| `depth_names` | the systems, tools, clients and places the evidence names, where the words stay general |
-| `depth_routine` | routine work written as an achievement |
+| `depth_mechanism` | why the result came about, in the field's own terms (a design or configuration, a channel choice, a care protocol, a control, a research finding, a method) |
+| `depth_names` | the organisations, products, tools, methods, clients and places the evidence names, where the words stay general |
+| `depth_routine` | a regular duty of the role written as an achievement |
 | `depth_circumstance` | a circumstance written where the work should be |
 | `depth_thinner` | a difficulty, a mechanism or names that the copy that went out printed and the edition lost |
 
@@ -203,7 +216,7 @@ unit has a verdict. A quote that did not count is kept on the unit (`refused`, a
   any other; a page that names two alike, or none, stays unpaired.
 - **Without an agent**, two checks still run: circumstance phrases (in both languages) and the names, tools and
   organisations the copy that went out printed and the edition lost. A circumstance is the person's own (the only or first
-  developer, alone, a team's headcount, a join date), never the scale of the work ("an organisation of 3,000"); in an English
+  person in a role, alone, a team's headcount, a join date), never the scale of the work ("an organisation of 3,000"); in an English
   edition a lost name is a word that looks like one (Kubernetes, AWS, PostgreSQL), never an ordinary word. The review says
   that the rest did not run.
 - **Against the copy that went out.** An export and a lock keep the edition's words beside its baseline pages
@@ -218,7 +231,7 @@ unit has a verdict. A quote that did not count is kept on the unit (`refused`, a
   the findings still open and the thin units whose gate is still open, as the person acts on them.
 
 It runs as the last stage of a drafting run (the panel's write and tailor tasks, `draft write` unless `--no-depth`), on
-demand from Documents (**Review each project's depth**, whose sheet opens at the window's right edge), through the API
+demand from Documents (**Review each item's depth**, whose sheet opens at the window's right edge), through the API
 (`POST /api/v1/jobs/depth` and the finding's `answer`, `apply` and `leave`), the command line and the MCP tools:
 
 ```bash
@@ -252,8 +265,14 @@ marked unsupported and blocks the export. `claim_text(issue, lang)` gives the me
 ## Style packs
 
 A style pack is one JSON file. The shipped `src/style/default.json` holds rules for everyone: numbers from the evidence
-only, and a short list of hype words. A person's own pack lives in their workspace (`<workspace>/style/<name>.json`, found
-from the folders above the profile or the plan) or anywhere by path, and overrides only the keys it sets.
+only, a short list of hype words, and the marks of machine-written prose (a dash or an arrow between clauses, a middle dot
+in English, "not just A but B", a sentence that opens with a connective or with 저는, a trailing "ensuring" clause, a label and
+a colon in place of a sentence, filler endings such as 할 수 있었습니다 and 라고 생각합니다). A person's own pack lives in their
+workspace (`<workspace>/style/<name>.json`, found from the folders above the profile or the plan) or anywhere by path. The
+default pack lies under it: the pack overrides only the keys it sets (its `resume` and `cover` objects key by key), so a pack
+that sets its own `banned_patterns` has those in place of the default's, and one that sets only `resume.numbers` keeps the
+rest. A draft is held to every rule it inherits; on the printed documents, what only the default pack bans is a note to
+polish and what the person's own pack bans is a defect.
 
 In the panel, the inspector's Style tab chooses the pack (**Writing rules**) and takes a new one (**Add your own rules**): the file is
 checked first (a JSON object; `banned_chars` text; `resume` and `cover` objects; every `banned_patterns` entry a `[pattern, why]` pair
@@ -291,7 +310,7 @@ answer and document check uses it (`Tasks.style_spec`). The interview scenes and
 | `competencies`, `about_items`, `highlights` | [4, 6], 3, 3 | how many |
 | `highlight` | ko 6 to 24 characters, en 2 to 9 words | the size of one highlighted phrase |
 | `*_chars`, `*_words` | see `RESUME_DEFAULTS` in `src/write_resume.py` | length limits per part |
-| `banned_words`, `coined` | none | words that may not appear; coined terms and the term the industry uses |
+| `banned_words`, `coined` | hype words and the words of machine-written prose; none | words that may not appear; coined terms and the term the industry uses |
 | `routine`, `title_end` | none | polish checks: a highlight that reads as a routine duty; titles that end with a work noun |
 | `rules` | none | rules in words, carried by every prompt (scope words, what not to lead with) |
 | `avoid_lead` | none | role keys the headline and the introduction should not lead with |
@@ -299,7 +318,8 @@ answer and document check uses it (`Tasks.style_spec`). The interview scenes and
 
 The rules every pack shares are in the prompts (`src/prompts/write_rules.md`): only facts of the cited evidence, the
 person's part as the evidence states it (scope words kept), no dressed-up routine work, each part of a named family shown,
-the result of a system before a facility detail, names kept, the industry's terms.
+the result before its setting, no definitions of standard terms, one form for parallel parts, names kept, the field's own
+terms, and the marks of machine-written prose avoided.
 
 ### Printed words
 
@@ -311,7 +331,9 @@ every document, whatever the pack:
 - marks left as they were typed (`==`, `**`);
 - an editing note (`(확인 필요`, `TODO`, `TBD`, `FIXME`, `<!-- -->`, a document file's name such as `notes.docx`).
 
-The rest are the pack's, in its `printed` object, and off until it turns them on:
+The rest are the pack's, in its `printed` object. The default pack turns on the comma after a connective ending, "A가 아니라 B"
+(none) and a word twice in one sentence, as notes to polish (`"words": "polish"`); a pack with a `printed` object of its own
+has its rules instead, as defects unless it says `polish`:
 
 ```json
 "printed": {
@@ -331,6 +353,7 @@ The rest are the pack's, in its `printed` object, and off until it turns them on
 | `colloquial` | patterns of words the person does not want printed, such as a machine said to act like a person |
 | `editing_notes` | more editing notes, each a `[pattern, why]` pair |
 | `lines` | `fail` makes the line checks below defects; by default they are notes to polish, shown and never in the way |
+| `words` | `polish` makes the word rules above notes to polish; by default they are defects |
 | `highlight_names` | names that never stand inside a highlight (a client's, an institution's), besides the never-shown words of the blind table |
 
 **Line checks** (`src/check_lines.py`) read the PDF's word boxes against what the typesetting set: `src/layout.js` writes
@@ -385,7 +408,8 @@ there), else the PDF's text. Every finding is a defect.
 An edition brought in, or edited by hand, may print a period, a number or a title the facts never had, and an edition rewritten for
 one posting may lose an item, a section, a figure or a required line. The pack's `ledger` object holds an edition to the person's
 profile (the ledger: `profile/profile.json` and its English translation, which the build stages for the check), and `structure` to the
-shape the person keeps (`src/check_ledger.py`).
+shape the person keeps (`src/check_ledger.py`). The example below is a fictional engineer's; a nurse would require a licence's
+name (`간호사 면허`) and list other headings.
 
 ```json
 "ledger": {
@@ -397,7 +421,7 @@ shape the person keeps (`src/check_ledger.py`).
  "min_items": {"알파페이": 3, "Alpha Pay": 3}
 },
 "structure": {
- "sections": {"ko": ["개요", "경력요약", "학력사항", "핵심역량", "보유기술", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]},
+ "sections": {"ko": ["개요", "경력요약", "학력사항", "핵심역량", "보유 역량", "상세경력사항", "기타사항", "자기소개", ["지원 동기", "커리어 목표"]]},
  "figures": ["timeline", "stack"], "about_max": 3, "title_lead": "latin", "title_ranks": true,
  "not_skills": ["Soft Skills", "Statistics", "Experiment(?:ation|s)?\\b", "A/B Test"]
 }
@@ -463,7 +487,8 @@ word, `deck_only` and `whole_period` name slides and projects, `newest_first` na
 - **Weak lines get a paragraph** when the model judged them partly shown (a compiler requirement shown by porting work,
   an English line shown by work with partners abroad). A line lowered only because a tool it names is missing, or rated by
   word overlap alone, needs its other words in the evidence (`partial_cover` at least 0.3). Lines about degrees, years of
-  experience or certificates stay with the resume. The plan notes which lines were added.
+  experience or certificates stay with the resume. A licence the role requires (a nurse's, an accountant's) that the entries
+  hold is named once in the opening, without a paragraph of its own. The plan notes which lines were added.
 - **Trimming keeps duties, then requirements, then preferred lines**, strong before weak inside a kind, so a partly shown
   requirement outranks a fully shown nice-to-have.
 - **Wider evidence pools.** A duty paragraph also sees up to two projects per line that word matching ranks close to the
@@ -489,11 +514,12 @@ python3 src/write_jsonresume.py export profile.json [--lang en|ko] [-o resume.js
 |---|---|
 | `basics` | `person` (name, `tagline` from label, email, phone, links from url and profiles, location, image), `summary.intro` |
 | `work` | `roles` (org, title, place, start, end; no end date means ongoing); `summary` becomes `desc`; `highlights` become one project per role whose points are the highlights (the drafting step reads them as evidence) |
+| `volunteer` | `roles` of `type` `volunteer` (org from organization), printed under their own heading and never counted as employment; on export they go back to `volunteer` |
 | `projects` | a project of the role it names (`entity`) or whose dates hold it; the rest go to a "Projects" section |
 | `education` | `education` (school, major, degree, note from score, courses, start, end) |
 | `skills` | `skills` (category, items from keywords, level) |
 | `awards`, `certificates`, `publications`, `languages` | sections of dated lines or items, marked with `_jr` |
-| anything else (`volunteer`, `interests`, `references`, `meta`, unknown keys) | kept under `_jsonresume` and given back on export |
+| anything else (`interests`, `references`, `meta`, unknown keys) | kept under `_jsonresume` and given back on export |
 
 On export a role's resume items become its highlights ("Title (period): summary", highlight marks removed); a role whose
 only project came from imported highlights gives them back as they were. Dates go out as `YYYY-MM`; a day is not kept,

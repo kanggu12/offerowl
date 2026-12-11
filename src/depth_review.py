@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""The depth review: does each printed project item (resume) and each page of the deck show the engineering? (docs/WRITING.md)
+"""The depth review: does each printed project item (resume) and each page of the deck show how the work was done and why it
+worked? (docs/WRITING.md)
 
 The fact checks hold every sentence to its evidence: nothing is claimed that the evidence does not say. They cannot see a
-sentence that is true and thin: "operated the payment platform" passes every check and says nothing a hiring engineer can
-weigh. This step reads each unit as such a reader would and says what it leaves out:
+sentence that is true and thin: "operated the payment platform" or "ran the ward's night shift" passes every check and says
+nothing a hiring manager can weigh. This step reads each unit as the manager hiring for the role would (reader_of in
+src/write_resume.py: the posting's role, else the person's headline) and says what it leaves out:
 
   depth_scope         what the person was responsible for, and the situation
   depth_hard          what made the work hard: a constraint, the scale, a failure and its cost, requirements that pulled
                       against each other, what did not work first
   depth_decision      what the person decided, and the alternative set aside
-  depth_mechanism     why the result came about, in technical terms
-  depth_names         general words where the evidence names the systems, tools, clients and places
-  depth_routine       routine work written as an achievement
-  depth_circumstance  a circumstance written as an achievement (the only or first developer, alone, a team's size, a join date)
+  depth_mechanism     why the result came about, in the field's own terms
+  depth_names         general words where the evidence names the organisations, products, tools, methods, clients and places
+  depth_routine       a regular duty of the role written as an achievement
+  depth_circumstance  a circumstance written as an achievement (the only or first person in a role, alone, a team's size, a join date)
   depth_thinner       the unit lost a difficulty, a mechanism or names that the copy that went out printed
 
 Every finding offers one way on: a rewrite that cites the unit's evidence (the evidence holds more than the words say; it
@@ -57,6 +59,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # the engine's
 import cover as C  # evidence units, word matching, the plain-text helpers
 import factcheck as F  # Latin words and organisation names, for what a unit lost
 import llm  # the one door to a model
+import record  # src/record.py: the projects outside employment, listed as one more place of work
 import write_resume as W  # the ledger view, the ids, the draft's own checks and its shared rules
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
@@ -79,7 +82,7 @@ HEAD_CHARS = 240  # a page's title area: its first lines with words, where the s
 PAIR_FLOOR = 0.6  # the share of a project's title (its rare words weighing more) a page's title area must hold to be paired with it
 PAIR_MARGIN = 0.15  # how far the best project must stand ahead of the next: closer, the page names two and stays unpaired
 MAX_CALLS = 8  # calls one review may take unless the caller or OFFEROWL_DEPTH_CALLS says otherwise
-SYSTEM = ("You review resume items and portfolio pages for the depth a senior engineer's documents need. Judge only from the "  # what every call is
+SYSTEM = ("You review resume items and portfolio pages for depth: what made the work hard, what the person decided and why it worked. Judge only from the "  # what every call is, in any field
           "printed words and the evidence given. A rewrite uses only facts its cited evidence states, and never makes the person's "
           "part larger than the evidence does. Never invent a difficulty, a reason, an alternative or a mechanism. Return only JSON.")
 
@@ -116,11 +119,11 @@ MSG = {  # what this step says, in both languages with the same keys
         "q_scope": "What were you responsible for there, and what was the situation?",
         "q_hard": "What made this hard: a constraint, the scale, a failure, or something that did not work first?",
         "q_decision": "What did you decide there, and what did you set aside?",
-        "q_mechanism": "Why did it work? What in the design made the result happen?",
-        "q_names": "Which systems, tools or clients was this about?",
-        "q_routine": "What came of this work beyond keeping it running?",
-        "q_circumstance": "What did you build or decide there? Write the work instead of the circumstance ('{quote}').",
-        "q_circumstance_plain": "What did you build or decide there? Write the work instead of the circumstance.",
+        "q_mechanism": "Why did it work? What about your approach made the result happen?",
+        "q_names": "Which organisations, products, tools or methods was this about?",
+        "q_routine": "What came of this work beyond the regular duty?",
+        "q_circumstance": "What did you do or decide there? Write the work instead of the circumstance ('{quote}').",
+        "q_circumstance_plain": "What did you do or decide there? Write the work instead of the circumstance.",
         "q_thinner": "The copy that went out named {lost}. Do they still hold? Bring them back if they do.",
         "m_circumstance": "It states a circumstance ('{quote}') where the work should be.",
         "m_thinner": "The copy that went out named {lost}, which these words no longer say.",
@@ -155,11 +158,11 @@ MSG = {  # what this step says, in both languages with the same keys
         "q_scope": "그 일에서 맡은 범위와 상황은 무엇이었나요?",
         "q_hard": "무엇이 어려웠나요? 제약, 규모, 실패, 처음에 안 된 방법 가운데 무엇이었나요?",
         "q_decision": "그때 무엇을 정했고, 무엇을 택하지 않았나요?",
-        "q_mechanism": "왜 효과가 났나요? 설계의 어떤 점이 그 결과를 만들었나요?",
-        "q_names": "어떤 시스템, 도구, 고객사에 대한 일이었나요?",
-        "q_routine": "유지하는 일 말고 그 일로 무엇이 달라졌나요?",
-        "q_circumstance": "거기서 무엇을 만들거나 정했나요? 상황('{quote}') 대신 한 일을 씁니다.",
-        "q_circumstance_plain": "거기서 무엇을 만들거나 정했나요? 상황 대신 한 일을 씁니다.",
+        "q_mechanism": "왜 효과가 났나요? 어떤 방법이나 판단이 그 결과를 만들었나요?",
+        "q_names": "어떤 기관, 제품, 도구나 방법에 대한 일이었나요?",
+        "q_routine": "평소 맡은 업무 말고 그 일로 무엇이 달라졌나요?",
+        "q_circumstance": "거기서 무엇을 하거나 정했나요? 상황('{quote}') 대신 한 일을 씁니다.",
+        "q_circumstance_plain": "거기서 무엇을 하거나 정했나요? 상황 대신 한 일을 씁니다.",
         "q_thinner": "나간 사본에는 {lost}가 있었습니다. 아직 맞다면 되살립니다.",
         "m_circumstance": "한 일 자리에 상황('{quote}')을 썼다.",
         "m_thinner": "나간 사본에 있던 {lost}가 이 글에는 없다.",
@@ -240,7 +243,7 @@ def items_of(profile: dict, lang: str) -> list:
     written for this language or for both (`lang`), with words of their own. A project with a title alone prints no
     sentences and has nothing to weigh."""
     out = []  # one unit per item
-    for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # numbered from 1, as the draft numbers them
+    for ri, r in enumerate(record.work_roles(profile), 1):  # numbered from 1, as the draft numbers them; the projects outside employment last, as cover.units_of has them
         if not isinstance(r, dict):  # a broken entry is skipped by every reader
             continue  # nothing printed
         rk = W.role_key(r, ri)  # the role's key: its context blocks start with it
@@ -253,9 +256,9 @@ def items_of(profile: dict, lang: str) -> list:
             if not isinstance(text, str) or not text.strip():  # a title alone
                 continue  # nothing to weigh
             pid = W.project_id(p, rk, pi)  # the id the evidence uses
-            period = C.clean_text(W.pick(p.get("period"), lang))  # when, for the line that says where it belongs
+            period = C.clean_text(W.pick(p.get("period"), lang)) or " ~ ".join(str(x) for x in (p.get("start"), p.get("end")) if x)  # when, for the line that says where it belongs; a project outside employment has its own dates
             out.append({"id": f"item:{pid}", "kind": "item", "pid": pid, "role": rk, "title": C.clean_text(W.pick(p.get("title"), lang)),  # the unit
-                        "where": " | ".join(x for x in (role_head(r, lang), period) if x), "text": C.clean_text(text) if "==" not in text else " ".join(text.split()),  # its words as printed, marks kept
+                        "where": " | ".join(x for x in (C.clean_text(W.pick(p.get("context"), lang)) if record.is_projects_role(r) else role_head(r, lang), period) if x), "text": C.clean_text(text) if "==" not in text else " ".join(text.split()),  # its words as printed, marks kept
                         "sentences": sentences(" ".join(text.split()))})  # cut as the canvas cuts them
     return out
 
@@ -307,7 +310,7 @@ class Pools:
         self.named = {}  # project id -> the entries it names as its evidence
         self.titles = {}  # project id -> its titles (the ledger's, and the one the edition prints), to pair a deck page with its project
         self.elsewhere = set()  # the other language's own items: never a unit's evidence
-        for ri, r in enumerate(C.as_list(self.base.get("roles")), 1):  # every project of every role
+        for ri, r in enumerate(record.work_roles(self.base), 1):  # every project of every role, and the projects outside employment
             rk = W.role_key(r, ri)  # the role's key
             for pi, p in enumerate(C.as_list(r.get("projects")) if isinstance(r, dict) else [], 1):  # its projects
                 if not isinstance(p, dict):  # a broken entry
@@ -320,7 +323,7 @@ class Pools:
                     self.printed.add(pid)  # its blocks are its own words, never another item's evidence
                 elif p.get("resume") is not False and p.get("lang"):  # the other language's own item: the same words translated, no ledger
                     self.elsewhere.add(pid)
-        for ri, r in enumerate(C.as_list(profile.get("roles")), 1):  # the titles the edition prints (a draft may word them otherwise)
+        for ri, r in enumerate(record.work_roles(profile), 1):  # the titles the edition prints (a draft may word them otherwise)
             rk = W.role_key(r, ri) if isinstance(r, dict) else ""
             for pi, p in enumerate(C.as_list(r.get("projects")) if isinstance(r, dict) else [], 1):
                 if isinstance(p, dict):
@@ -488,13 +491,14 @@ def unit_block(unit: dict, pool: list, old: dict | None) -> str:
     return "\n".join(lines)
 
 
-def prompt_for(batch: list, lang: str, style: dict) -> str:
-    """The review prompt for a batch of (unit, pool, old) triples."""
+def prompt_for(batch: list, lang: str, style: dict, reader: str = "") -> str:
+    """The review prompt for a batch of (unit, pool, old) triples, read as `reader` reads them (W.reader_of)."""
     kinds = {u["kind"] for u, _, _ in batch}  # items, pages, or both
     what = " and ".join(x for x in (("project items" if "item" in kinds else ""), ("portfolio pages" if "slide" in kinds else "")) if x)  # what is read
     page_rule = ('- A page that is not about one piece of work (a cover, contents, a chapter divider, an end page) gets "skip": true and no findings.'
                  if "slide" in kinds else "")  # only a deck has such pages
     return W.prompt_text("depth_review", what=what, language={"ko": "Korean", "en": "English"}[lang], rules=W.rules_text(style),  # the template with the shared sentence rules
+                         reader=reader or W.reader_of(None),  # who reads them: the role's hiring manager
                          page_rule=page_rule, style_line=("Korean rewrites: " + W.ko_style(style)) if lang == "ko" else 'English rewrites: past tense, no "I", start with a verb.',  # the sentence style a rewrite keeps
                          units="\n\n".join(unit_block(u, p, o) for u, p, o in batch))  # every unit of the batch
 
@@ -648,11 +652,13 @@ def shows_difficulty(quote) -> bool:
 # "a closed network"), however it is described: not what made solving it hard. A quote that ends on an event, a problem or a
 # consequence ("a race between two writers", "a stale cache key", "the retry storm") is left to the agent's judgment.
 SETTING_KO = ("환경", "망", "네트워크", "센터", "서버룸", "클러스터", "인프라", "시스템", "플랫폼", "서버", "장비", "가속기", "노드", "현장",
-              "데이터", "산출물", "로그", "코드", "코드베이스", "문서", "쿼리", "스크립트", "설정", "파일", "구조", "상태", "상황", "체계", "운영", "레거시")
+              "데이터", "산출물", "로그", "코드", "코드베이스", "문서", "쿼리", "스크립트", "설정", "파일", "구조", "상태", "상황", "체계", "운영", "레거시",
+              "병동", "병원", "외래", "매장", "지점", "교실", "학교", "시장", "채널", "장부", "절차", "양식", "자료", "프로세스")  # the settings of other fields: a ward, a store, a ledger
 SETTING_KO_NOT = ("전망", "희망", "욕망", "사망", "도망")  # words that end like a network and are none
 SETTING_EN = ("environment", "network", "center", "centre", "cluster", "infrastructure", "system", "platform", "server", "hardware", "site",
               "data", "metadata", "artifact", "log", "code", "codebase", "document", "doc", "query", "queries", "script", "configuration", "config",
-              "file", "structure", "state", "situation", "setup", "architecture", "monolith", "stack", "operation", "process", "accelerator", "node", "gpu")
+              "file", "structure", "state", "situation", "setup", "architecture", "monolith", "stack", "operation", "process", "accelerator", "node", "gpu",
+              "ward", "clinic", "hospital", "store", "branch", "classroom", "school", "market", "channel", "ledger", "workflow", "procedure", "spreadsheet", "record")  # the settings of other fields
 PARTICLES = ("에서는", "에서도", "에서", "에는", "으로", "에게", "에", "의", "은", "는", "이", "가", "을", "를", "로", "와", "과", "도", "만")  # what follows a Korean noun
 
 
@@ -801,6 +807,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
     old_units = items_of(old, lang) if old else []  # the same edition as it went out
     pools = Pools(profile, lang)  # the evidence each unit is read with
     ctx = W.Ctx(profile, style, (profile.get("_draft") or {}).get("posting"))  # what a rewrite is checked against, as a draft's sentence is
+    reader = W.reader_of((profile.get("_draft") or {}).get("posting"), profile)  # the manager hiring for the role the edition was made for
     rows = [(u, pools.pool(u), match_old(u, old_units)) for u in units]  # each unit with its evidence and its older self
     found = {u["id"]: rule_findings(u, lang, o) for u, _, o in rows}  # the checks that need no agent
     agent_on = ask is not None or (llm.chosen(backend)[0] != "none")  # an agent can be asked
@@ -815,7 +822,7 @@ def review(profile: dict, lang: str = "ko", *, style: dict | None = None, pages:
                 break  # the rest stays unread, and the review says how many
             calls += 1  # counted before it is made
             try:
-                got = ask("depth-review", prompt_for(batch, lang, style), ("units",))  # {"units": [{"id", "findings": [...]}]}
+                got = ask("depth-review", prompt_for(batch, lang, style, reader), ("units",))  # {"units": [{"id", "findings": [...]}]}
             except W.Stopped as e:  # the backend stopped
                 stopped = str(e)[:300]  # said in the review
                 break  # what was found so far stays

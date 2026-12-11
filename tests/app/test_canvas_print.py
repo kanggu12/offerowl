@@ -13,6 +13,7 @@ import shutil  # the temporary folder, and whether Node.js is here
 import subprocess  # the loader and the panel's server
 import sys  # the interpreter and the import path
 import tempfile  # a data folder of its own
+import time  # waiting for the example to be read
 import unittest  # the runner
 import urllib.request  # the panel's own route that records the first run as done
 
@@ -30,12 +31,12 @@ FULL = ROOT / "examples" / "sample_full_ko.json"  # a fictional person with ever
 # top of the heading's line: examples/sample_ko.json made by the panel in the render container, 2026-11-09). The page count
 # itself is the self-test's RESUME_PAGES, which ./offerowl selftest checks against the PDF it makes.
 PDF_SECTIONS = [[("개요", 181.7), ("경력요약", 650.1), ("학력사항", 790.6), ("핵심역량", 879.0)],
-                [("보유기술", 116.1), ("상세경력사항", 289.8), ("자격증", 558.3), ("자기소개", 620.1), ("지원 동기", 789.7)]]
+                [("보유 역량", 116.1), ("상세경력사항", 289.8), ("자격증", 558.3), ("자기소개", 620.1), ("지원 동기", 789.7)]]
 # The same person in the other two forms (src/resume_form.js FORMS), from the PDFs the panel made in each: the
 # one-column form on one page, the table form on two. The table form tells the work in detail right after the career table: its
 # headings from there down moved with it (the first two stand where they stood)
-FORM_SECTIONS = {"compact": [[("상세경력사항", 169.8), ("보유기술", 372.3), ("학력사항", 508.7), ("자격증", 571.3)]],
-                 "table": [[("학력사항", 162.1), ("경력요약", 250.5), ("상세경력사항", 390.7), ("자격증", 659.0), ("보유기술", 720.7), ("자기소개", 894.4)],
+FORM_SECTIONS = {"compact": [[("상세경력사항", 169.8), ("보유 역량", 372.3), ("학력사항", 508.7), ("자격증", 571.3)]],
+                 "table": [[("학력사항", 162.1), ("경력요약", 250.5), ("상세경력사항", 390.7), ("자격증", 659.0), ("보유 역량", 720.7), ("자기소개", 894.4)],
                            [("지원 동기", 22.7)]]}
 FORM_MARK = {"compact": ".r-pname", "table": ".r-title"}  # what only that form's first page draws: its head
 NEAR = 2.0  # px: the canvas sets each line where the PDF does to a fraction of a pixel; a drifted spacing moves a heading further
@@ -147,14 +148,25 @@ class LivePagesBreakAsThePdf(unittest.TestCase):
             raise unittest.SkipTest(f"no Chromium for Playwright: {exc}")
         cls.errors = []
         try:  # a class whose start fails gets no tearDownClass: without this its server and browser outlived the run
-            urllib.request.urlopen(urllib.request.Request(base.rstrip("/") + "/api/v1/onboarding", data=b'{"done": true}', method="POST",
-                                                          headers={"Content-Type": "application/json", "Origin": base.rstrip("/")}), timeout=30).close()   # the setup guide is not the subject here: the first run marked done, as closing the guide does (setup.js)
+            def post(path, body):  # a write as the page makes it
+                urllib.request.urlopen(urllib.request.Request(base.rstrip("/") + path, data=json.dumps(body).encode(), method="POST",
+                                                              headers={"Content-Type": "application/json", "Origin": base.rstrip("/")}), timeout=30).close()
+            post("/api/v1/onboarding", {"done": True})   # the setup guide is not the subject here: the first run marked done, as closing the guide does (setup.js)
+            # the person whose PDF the headings above were measured on: a request that names no person gets examples/sample_ko.json
+            # ("Try an example" offers a list of people now, and the first one on a Korean page is another person)
+            post("/api/v1/example", {"lang": "ko"})
+            for _ in range(300):  # read as a profile file, in a moment
+                with urllib.request.urlopen(base.rstrip("/") + "/api/v1/state", timeout=30) as r:
+                    if (json.loads(r.read())["tasks"].get("ingest") or {}).get("state") in ("done", "error"):
+                        break
+                time.sleep(0.1)
+            post("/api/v1/facts/keep-all", {})  # its facts kept, as the key keeps them (make.js seeExample)
             ctx = cls.browser.new_context(viewport={"width": 1440, "height": 900}, locale="ko-KR", bypass_csp=True)
             cls.page = ctx.new_page()
             cls.page.on("pageerror", lambda e: cls.errors.append(str(e)))
             cls.page.goto(base + "?lang=ko")  # the Korean example, as its PDF was made
-            cls.page.wait_for_function("document.querySelector('[data-act=example]')", timeout=60000)
-            cls.page.click("[data-act=example]")  # the fictional person's resume
+            cls.page.wait_for_function("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking'", timeout=60000)
+            cls.page.evaluate("UI.doc = 'resume'; UI.mode = 'live'; go('documents')")  # its resume on the canvas, where the key lands
             cls.page.wait_for_function("document.getElementById('canvas').dataset.ready === 'resume'", timeout=60000)
             cls.page.wait_for_timeout(600)
         except BaseException:

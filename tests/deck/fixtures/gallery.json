@@ -18,7 +18,10 @@
   "panels": { "type": "panels", "caption": "**승인 경로 재설계** 구조, 전환, 결과", "layout": "1+2", "panels": [
    { "title": "승인 경로를 따로 배포", "mark": 1, "note": "배포가 승인을 멈추지 않게 됨", "figure": { "type": "architecture", "zones": [{ "title": "입구", "nodes": [{ "id": "gw", "title": "게이트웨이" }] }, { "title": "승인", "kind": "mine", "nodes": [{ "id": "auth", "title": "승인 API", "kind": "mine" }, { "id": "q", "title": "재시도 큐", "kind": "mine" }] }, { "title": "저장", "nodes": [{ "id": "db", "title": "승인 DB", "kind": "data" }] }], "links": [["gw", "auth", "gRPC", "mine"], ["auth", "q"], ["auth", "db"]] } },
    { "title": "전환 순서", "mark": 2, "figure": { "type": "pipeline", "steps": [["설계"], ["파일럿", "", "mine"], ["일괄 전환", "", "mine"]] } },
-   { "title": "배포 시간", "mark": 3, "figure": { "type": "metric", "unit": "분", "beforeLabel": "전", "afterLabel": "후", "rows": [["배포", 42, 9], ["되돌리기", 30, 4]] } } ] }
+   { "title": "배포 시간", "mark": 3, "figure": { "type": "metric", "unit": "분", "beforeLabel": "전", "afterLabel": "후", "rows": [["배포", 42, 9], ["되돌리기", 30, 4]] } } ] },
+  "image": { "type": "image", "caption": "**새 홈 화면** 긴 목록을 카드로 바꾼 화면(가상의 앱)", "file": "tests/deck/fixtures/screen_home.png", "note": "가상의 앱 화면" },
+  "gallery": { "type": "gallery", "caption": "**화면과 워크숍** 같은 흐름의 두 화면과 워크숍 메모(가상의 예)", "items": [["tests/deck/fixtures/screen_home.png", "데스크톱"], ["tests/deck/fixtures/screen_phone.png", "모바일"], ["tests/deck/fixtures/board_photo.jpg", "워크숍 메모"]] },
+  "funnel": { "type": "funnel", "caption": "**가입 흐름** 방문에서 첫 구매까지(가상의 값)", "unit": "명", "rows": [["방문", 12000], ["회원 가입", 2400], ["장바구니", 900], ["첫 구매", 360]], "note": "가상의 예제 값" }
  },
  "en": {
   "pipeline": { "type": "pipeline", "caption": "**Deployment path** From a repository change to production", "groups": [["Review", 0, 1]], "steps": [["Repository change", "Helm values PR"], ["Review, merge", "Two approvals"], ["Staging", "Argo CD sync"], ["Production", "Approved versions only"]] },
@@ -38,6 +41,9 @@
   "panels": { "type": "panels", "caption": "**Approval path redesign** Structure, rollout and result", "layout": "1+2", "panels": [
    { "title": "The approval path deploys on its own", "mark": 1, "note": "Deployments no longer stop approvals", "figure": { "type": "architecture", "zones": [{ "title": "Entry", "nodes": [{ "id": "gw", "title": "Gateway" }] }, { "title": "Approval", "kind": "mine", "nodes": [{ "id": "auth", "title": "Approval API", "kind": "mine" }, { "id": "q", "title": "Retry queue", "kind": "mine" }] }, { "title": "Storage", "nodes": [{ "id": "db", "title": "Approval DB", "kind": "data" }] }], "links": [["gw", "auth", "gRPC", "mine"], ["auth", "q"], ["auth", "db"]] } },
    { "title": "Rollout order", "mark": 2, "figure": { "type": "pipeline", "steps": [["Design"], ["Pilot", "", "mine"], ["Rollout", "", "mine"]] } },
-   { "title": "Deployment time", "mark": 3, "figure": { "type": "metric", "unit": " min", "beforeLabel": "Before", "afterLabel": "After", "rows": [["Deploy", 42, 9], ["Rollback", 30, 4]] } } ] }
+   { "title": "Deployment time", "mark": 3, "figure": { "type": "metric", "unit": " min", "beforeLabel": "Before", "afterLabel": "After", "rows": [["Deploy", 42, 9], ["Rollback", 30, 4]] } } ] },
+  "image": { "type": "image", "caption": "**New home screen** Cards in place of the long list (a fictional app)", "file": "tests/deck/fixtures/screen_home.png", "note": "A fictional app screen" },
+  "gallery": { "type": "gallery", "caption": "**Screens and workshop** Two screens of one flow and the workshop notes (example)", "items": [["tests/deck/fixtures/screen_home.png", "Desktop"], ["tests/deck/fixtures/screen_phone.png", "Mobile"], ["tests/deck/fixtures/board_photo.jpg", "Workshop notes"]] },
+  "funnel": { "type": "funnel", "caption": "**Sign-up path** From a visit to the first order (example values)", "rows": [["Visits", 12000], ["Sign-ups", 2400], ["Carts", 900], ["First orders", 360]], "note": "Example values" }
  }
 }

@@ -25,7 +25,8 @@ python3 src/interview/cli.py talk  --job <workspace>/jobs/<job>          # the p
 
 `--job` takes the job folder or its `interview/` folder. Every command also takes `--kit` (a kit.json kept somewhere
 else), `--workspace`, `--profile` and `--out`. Messages are in Korean or English: `OFFEROWL_LANG=ko|en`, else the
-kit's `ui`, else Korean (the kit is written for Korean speakers who interview in English).
+kit's `ui`, else Korean. A kit serves any field and either language: a Korean speaker interviewed in English, in
+Korean, or anyone interviewed in their own language ([Languages and the person's path](#languages-and-the-persons-path)).
 
 Only `cards`, `eval`, `cue --pdf` and `deck --pdf` need Playwright with Chromium (`pip install playwright && python3 -m
 playwright install chromium`). `talk` draws and prints its deck with the renderer in use, as the documents are
@@ -64,12 +65,15 @@ Labelled lines are written `**label** text` or `- **label**: text`:
 
 | Label | Meaning |
 |---|---|
-| `면접관` | the interviewer's line |
-| `나` | my line |
-| `해석` | the line above it in the other language: Korean under an English line, English under a Korean one |
-| `핵심` | the one line to land |
-| `주의`, `꼬리 대비` | cautions and follow-up notes |
+| `면접관`, `Interviewer` | the interviewer's line |
+| `나`, `Me` | my line |
+| `해석`, `Translation` | the line above it in the person's own language: Korean under an English line, English under a Korean one |
+| `핵심`, `Key` | the one line to land |
+| `주의`, `꼬리 대비`, `Caution`, `Follow-up` | cautions and follow-up notes |
 | `KO`, `국문`, `EN` | an answer in one language |
+
+Each label reads the same in either language, so a person whose own language is English writes their files in English
+labels. A kit interviewed in the person's own language has no line under each spoken line (`note` is `none`).
 
 A scene for an interview held in Korean is spoken in Korean: every 면접관 and 나 line is Korean and the 해석 under each is
 its English. The page, the panel's Interview tab and the deck show such a scene the other way round: the Korean is the
@@ -79,8 +83,8 @@ A kit carried from an English interview into a Korean one turns its scenes round
 Any other bold label in a bullet (`- **상세**: ...`) is a note. Bullets labelled with one of the kit's `hidden_labels`
 (default `사용자 원문`, `근거`) are notes for the writer and never appear on the page.
 
-My lines carry speech marks: ` / ` for a breath, ` // ` between sentences inside a line, `**stress**`, one
-`==key phrase==` per scene, `backticks` around commands and settings, and Korean stage notes in brackets such as
+My lines carry speech marks: ` / ` for a breath (in a language that is not the person's own), ` // ` between sentences
+inside a line, `**stress**`, one `==key phrase==` per scene (the result or the point the answer lands), `backticks` around commands and settings, and Korean stage notes in brackets such as
 `(웃으며)`. Answers are 3 to 5 sentences of 15 to 30 words; the first answer of the one-minute self-introduction stays
 one minute. What the person did comes only from evidence, and how a tool works may come from general knowledge, in the
 present tense.
@@ -123,12 +127,16 @@ Every key is optional.
 | Key | Default | Meaning |
 |---|---|---|
 | `ui` | `ko` | language of the page and the messages |
-| `speak` | read from the scenes | the language the interview is held in, `ko` or `en`: practice asks, follows up and transcribes in it. Without it, a kit whose scenes are mostly spoken in Korean is a Korean interview |
+| `speak` | read from the scenes, else the posting | the language the interview is held in, `ko` or `en`: the drafts, the deck and practice use it. Without it, a kit whose scenes are mostly spoken in Korean is a Korean interview; a kit with no scene yet is English when the posting is in English (Hangul counted three to a Latin letter, up to a 0.3 share) or the kit was made in English (`ui`, the language the person applied in), Korean when either is Korean, else the person's own |
+| `own` | read from the profile | the person's own language, `ko` or `en`: a scene's labels, title, key line and caution are written in it |
+| `note` | `own` when it differs from `speak`, else `none` | the language of the line under each spoken line, `ko`, `en` or `none` |
+| `plain` | on when `speak` is not `own` | plain words for a speaker of another language: breath marks, short sentences, about 110 words an answer instead of 160, and the deck's lines that ask to hear a question again more slowly |
+| `stage` | read from the profile | `new_grad` (no role of a career type: `full-time`, `part-time` or `contract`), `changer` (a study project begun after the last such role ended) or `experienced`: which standard questions the map asks |
 | `carried` | none | written by a carry: each kit it came from, with the names its scenes were left behind for |
 | `added` | none | written by the panel's "Add scenes you wrote": the files the person added, whose scenes the board counts as their own (`counts.own`) |
 | `sources` | every `*.md` in the folder, then the workspace's stories | `[{"file", "label", "prefix", "role"}]` in order. `file` is relative to the interview folder; `@stories` is the workspace's stories file. `label` names the source on the page, `prefix` makes ids for items without one, `role` is `scenes`, `deep` (resume deep dives), `terms` ("what is X" entries) or `reference` (notes, stories) |
 | `sections` | heading text | short tab name per section letter, e.g. `{"A": "Intro"}` |
-| `synonyms` | none | extra synonym groups, added to `src/interview/synonyms.json` |
+| `synonyms` | none | extra synonym groups, added to `src/interview/synonyms.json`, which holds only words of any job: a field's own words go here (`[["슬럼", "slurm"], ["인피니밴드", "infiniband"]]`, `[["활력징후", "vital signs"]]`) |
 | `strip` | none | regular expressions (JavaScript syntax) for the writer's cross-references, removed before showing |
 | `hidden_labels` | `사용자 원문`, `근거` | bullet labels that are never shown |
 | `fallback` | none | the item shown when nothing matches (an "I don't know" scene) |
@@ -144,13 +152,42 @@ Every key is optional.
 | `research` | `research/*.md` | company research for the question map |
 | `names` | none | a job-relative file of `Korean = English` lines: the spellings a scene's English lines use for names. They join the evidence of every drafted scene and ground the checks. The panel writes it from the resume draft and the profile's English names, under the kit's own lines (written by hand or carried), which a refresh keeps |
 | `grow_skip` | none | ids or section letters left out of the length-growth rule |
-| `draft_sections` | `asked L, posting P, resume R, portfolio F, term Q, behavioral D, company C, opening O, scenario E, technical T` | the section letter a drafted scene of each kind joins (`asked`: a free letter when the kit already uses L) |
+| `draft_sections` | `asked L, posting P, resume R, portfolio F, term Q, behavioral D, company C, opening O, scenario E, technical T, case V, logistics W, offer Y` | the section letter a drafted scene of each kind joins (`asked`: a free letter when the kit already uses L) |
 | `evidence_chars` | `18000` | characters of evidence for one drafted scene; lower it for a local model with a small context |
 | `coverage` | `{"strong": 0.6, "weak": 0.3, "spoken": true, "strong_roles": ["scenes", "deep"]}` | coverage thresholds; whether a scene is measured on what it says only, and the roles that can rate a line strong |
 | `size_queries` | first, middle and last eval question | the three searches of `cards --sizes` |
 
 `alts.json` maps an item id to other ways the question may be asked. `eval_questions.json` is
 `{"questions": [["Tell me about yourself", ["A1"]], ...]}`: a question and the ids that answer it.
+
+## Languages and the person's path
+
+Nothing about the person is assumed. The kit reads four things from its files, and kit.json may say each outright:
+
+| | Read from | Changes |
+|---|---|---|
+| The interview's language (`speak`) | the scenes, else the posting and `ui` (English when either is), else the person's own | the language the drafts are written and the questions asked in, the deck's lines that buy time, practice |
+| The person's own language (`own`) | the profile (as the panel reads it), else `ui` | the scenes' labels, titles, key lines and cautions, the headings of new sections |
+| The line under each line (`note`) | `own` when it differs from `speak` | whether a scene pairs every spoken line with its translation, and whether the checks ask for one |
+| The person's path (`stage`) | the profile's roles and projects | the standard questions about the path |
+
+A Korean speaker interviewed in English (a Korean profile, an English posting) keeps Korean under each English line, plain
+English with breath marks and the shorter answer length. A Korean new graduate interviewed in Korean gets Korean scenes
+with no note and natural Korean. A designer whose profile and posting are in English gets English scenes in English
+labels.
+
+The standard questions follow the path and the market: a new graduate is asked why this field, about an internship or the
+closest project and what they want to achieve; a career changer why they are changing and what the last job brings; an
+experienced person why they are leaving now. A Korean interview closes with 마지막으로 하고 싶은 말씀; an English one asks
+about the right to work, and once about private life (children), a question the answer turns back to what the job needs.
+The question about people names the ones the posting names most (customers, patients, clients,
+students, stakeholders, guests). A licence the posting asks for, or names, is asked about as a licence and never as a term
+to define.
+
+Pay, the start date, notice, the right to work, the place and other applications are the `logistics` kind; after an offer
+(the board's `offer`), its terms are the `offer` kind. Their scenes take every amount, date and place from the profile's
+`preferences`; a value the person has not given is a placeholder such as `[희망 연봉: 직접 정하기]` that the answer says word
+for word and the caution asks to fill in, and a drafted answer with a figure the preferences do not hold is refused.
 
 ## Style packs
 
@@ -171,7 +208,10 @@ uses, with an `interview` object; lists add to the built-in ones:
 ```
 
 `banned_words` are whole English words, `padding` exact phrases, `forbidden` patterns checked in the English lines
-(`en`), the 해석 lines (`ko`) or both, with `except` naming items they do not apply to.
+(`en`), the Korean lines (`ko`) or both, with `except` naming items they do not apply to. `banned_words_ko` and
+`padding_ko` are the same for the lines of an interview held in Korean, matched inside words, as a Korean word takes its
+particle. `prompt_rules` are lines of a person's own the draft prompt adds to its writing rules: a figure kept out of an
+answer until asked, a way of naming one's employer.
 
 ## The search view (`serve`)
 
@@ -281,17 +321,21 @@ before the day:
 - the cover: the company and the role, how many scripts the deck holds and which questions they answer;
 - the posting, line by line, with the script that answers each line and how well (answered, in part, a draft, none yet);
 - the likeliest questions in the order an interview runs: the opening minutes, what the earlier rounds asked (up to ten),
-  the introduction and the questions about you, why this company, the posting's lines, the resume, the portfolio, the expected situations, the technical
-  questions and the questions you ask at the end. Each prints one script: the question as it is asked (its Korean under
-  it in an English deck), the dialogue with the interviewer's lines small and grey and mine at full size (the cue cards'
+  the introduction and the questions about you, why this company, the posting's lines, the resume, the portfolio, the expected situations, the case
+  questions, the job knowledge questions, pay and timing, the offer's terms and the questions you ask at the end. Each prints one script: the question as it is asked (in the
+  note's language under it when the kit has a note), the dialogue with the interviewer's lines small and grey and mine at full size (the cue cards'
   marks: stress, the highlighter, breaths, a new line per sentence mark), then the translation as one note after the
   dialogue, the notes written under the script (the key line, what to say if they dig further) and the other questions
   the same script answers. A script prints once; a question script comes before a resume's deep dive;
-- in an English deck, a last page with the lines that ask again and buy time.
+- a last page with the lines that ask again and buy time, in the interview's language: the plainer ones ("a bit more
+  slowly", "let me put it simply") for a speaker of another language, and a line for a question one need not answer
+  (age, family, religion, health).
 
 Scripts run on from one page to the next, so no page ends half empty. `?kinds=posting,resume` keeps some parts,
 `?ids=A1,B2` prints those scripts, `?n=8` sets the scripts per part (a few of each by default, the likeliest first) and
-`?lang=ko` the deck's own words; the panel's Interview tab opens it in the panel's language. The browser's print dialog
+`?lang=ko` the deck's own words. The parts grow or shrink with the next round's kind (a recruiter call is mostly pay
+and timing, a skills test job knowledge and situations, a portfolio review the portfolio), and within a day of the round
+each part keeps its three likeliest scripts; the panel's Interview tab opens it in the panel's language. The browser's print dialog
 saves it as a PDF; `deck --pdf` writes `deck.pdf` with Playwright. The panel's **Interview deck** part draws the same
 scripts in the same order with its own parts (`deck.data`, `GET /api/v1/jobs/<job>/interview/deck`), each line as written
 and its speech marks drawn by the panel.
@@ -316,11 +360,11 @@ makes that deck and the script to say over it, from the same profile, edition an
  "when": "2026-11-20 14:00",
  "format": "Presentation + Q&A, video call",
  "request": "the interviewers' own words, pasted",
- "topics": [{"title": "About me and my strengths"}, {"title": "What my work taught me", "minutes": 20},
+ "topics": [{"title": "About me and my strengths"}, {"title": "My experience and what I can do", "minutes": 20},
             {"title": "The hardest problem I solved"}, {"title": "Why this role, and my plan"}],
  "pages": [9, 10, 14],
  "challenge": {"page": 16},
- "theme": {"frame": "#14213d", "accent": "#d9480f"}
+ "theme": {"frame": "#1d1c1d", "accent": "#d9480f"}
 }
 ```
 
@@ -336,7 +380,10 @@ resume's headline on the cover; `swaps` (`[[from, to]]`) changes words of the po
 picks the portfolio pages of the experience part (else the pages that match the posting best, as many as the minutes hold,
 oldest first; `"order": "portfolio"` keeps the portfolio's order), `challenge` the story's page or project (else the
 resume's first selected project), and `theme` the company's two colours, which go on the cover, the dividers and the end,
-and mark only order and place.
+and mark only order and place; without them the talk is black on white. `"preset": "portfolio_review"` makes the talk a
+portfolio review: its topics are the person, the work and how they went about it, the hardest decision in it and what they
+want to do in the role, in the portfolio's order. A brief without a preset takes this one when the next round is a
+portfolio review.
 
 **The slides**, in the interviewers' order: the cover (the name, the role line, the headline and the day), the agenda (a time
 bar with a cell per part, each part's slides with their pages, the talk's three messages), and for each part its divider (the
@@ -421,7 +468,7 @@ dialogue, as the board counts them). So does a page of the kit that is not there
 ## Checks
 
 `check` reads every scene (an item with 면접관, 나 or 해석 lines) and reports, per scene:
-- form: the scene starts with 면접관; every 면접관 and 나 line has its 해석 right under it; every 해석 is in the other
+- form: the scene starts with 면접관; in a kit with a note, every 면접관 and 나 line has its 해석 right under it; every 해석 is in the other
   language (Korean under English, English with no Korean under a scene spoken in Korean, whose particle and wording rules
   then read its Korean lines); the
   stress and key-phrase marks pair up; ` // ` never starts or ends a line;
@@ -431,7 +478,7 @@ dialogue, as the board counts them). So does a page of the kit that is not there
   a number or a name the earlier files did not hold; `--strict` grounds in the materials outside the checked files
   only, with whole-word name matching (the mode `draft` uses);
 - wording: banned words, padding phrases, forbidden wording, banned characters and spaced particles from the style
-  packs;
+  packs, the Korean lists on what is said in a Korean interview;
 - length, with `--base`: no scene's lines may get shorter, and with `--grow F` they must reach F times their earlier
   length (except `grow_skip`).
 
@@ -464,15 +511,22 @@ measures another set of the same form instead, such as the example kit's cards a
   markdown headings);
 - every abbreviation in the submitted resume and portfolio (a title set in capitals is not one) and every skill in the
   profile;
-- behavioral and company questions (`src/interview/questions.json`), one more per heading of the research files;
-- the opening logistics: greeting, sound check, camera, sharing the portfolio.
+- a question about each licence the person holds, when the posting asks for a licence or names it;
+- behavioral and company questions (`src/interview/questions.json`) for the person's path and the interview's market,
+  one more per heading of the research files;
+- pay and timing (`logistics`), and the offer's terms once an offer came (`offer`);
+- the opening for the next round's format (the board's round `format`; a video call when it has none): greeting, sound
+  check on a call, camera on video, sharing the portfolio on video when one was sent, finding the office in person.
 
-Each entry has rule-made questions in English and Korean and a coverage rating against the existing scenes (below).
+Each entry has rule-made questions in English and Korean, its text in the interview's language, and a coverage rating
+against the existing scenes (below).
 `plan --phrase` asks the model to phrase the questions naturally, one small call per kind.
 
-No line of a document shows what an interviewer asks about the work itself: "several nodes went down at 3 a.m., what do
-you do?" or "what is the difference between SRE and DevOps?". `plan --anticipate` asks the model once, with the posting
-and the resume, for about 24 such questions (`src/interview/prompts/anticipate.md`), half scenarios and half technical.
+No line of a document shows what an interviewer asks about the work itself: "a campaign's sign-ups dropped by half this
+week, what do you look at first?", "a patient's family asks why the discharge was moved" or "several nodes went down at
+3 a.m., what do you do?", and the job knowledge behind them. `plan --anticipate` asks the model once, with the posting and
+the resume, for about 24 such questions (`src/interview/prompts/anticipate.md`), half situations and half job knowledge,
+in the interview's language; when a round on the board is a case interview, about a third are case questions.
 They stay in `anticipated.json` and join every later map, so remaking the map costs no call. The panel asks when it
 first writes scripts for a job.
 
@@ -481,29 +535,34 @@ The map goes to `plan.json` and `plan.md` in the output folder.
 ## Drafting scenes (`draft`)
 
 `draft` writes scenes for planned questions: by default those that no scene or draft covers, or the ones named with
-`--ids`. The likeliest kinds come first (what an earlier round asked, then behavioral, company, scenario, technical,
-posting, resume, portfolio, opening, terms), so `--limit` keeps the questions nearly every interview asks, and the next run
-goes on where this one stopped. The scenes for questions asked before answer them as asked (`draft_depth.json` `asked`) and
+`--ids`. The likeliest kinds come first (what an earlier round asked, then behavioral, company, pay and timing, the
+offer, situations, cases, job knowledge, posting, resume, portfolio, opening, terms), and the kinds the next round is about
+lead (a recruiter call's pay and timing, a skills test's job knowledge), so `--limit` keeps the questions nearly every
+interview asks, and the next run goes on where this one stopped. The scenes for questions asked before answer them as asked (`draft_depth.json` `asked`) and
 go under a section of their own: L, or when the kit already uses L for a section or an id, the first letter it leaves free;
 a later run finds that section by its name.
 
 For each question, the evidence is collected without the model (`src/interview/evidence.py`). Every source is cut into
-passages, and the passages are ranked by the rare words they share with the question (BM25), so "Slurm" counts for much
-more than "job". Each source has its own share of the room: the lines of the resume that was sent, the confirmed facts,
+passages, and the passages are ranked by the rare words they share with the question (BM25), so "CRRT" or "WCAG" counts
+for much more than "job". Each source has its own share of the room: the lines of the resume that was sent, the confirmed facts,
 the passages of the profile's projects and notes, the skill groups, the stories, the portfolio, the posting and the
 research. A question about a portfolio page also has that page whole, and a question that names no topic ("what are you
 most proud of?") has the person's summary and representative work in view. If no project shares a word with the
 question, as with an English posting line and a Korean profile, the latest work stands in.
 
-The writing rules (`src/interview/prompts/draft_scene.md`, and `draft_depth.json` for how deep each kind goes, with the
-style pack's words filled in) and the evidence go to the model through `src/llm.py` `run()`, one call per scene.
+The writing rules (`src/interview/prompts/draft_scene.md`, `draft_lang.json` for the parts that follow the kit's
+languages, and `draft_depth.json` for how deep each kind goes and what a new graduate's or a career changer's answer
+leans on, with the style pack's words and `prompt_rules` filled in) and the evidence go to the model through `src/llm.py`
+`run()`, one call per scene. The prompt names the interview's language and the person's own; the pair rule, the plain
+words and the breath marks come in only when the kit has a note and plain words.
 
 Each answer is written in the scene format and checked in strict mode. In a scenario, technical or term scene, only the
 sentences that say what the person did must be grounded: a sentence that explains how a tool works may name what the
 person's documents never mention. A scene that says the person has not done something their own documents show is
 rejected, because the evidence is a selection and not everything they have done. A scene that fails is written once more
-with the reasons in hand. A scene that is hard to say aloud (an answer over about 110 words, more than three commands in
-one answer, a command too long to say, or most words in bold) is written once more as well, and kept either way.
+with the reasons in hand. A scene that is hard to say aloud (an answer over about 110 words with plain words, 160
+without, more than three commands in one answer, a command too long to say, or most words in bold) is written once more
+as well, and kept either way.
 
 With a real model, a scene that passes is then read a second time (`src/interview/prompts/verify_scene.md`). The
 evidence is collected again by what the scene itself says, since what qualifies a claim ("proposed", "a maintenance
@@ -592,10 +651,16 @@ with its sizes only, never its text (`output/_llm/calls.jsonl`).
 
 ## The example
 
-`examples/interview/` is a fictional workspace: the person of `examples/sample_ko.json` applying for a fictional
-platform job at a fictional company. It has a posting, research notes, a submitted resume and portfolio as text, three
-stories, a style pack, 15 scenes in three files, phrasings, a 15-question eval set and an answer key
-(`expected_findings.json`). One scene (R1) says a rollback took "about 5" minutes where the portfolio says 4, so that
+`examples/interview/` is a fictional workspace with three people, each with a job of their own:
+
+| Job | Person | Interview |
+|---|---|---|
+| `gamma-platform` | the engineer of `examples/sample_ko.json` | in English, Korean under each line, plain English |
+| `theta-brand-marketing` | a new graduate in marketing (`people/seoyun_ko.json`) | in Korean, no note, natural Korean |
+| `iota-product-design` | a product designer whose own language is English (`people/jordan_en.json`) | in English, English labels, no note |
+
+The engineer's job has a posting, research notes, a submitted resume and portfolio as text, three stories, a style pack,
+15 scenes in three files, phrasings, a 15-question eval set and an answer key (`expected_findings.json`). One scene (R1) says a rollback took "about 5" minutes where the portfolio says 4, so that
 `check --strict` and `audit --consistency` have something to find, and one portfolio line (the engineering day) is
 answered by no scene, for the portfolio claims.
 

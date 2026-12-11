@@ -4,10 +4,11 @@
 
 # Offerowl user guide
 
-Offerowl works from your files alone. It reads your old resumes, portfolios and notes into facts that keep the words of the
-file they came from, and writes your resume, portfolio deck, cover letter and interview scripts from those facts, every
-sentence citing them. There is nothing to type or fill in. This guide takes you from your first files to a finished
-application, in the panel. The pictures show a fictional person.
+Offerowl works from your files. It reads your old resume, transcripts, certificates or licences, internship and activity
+records, portfolio and notes into facts that keep the words of the file they came from, and writes your resume, portfolio
+deck, cover letter and interview scripts from those facts, every sentence citing them. Your files come first; then a few
+questions only you can answer. This guide takes you from your first files to a finished application, in the panel. The
+pictures show a fictional person.
 
 In this guide:
 
@@ -35,25 +36,27 @@ In this guide:
 desktop app it opens by itself, and an icon by the clock opens it again or quits. Run any other way, `offerowl open` brings it
 up in your browser.
 
-To read your files and write, Offerowl uses an AI agent you are signed in to: install Claude Code or Codex and sign in once,
-in a terminal or with **Sign in** on the agent's panel ([8. The AI agent](#8-the-ai-agent), which also covers a local model).
-With none, an Offerowl profile file still becomes PDFs.
+To read your files and write, Offerowl uses an AI agent you are signed in to: Claude Code, which needs a paid Claude plan
+or a Claude Console account, or Codex, which needs a ChatGPT sign-in or an OpenAI API key. Install one and press **Sign
+in** on the agent's panel, which opens the agent's own sign-in in your browser ([8. The AI agent](#8-the-ai-agent), which
+also covers a local model). With none, an Offerowl profile file still becomes PDFs.
 
-The first time, while the workspace holds nothing, the **setup guide** opens over the page. Its four steps say how things
-stand, and each holds the one key that fixes what is missing; a step that works shows a tick.
+The first time, while the workspace holds nothing, the **setup guide** opens over the page. Its five steps say how things
+stand and what a run makes, and each holds the one key that fixes what is missing; a step that works shows a tick.
 
 | Step | What it shows |
 |:---|:---|
 | AI agent | The agent this PC has and whether it is signed in, with **Sign in**, **Turn it on** or the page to get it from, and the choice of agent |
 | Typesetting | Whether the PDFs can be made on this PC, with **Install them** for the libraries (once, with the network) or **Get Docker** |
 | Look | The language and the theme |
-| Start | **Choose files** for your own, or **Try an example** for the fictional person's |
+| Documents | The languages a run makes the documents in (Korean, English or both; the panel's language until you choose) and whether a portfolio deck goes with the resume |
+| Start | **Choose files** for your own, or **Try an example** with one of the fictional people |
 
 It opens by itself once in a browser. **Setup guide**, the first item of the settings menu (the gear), opens it again.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/guide-setup-dark.png">
-  <img alt="The setup guide: the owl's mark and its title, the four steps AI agent, Typesetting, Look and Start with ticks on those that work, and the AI agent step with Claude Code ready, its account, and the choice of agent" src="assets/guide-setup-light.png" width="560">
+  <img alt="The setup guide: the owl's mark and its title, the five steps AI agent, Typesetting, Look, Documents and Start with ticks on those that work, and the AI agent step with Claude Code ready, its account, and the choice of agent" src="assets/guide-setup-light.png" width="560">
 </picture>
 
 ## 2. Make: your files in, your documents out
@@ -63,7 +66,7 @@ next date and the latest documents. Under it, the band follows your files to you
 the files you added, the facts kept from them with their quotes, the sentences of the document in view (and any without
 evidence), and the documents made. A click opens the view each one lives in. Every application still going stands under the
 band as a note with **Docs** and **Interview**; **See the board** shows them by stage. Then three columns read from left to
-right: **Add your sources**, **Grounded writing** (your AI agent reads the files and writes from the facts alone) and **Finished
+right: **Your files**, **Writing from your files** (your AI agent reads the files and writes from the facts alone) and **Finished
 documents**.
 
 <picture>
@@ -71,7 +74,7 @@ documents**.
   <img alt="The make view before any run: on the left the place to drop files or a folder, a key to paste a path instead and a posting box; in the middle the Claude Code panel, signed in, with the account; on the right the four kinds of document a run makes and Try an example" src="assets/guide-make-light.png">
 </picture>
 
-1. **Your files.** Drop old resumes, portfolios, reports, notes or pictures of pages (PDF, DOCX, PPTX, text, images) anywhere on
+1. **Your files.** Drop old resumes, transcripts, certificates, portfolios, reports, notes or pictures of pages (PDF, DOCX, PPTX, text, images) anywhere on
    the page, or a whole folder: hidden folders, code folders such as `node_modules` and the system's own folders such as `AppData`
    and `Library` are skipped, so a whole home folder can be pasted. **Paste a path instead** opens a box for a folder's or a
    file's path, as Windows writes it (`C:\Users\...`) or as Linux does. A zip is opened into the documents in it, and LinkedIn's data
@@ -81,7 +84,7 @@ documents**.
    documents for that job. Give it later and a second run tailors them from the facts already kept, without reading your files again.
    Without one, the run makes your general edition: it keeps the resume text your profile already has and writes only what is missing.
 3. **Progress.** The middle column shows the agent's panel and the run's steps: find the files, read them, sort the career
-   facts, find the name and contact, read the posting, write the resume, make the English edition, draw the figures, answer the
+   facts, find the name and contact, read the posting, write the resume, make the English edition, draw the deck's figures, answer the
    form's questions when the posting lists them, make the PDFs, write interview scripts and save to the Desktop. Without a
    posting, the steps that need one are left out. **Stop** ends it after the step in progress; what was read by then waits in your
    profile for you to confirm, and nothing is kept until you do. Files dropped while a run goes wait for it and are read right after.
@@ -91,8 +94,8 @@ documents**.
   <img alt="A run in progress: the steps done so far lit green, the PDFs being made, the band counting the source, its facts and the sentences, and the file read on the left with the facts it gave" src="assets/guide-make-run-light.png">
 </picture>
 
-4. **Your documents.** Each document comes out as a tile with its first page: the resume and the portfolio in Korean and English and,
-   for a posting, the cover letter and the interview scripts. A tile opens its PDF; the scripts' tile opens the application's
+4. **Your documents.** Each document comes out as a tile with its first page: the resume, and the portfolio when the deck is on,
+   in the languages you chose and, for a posting, the cover letter and the interview scripts. A tile opens its PDF; the scripts' tile opens the application's
    **Interview** tab. The same files are copied to your Desktop under readable names, never over a file already there. A step that
    fails leaves the others to run, and the result lists what went wrong, one line each, beside what did come out. Before a run in
    this session, the column lists the documents made so far, and one opens in **Documents**.
@@ -101,8 +104,20 @@ The facts a run keeps are the ones whose quotes are found in their files. The na
 resume: the email and the phone by their shape, the name as the files write it. When the files do not write one of them, the result
 asks for it in one line and makes the PDFs again.
 
-**Try an example** shows the whole panel with the fictional person in `examples/`, with no agent. When you then drop your own
-files, the example leaves first, with its facts and the name and contact it filled in.
+**Try an example** shows the whole panel with one of the fictional people in `examples/people.json`, with no agent: a new
+graduate in marketing, an intensive-care nurse, a product designer applying in the US, a teacher becoming a data analyst and
+a backend engineer. The list beside the key puts first the person closest to the languages you chose. Each person's folder
+under `examples/people/` holds the kind of files they would bring (`sources/`) and a posting to try (`posting.md`). When you then drop your own files, the example leaves first, with
+its facts and the name and contact it filled in.
+
+### With only a few files
+
+A transcript, a certificate and a page of notes are enough to start. The run keeps what they say: your school and grades,
+each certificate, licence or language score, and the internships, clubs and projects your notes describe. What no file says,
+**Add a fact** in **Profile** takes in your own words, and that fact is its own evidence. Once a resume exists, **Review each
+item's depth** in **Documents** asks, item by item, the questions only you can answer (what made the work hard, what you
+tried first, what came of it), and your answers join that item's evidence. Turn the portfolio deck off in the setup's **Documents**
+step or under **Style** when you send a resume alone.
 
 ## 3. Your profile
 
@@ -114,7 +129,8 @@ Everything Offerowl writes comes from here.
 </picture>
 
 - **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG or a PNG,
-  printed in a 3:4 cell beside your name in both languages. A PNG with a transparent background is set on a studio
+  printed in a 3:4 cell beside your name on a Korean edition. An English edition, written for employers who expect none,
+  leaves it out unless you turn it on for that edition. A PNG with a transparent background is set on a studio
   backdrop in the colour of the theme you choose, lit from behind your head, so the photo follows every theme; a photo
   with its own backdrop keeps it. **On the resume** takes it off without removing it.
 - **Your files**: each shows how many facts it gave. **Remove** takes it and its facts out at once; the note that says so
@@ -194,7 +210,7 @@ under **Style**, from a file ([the table's form](USAGE.md#a-blind-edition)). Wha
 so: a portfolio file you made, the cover letter and the photo. Before the PDFs go to your Desktop they are read again, and a
 covered name that still shows anywhere in them, in the text, the title or a link, stops the export.
 
-The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for your writing rules, the language, the page limit (two to seven pages) and what tailoring makes,
+The inspector, which only Documents has, also holds **Fit** for the job in view, **Style** for your writing rules, the language, the page limit (two to seven pages), the languages and the deck every run makes and what tailoring makes,
 **Theme** for the resume's form, the deck's look, their colour and the app's look, and **History**, where a click takes back that change and everything after it.
 
 <picture>
@@ -209,7 +225,7 @@ If you already have a portfolio you made yourself, name its PDF in the profile (
 written into the file, and nothing is drawn over it.
 
 **Writing rules** in the Style tab choose the rules every sentence is written and checked by. **Offerowl's own** keeps numbers to the
-evidence and bans a few hype words. **Add your own rules** takes a rules file of yours (a JSON file, described in
+evidence and bans a few hype words and the marks of machine-written prose; a rules file of yours lies over them and changes only what it sets. **Add your own rules** takes a rules file of yours (a JSON file, described in
 [the writing guide](WRITING.md#style-packs)): no figures in the prose, how many strengths and highlights, words to avoid, the industry's
 terms for coined ones, rules in your own words. It is checked when it comes in, kept in your workspace and its backups, and used by every
 draft, every rewrite, the English edition, the answers to an application's questions and the document checks.
@@ -326,10 +342,10 @@ requirements to work on, and how ready each open application is for its intervie
 
 The agent's panel stands in the middle of **Make**, and its lamp in the bar opens it from any view. It shows
 the agent in use, its sign-in with the account and the plan, the model the last call ran on and its effort, one switch, and the
-day's requests: how many, how long they usually took (**Median response**), the average wait for the first token (**Time to
-first token**) and the average tokens a second while writing (**Tokens per second**), the tokens they read and wrote with a bar for
-each recent request, the dollar sum the CLI reports for them (on a subscription, what the API would have charged), and the
-failures with the last one's code. These figures are counted on your PC from Offerowl's own requests (the CLI's JSON result);
+day's requests: how many and how long they usually took (**Median response**), with the failures and the last one's code.
+**Details** opens the rest: the average wait for the first token (**Time to first token**) and the average tokens a second
+while writing (**Tokens per second**), the tokens they read and wrote with a bar for each recent request, and the dollar sum
+the CLI reports for them (on a subscription, what the API would have charged). These figures are counted on your PC from Offerowl's own requests (the CLI's JSON result);
 Offerowl never opens the CLI's login files.
 
 <picture>
@@ -340,7 +356,7 @@ Offerowl never opens the CLI's login files.
 | You want | Do this |
 |:---|:---|
 | Claude Code | Install it from [its page](https://code.claude.com/docs/en/setup), then press **Sign in** on the agent's panel, which opens its own sign-in in your browser, and turn the switch on |
-| Codex | Install it, press **Sign in** on the agent's panel, and turn the switch on |
+| Codex | Install it from [its page](https://developers.openai.com/codex/cli), press **Sign in** on the agent's panel, and turn the switch on |
 | A local model | Start Ollama, vLLM or LM Studio. In **Settings**, set **AI agent** to **Local model** and type the server's address. `OFFEROWL_LLM=openai-compat` and `OFFEROWL_LLM_URL`, set before starting, do the same and win over a saved choice ([USAGE.md](USAGE.md#the-ai-backend)) |
 | No AI | Leave the switch off. You still get the canvas, the fit by words, typesetting, every check, search, practice and the tracker |
 

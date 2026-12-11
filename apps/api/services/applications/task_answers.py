@@ -61,7 +61,7 @@ class AnswerTasks:
                         elif x.get("limit") == q["limit"] and x.get("unit") == q["unit"]:  # the question it was written for
                             qs.append(new)
                         else:  # the limit or the unit changed while it was written: the person's, and the answer checked against it
-                            got = {**new, "limit": x.get("limit"), "unit": x.get("unit")}
+                            got = {**{k: v for k, v in new.items() if k != "assumed"}, "limit": x.get("limit"), "unit": x.get("unit"), **({"assumed": True} if x.get("assumed") else {})}  # the limit the person picked: no longer one the form left out
                             qs.append({**got, "issues": A.problems(got, got["answer"], got.get("cites") or [], by_id, style, self.posting_of(job_id))})
                     write_json(f, {"questions": qs})  # saved after each answer
         self._set(key, state="done", step="", result={"written": len(todo)})  # the task's result
@@ -77,7 +77,7 @@ class AnswerTasks:
         by_id = {x["id"]: x["text"] for x in self.answer_facts(notes=True)}  # every kept fact, and the profile's notes
         style = draft.style_pack(self.style_spec())  # the rules as chosen now
         posting = self.posting_of(job_id)  # the names the posting gives
-        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style, posting) if not i.startswith("too_short") and i != "markup"]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer may still go
+        blocking = lambda q: [i for i in A.problems(q, q["answer"], [], by_id, style, posting) if not i.startswith(("too_short", "near_limit")) and i != "markup"]  # noqa: E731  checked again: a limit, the facts or the rules may have changed; a short answer, or one near its limit, may still go
         if any(blocking(q) for q in done):  # one still to fix
             raise ValueError("answers_need_attention")
         st = self.ws.job(job_id) or {}  # the job

@@ -28,8 +28,8 @@ from interview import corpus  # the reader that turns a file into items, as the 
 from interview.job import write_whole  # each file of the target kit written whole or not at all
 from interview.text import stem_ko  # a Korean word without its particle, as the search reads it
 
-DLG = re.compile(r"^(\s*(?:-\s+)?)\*\*(면접관|나)\*\*\s*[:：]?\s*(.*)$")  # a spoken line
-TR = re.compile(r"^\s*(?:-\s+)?\*\*해석\*\*\s*[:：]?\s*(.*)$")  # the line under it
+DLG = re.compile(r"^(\s*(?:-\s+)?)\*\*(면접관|나|Interviewer|Me)\*\*\s*[:：]?\s*(.*)$")  # a spoken line, its label in Korean or in English
+TR = re.compile(r"^\s*(?:-\s+)?\*\*(?:해석|Translation)\*\*\s*[:：]?\s*(.*)$")  # the line under it
 HEAD = re.compile(r"^### ([A-Z])(\d+)(b?)\.(.*)$")  # a scene's heading: its letter, number and title
 CAT = re.compile(r"^## ([A-Z])\.\s+(.*)$")  # a category's heading
 BULLET = re.compile(r"^-\s+\*\*(.+?)\*\*\s*[:：]?\s*(.*)$")  # a bold-labelled bullet
@@ -72,7 +72,8 @@ def turn_round(lines):
             said = t.group(1).strip()  # the Korean, spoken
             notes = [n for n in STAGE.findall(m.group(3)) if n not in said]  # a stage note the Korean does not have yet goes with it
             out.append(f"{m.group(1)}**{m.group(2)}** {' '.join(notes + [said])}")
-            out.append(f"{m.group(1)}**해석** {plain_en(m.group(3))}")  # the English, under it
+            under = "Translation" if m.group(2) in ("Interviewer", "Me") else "해석"  # the line under it labelled as the file labels its lines
+            out.append(f"{m.group(1)}**{under}** {plain_en(m.group(3))}")  # the English, under it
             k += 2
             continue
         out.append(lines[k])
@@ -111,8 +112,8 @@ LATIN_VOWEL = {"a": "AERO", "e": "EIR", "i": "IAR", "o": "OARU", "u": "UR", "y":
 LATIN_CONSONANT = {"b": "P", "p": "P", "f": "P", "v": "P", "d": "T", "t": "T", "k": "K", "q": "K", "s": "S", "z": "S", "j": "S",
                    "l": "L", "r": "L", "m": "M", "n": "N", "x": "KS"}  # by the Korean letter each is written with (f as ㅍ, z and j as ㅈ, r as ㄹ); h and w are not
 DIGITS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")  # a digit in a name is said as its word
-SAID = re.compile(r"^\s*(?:[-*]\s+)?\*\*(면접관|나|EN|해석|KO|국문)\*\*\s*[:：]?\s*(.*)$")  # a line of a scene in one language: spoken (면접관, 나, EN) or its Korean (해석, KO, 국문)
-KOREAN_FIELDS = ("해석", "KO", "국문")  # the fields that hold the Korean of a spoken line
+SAID = re.compile(r"^\s*(?:[-*]\s+)?\*\*(면접관|나|EN|해석|KO|국문|Interviewer|Me|Translation)\*\*\s*[:：]?\s*(.*)$")  # a line of a scene in one language: spoken (면접관, 나, EN) or its Korean (해석, KO, 국문), the labels in either language
+KOREAN_FIELDS = ("해석", "KO", "국문", "Translation")  # the fields that hold the Korean of a spoken line
 
 
 def sound(out, c):

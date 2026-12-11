@@ -429,6 +429,15 @@ class TestTracker(PanelCase):
         job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)
         self.assertEqual(("submitted", "2026-10-05"), (job["stage"], job["dates"]["submitted"]))
         self.assertEqual([], validate.check_file("job", self.tmp / "data" / "workspace" / "jobs" / jid / "status.json"))  # still fits its schema
+        # rounds beyond a software interview, and how a round is held
+        test = self.post("/api/v1/tracker/round", {"job": jid, "kind": "aptitude", "format": "in_person", "at": "2026-11-20"})["round"]  # a written test, on site
+        self.assertEqual(("aptitude", "in_person"), (test["kind"], test["format"]))
+        self.post("/api/v1/tracker/round", {"job": jid, "id": test["id"], "format": ""})  # back to not said
+        job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)
+        self.assertNotIn("format", next(r for r in job["rounds"] if r["id"] == test["id"]))
+        self.post("/api/v1/tracker/round", {"job": jid, "kind": "first", "format": "carrier pigeon", "at": "2026-11-21"}, expect=400)  # no such way
+        self.assertEqual([], validate.check_file("job", self.tmp / "data" / "workspace" / "jobs" / jid / "status.json"))  # the new fields fit the schema
+        self.post("/api/v1/tracker/round", {"job": jid, "id": test["id"], "remove": True})
         self.assertIsNone(self.post("/api/v1/tracker/round", {"job": jid, "id": call["id"], "remove": True})["round"])  # off the card
         self.post("/api/v1/undo", {})  # and back
         job = next(j for j in self.get("/api/v1/state")["jobs"] if j["id"] == jid)

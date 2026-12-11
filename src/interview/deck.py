@@ -10,7 +10,8 @@ the portfolio, the expected situations, the technical questions, and the questio
   - the translation after the dialogue as one note, never line by line between the spoken lines;
   - the notes written under the script (the key line, what to say if they dig further);
   - the other questions the same script answers: a script prints once.
-A kit whose scripts are in English ends with the lines that ask again and buy time.
+The deck ends with the lines that ask again and buy time, in the interview's language, the plainer ones for a speaker of another
+language. Within a day of the round each part keeps its three likeliest scripts.
 
 The search view serves it at /deck (?kinds=posting,resume  ?ids=A1,B2  ?n=6  ?lang=ko), and the browser's print dialog
 saves it as a PDF. `deck --pdf` writes the same page to deck.pdf with Playwright's Chromium.
@@ -25,20 +26,39 @@ from interview import check, corpus, i18n  # scenes, items, strings
 from interview import plan as ivplan  # the question map when none was written
 from interview.cue import PRINT_KEY, PRINT_SCRIPT, _unref, drop_record_notes, line_html  # the cue cards' cross-reference filter, the notes on the writer's records, speech and print key marks
 
-ORDER = ("opening", "asked", "behavioral", "company", "posting", "resume", "portfolio", "scenario", "technical", "closing")  # as an interview runs, what an earlier round asked right after the greeting
+ORDER = ("opening", "asked", "behavioral", "company", "posting", "resume", "portfolio", "scenario", "case", "technical", "logistics", "offer", "closing")  # as an interview runs, what an earlier round asked right after the greeting
 PER_KIND = {"opening": 2, "asked": 10, "behavioral": 6, "company": 2, "posting": 8, "resume": 5, "portfolio": 4,  # scripts per part by default:
-            "scenario": 5, "technical": 5, "closing": 1}  # the likeliest of each, so the deck stays one sitting's reading
+            "scenario": 5, "case": 3, "technical": 5, "logistics": 3, "offer": 2, "closing": 1}  # the likeliest of each, so the deck stays one sitting's reading
+DIGEST = 3  # scripts per part within a day of the round: what is left to learn is what can be learned by then
 CLOSING = "your questions"  # the behavioral topic asked at the end, which closes the deck
 NOTE_HEAD = re.compile(r"^(?:-\s+)?\*\*([^*]{1,12})\*\*\s*[:：]?\s*")  # a note line's own label, such as **핵심** or **주의**
-# The lines that ask again and buy time in an English interview, in order with the page strings' deck_stall_uses
-STALL = ["Sorry, / ==could you say that **again**==, / a bit more **slowly**?",
-         "Sorry, / the audio **cut out** for a second. / Could you repeat the **last part**?",
-         "==Just to make sure I **understood**==, / you're asking how I would **handle** ..., / **right**?",
-         "**Good** question. // ==Let me take a **second** / to organize my thoughts==.",
-         "==Let me put it **simply**==. // In **other** words, / ...",
-         "I'm not sure of the **exact** word, / but it's the part that ...",
-         "Honestly, / I haven't used that **directly**. // ==The **closest** thing I've done is== ...",
-         "So, / that's the **short** version. // ==Would you like more **detail** / on any part==?"]
+# The lines that ask again and buy time, by the interview's language, in the order they are printed: each (line, its use in the
+# page strings' deck_stall_uses, who it is for). "plain": a speaker of another language (the kit's plain switch), "native": a
+# speaker of it, "all": everyone. A question one need not answer (age, family, religion, health) has its line too.
+STALL = {"en": [("Sorry, / ==could you say that **again**==, / a bit more **slowly**?", "again_slowly", "plain"),
+                ("Sorry, / ==could you say that **again**==?", "again", "native"),
+                ("Sorry, / the audio **cut out** for a second. / Could you repeat the **last part**?", "cut", "all"),
+                ("==Just to make sure I **understood**==, / you're asking how I would **handle** ..., / **right**?", "check", "all"),
+                ("==Let me take a **second** / to organize my thoughts==.", "time", "all"),
+                ("==Let me put it **simply**==. // In **other** words, / ...", "simply", "plain"),
+                ("I'm not sure of the **exact** word, / but it's the part that ...", "word", "plain"),
+                ("Honestly, / I haven't used that **directly**. // ==The **closest** thing I've done is== ...", "not_done", "all"),
+                ("So, / that's the **short** version. // ==Would you like more **detail** / on any part==?", "end", "all"),
+                ("I'd ==rather keep that **private**==, / but I'm **happy** to talk about ...", "private", "all")],
+         "ko": [("죄송하지만 / ==질문을 **한 번 더**== 말씀해 주시겠어요?", "again", "all"),
+                ("잠시 / ==생각을 **정리**해도 될까요==?", "time", "all"),
+                ("제가 이해한 질문이 / ==...에 관한 것이 **맞습니까**==?", "check", "all"),
+                ("직접 해 보지는 못했습니다. // ==가장 **가까운** 경험은== ...", "not_done", "all"),
+                ("정확한 **수치**는 / ==확인해서 다시 말씀드리겠습니다==.", "figure", "all"),
+                ("그 부분은 / ==개인적인 일이라 말씀드리기 **어렵습니다**==. // 대신 ...", "private", "all")]}
+
+
+def stall_lines(speak, plain, uses):
+    """[(line, use)] that ask again and buy time in an interview held in speak, for a speaker of another language (plain) or
+    of it; uses: the page strings' deck_stall_uses."""
+    who = "plain" if plain else "native"  # the lines for this speaker, and those for everyone
+    return [(line, uses.get(key, "")) for line, key, k in STALL.get(speak, STALL["en"]) if k in ("all", who)]
+
 
 
 def rows_of(job):
@@ -126,13 +146,14 @@ def closing_scene(scenes):
     return min(found, key=lambda sid: ROLE_ORDER.get(scenes[sid][0].get("role"), 4), default=None)  # in file order within a role
 
 
-def pick(rows, scenes, kinds=None, ids=None, n=None):
-    """[[part, [rows], scene id]] in the deck's order: each script once, with every question it answers."""
+def pick(rows, scenes, kinds=None, ids=None, n=None, caps=None):
+    """[[part, [rows], scene id]] in the deck's order: each script once, with every question it answers. caps: scripts per
+    part (per_kind), else n for each, else PER_KIND."""
     chosen, seen = [], {}  # the pages; scene id -> its page
     for part in ORDER:  # as an interview runs
         if kinds and part not in kinds:  # a part left out on request
             continue
-        cap, taken = (n or PER_KIND.get(part, 4)), 0  # how many scripts this part prints
+        cap, taken = (n or (caps or PER_KIND).get(part, 4)), 0  # how many scripts this part prints
         for r in rows:  # the map's order: the posting's lines in order, the standard questions in theirs
             if kind_of(r) != part:  # another part's question
                 continue
@@ -176,9 +197,18 @@ def file_order(rows, scenes, files=None):
     return chosen
 
 
-def is_english(scenes):
-    """True when the scripts are spoken in English: their lines carry a translation."""
-    return any(tr for _, pairs, _ in scenes.values() for _, _, tr in pairs)  # any translated line
+def per_kind(job, n=None):
+    """Scripts per part: n for every part when asked; else the parts the next round's kind is about grow and the others shrink
+    (plan.FOCUS), and within a day of the round every part keeps DIGEST: what is left to learn is what can be learned by then."""
+    if n:  # asked for
+        return {k: n for k in ORDER}
+    caps = dict(PER_KIND)  # the usual sizes
+    r = ivplan.next_round(job) or {}  # the round being prepared
+    for k, v in ivplan.FOCUS.get(r.get("kind"), {}).items():  # its kind's own sizes
+        caps[k] = v
+    if ivplan.within_day(r):  # the round is tomorrow or today
+        caps = {k: min(v, DIGEST) for k, v in caps.items()}
+    return caps
 
 
 def ask_of(row, lang):
@@ -271,11 +301,11 @@ code { font: 500 .92em/1 "JetBrains Mono", Consolas, monospace; }
 """
 
 
-def scene_page(part, rows, item, pairs, notes, s, english, unref):
+def scene_page(part, rows, item, pairs, notes, s, langs, unref):
     """One script's page: the question, the dialogue, the translation as one note, the notes, the other questions."""
     lead = rows[0]  # the question that put the script in the deck
-    ask = ask_of(lead, "en" if english else "ko")  # as the interviewer asks it
-    sub = ask_of(lead, "ko") if english else ""  # its Korean under it in an English deck
+    ask = ask_of(lead, langs["speak"])  # as the interviewer asks it
+    sub = ask_of(lead, langs["note"]) if langs["note"] not in ("none", langs["speak"]) else ""  # in the note's language under it
     title = unref(item.get("tko") or item.get("ten") or "").replace("**", "").replace("==", "")  # the script's own title
     talk = []  # the spoken lines
     for who, en, _ in pairs:  # in order
@@ -295,7 +325,7 @@ def scene_page(part, rows, item, pairs, notes, s, english, unref):
             + "".join(f"<p>{note_html(unref(ln))}</p>" for ln in kept) + "</div>") if kept else ""  # what to say if they dig further
     also = ""  # the other questions this script answers
     if len(rows) > 1:  # it answers more than the one that put it here
-        lis = "".join(f"<li>{html.escape(ask_of(r, 'en' if english else 'ko'))}</li>" for r in rows[1:])  # each as it is asked
+        lis = "".join(f"<li>{html.escape(ask_of(r, langs['speak']))}</li>" for r in rows[1:])  # each as it is asked
         also = f'<div class="note also"><h3>{html.escape(s["deck_also"])}</h3><ul>{lis}</ul></div>'  # named under it
     draft = f'<span class="draft">{html.escape(s["deck_draft"])}</span>' if item.get("draft") else ""  # an agent's draft says so
     return (f'<section class="scene" data-id="{html.escape(item["id"])}"><header><div>'
@@ -305,7 +335,7 @@ def scene_page(part, rows, item, pairs, notes, s, english, unref):
             f'<div class="cols"><div class="talk">{"".join(talk)}</div>{trans}{memo}{also}</div></section>')
 
 
-def posting_page(rows, scenes, s, english, unref):
+def posting_page(rows, scenes, s, unref):
     """The posting line by line, with the script that answers each line and how well."""
     lines = [r for r in rows if kind_of(r) == "posting"]  # every posting line, in order
     if not lines:  # a job with no posting text
@@ -338,9 +368,9 @@ def cover_page(job, pages, rows, s, company, role):
             + f'</div><div class="what">{"".join(cells)}</div><footer>{html.escape(s["deck_made"].format(date=made))}</footer></section>')
 
 
-def stall_page(s):
-    """The lines that ask again and buy time, for an English interview."""
-    cells = "".join(f'<div><p>{line_html(en)}</p><span>{html.escape(use)}</span></div>' for en, use in zip(STALL, s["deck_stall_uses"]))  # each with its use
+def stall_page(s, langs):
+    """The lines that ask again and buy time, in the interview's language."""
+    cells = "".join(f'<div><p>{line_html(en)}</p><span>{html.escape(use)}</span></div>' for en, use in stall_lines(langs["speak"], langs["plain"], s["deck_stall_uses"]))  # each with its use
     return f'<section class="pg"><h2 class="sec">{html.escape(s["deck_stall_title"])}</h2><div class="stall">{cells}</div></section>'
 
 
@@ -387,6 +417,7 @@ def select(job, kinds=None, ids=None, n=None):
     pages is [[part, [rows], scene id]] in the deck's order; kinds and ids are None when not asked for."""
     scenes = scenes_of(job)  # every script
     rows = rows_of(job)  # the question map
+    caps = per_kind(job, n)  # scripts per part, for the round being prepared
     want_kinds = {k.strip() for k in kinds.split(",") if k.strip()} if kinds else None  # parts asked for
     want_ids = {i.strip() for i in ids.split(",") if i.strip()} if ids else None  # scripts asked for
     in_file_order = (job.kit.get("deck") or {}).get("order") == "file" and not want_kinds and not want_ids  # kit.json "deck": {"order": "file"}
@@ -395,7 +426,7 @@ def select(job, kinds=None, ids=None, n=None):
         pages = file_order(rows, scenes, files)  # in the file's order
         if files:  # the kit's other scripts follow as the map ranks them, as in a deck made from the map alone
             printed = {sid for _, _, sid in pages}  # already in
-            extra = [pg for pg in pick(rows, scenes, None, None, n) if pg[2] not in printed]  # the posting, the resume, the technical questions
+            extra = [pg for pg in pick(rows, scenes, None, None, n, caps) if pg[2] not in printed]  # the posting, the resume, the technical questions
             sizes = {}  # how many scripts each leftover part brings
             for pg in extra:
                 sizes[pg[0]] = sizes.get(pg[0], 0) + 1
@@ -405,7 +436,7 @@ def select(job, kinds=None, ids=None, n=None):
                 pages.append(pg)  # in the map's order, after the file's own scripts
         pages = asked_first(pages, rows, scenes, n)  # what an earlier round asked, right after the greeting
     else:  # the map's likeliest questions, part by part
-        pages = pick(rows, scenes, want_kinds, want_ids, n)  # what the deck prints
+        pages = pick(rows, scenes, want_kinds, want_ids, n, caps)  # what the deck prints
     return pages, scenes, rows, want_kinds, want_ids
 
 
@@ -423,20 +454,21 @@ def data(job, kinds=None, ids=None, n=None, lang=None):
     s = i18n.page(lang)  # the deck's words
     unref = _unref(job.kit)  # the writer's cross-references are removed, as on the page
     pages, scenes, rows, want_kinds, want_ids = select(job, kinds, ids, n)  # what the page prints
-    english = is_english(scenes)  # spoken in English: the question is asked in English, with its Korean under it
+    langs = check.languages(job)  # spoken in English or Korean, the note under each line, plain words
+    english = langs["speak"] == "en"  # an English interview
     company, role = company_role(job)  # as the cover names them
     plain = lambda x: unref(x or "").replace("**", "").replace("==", "")  # noqa: E731  a title without the writer's marks
     out = []  # the scripts, in the deck's order
     for part, rs, sid in pages:  # each script once
         item, pairs, notes = scenes[sid]  # its dialogue and the notes under it
-        ask = ask_of(rs[0], "en" if english else "ko")  # the question that put it in the deck, as the interviewer asks it
-        sub = ask_of(rs[0], "ko") if english else ""  # its Korean under it in an English deck
+        ask = ask_of(rs[0], langs["speak"])  # the question that put it in the deck, as the interviewer asks it
+        sub = ask_of(rs[0], langs["note"]) if langs["note"] not in ("none", langs["speak"]) else ""  # in the note's language under it
         out.append({"id": item["id"], "part": part, "ask": ask, "sub": sub if sub != ask else "", "title": plain(item.get("tko") or item.get("ten")),
                     "draft": bool(item.get("draft")),  # an agent's draft says so
                     "korean": check.korean_spoken([(w, t, 0) for w, t, _ in pairs]),  # spoken in Korean: the lines under it are English
                     "turns": [{"who": "interviewer" if who == "면접관" else "me", "en": unref(en), "ko": unref(ko)} for who, en, ko in pairs],  # spoken lines, each with its translation
                     "notes": [re.sub(r"^-\s+", "", unref(ln).strip()) for ln in notes if ln.strip() and not ln.strip().startswith("#")],  # what to say if they dig further
-                    "also": [ask_of(r, "en" if english else "ko") for r in rs[1:]]})  # the other questions it answers
+                    "also": [ask_of(r, langs["speak"]) for r in rs[1:]]})  # the other questions it answers
     posting = []  # the posting line by line, as the page's second page
     if pages and not want_ids and (not want_kinds or "posting" in want_kinds):  # the page prints it on the same terms
         for r in rows:  # in the map's order
@@ -448,7 +480,7 @@ def data(job, kinds=None, ids=None, n=None, lang=None):
     parts = {}  # part -> scripts in it
     for part, _, _ in pages:  # in order
         parts[part] = parts.get(part, 0) + 1  # counted
-    stall = [{"en": en, "use": use} for en, use in zip(STALL, s["deck_stall_uses"])] if pages and english and not want_ids else []  # the lines that buy time
+    stall = [{"en": en, "use": use} for en, use in stall_lines(langs["speak"], langs["plain"], s["deck_stall_uses"])] if pages and not want_ids else []  # the lines that buy time, in the interview's language
     words = {k[len("deck_"):]: s[k] for k in ("deck_title", "deck_translation", "deck_english", "deck_notes", "deck_also", "deck_draft", "deck_none", "deck_posting_title",
                                              "deck_posting_cols", "deck_cov", "deck_parts", "deck_scripts", "deck_questions", "deck_stall_title", "deck_empty")}  # the deck's own words
     return {"company": company, "role": role, "english": english, "lang": s["lang"], "words": words,
@@ -461,17 +493,17 @@ def page(job, kinds=None, ids=None, n=None, lang=None, fonts="fonts", embedded=F
     s = i18n.page(lang)  # the page's language
     unref = _unref(job.kit)  # the writer's cross-references are removed, as on the search view
     pages, scenes, rows, want_kinds, want_ids = select(job, kinds, ids, n)  # what the deck prints
-    english = is_english(scenes)  # spoken in English
+    langs = check.languages(job)  # spoken in English or Korean, the note under each line, plain words
     company, role = company_role(job)  # how the cover names them
     body = []  # the pages
     if pages:  # anything to print
         body.append(cover_page(job, pages, rows, s, company, role))  # the cover
         if not want_ids and (not want_kinds or "posting" in want_kinds):  # the whole interview on one page, unless only some scripts were asked for
-            body.append(posting_page(rows, scenes, s, english, unref))  # the posting line by line
-        flow = [scene_page(part, rs, *scenes[sid], s, english, unref) for part, rs, sid in pages]  # each script once
+            body.append(posting_page(rows, scenes, s, unref))  # the posting line by line
+        flow = [scene_page(part, rs, *scenes[sid], s, langs, unref) for part, rs, sid in pages]  # each script once
         body.append(f'<div class="pg flow">{"".join(flow)}</div>')  # one after another, as many to a page as fit
-        if english and not want_ids:  # an English interview
-            body.append(stall_page(s))  # the lines that buy time
+        if not want_ids:  # the whole deck
+            body.append(stall_page(s, langs))  # the lines that buy time, in the interview's language
     sheet = "".join(body) if body else f'<p class="empty">{html.escape(s["deck_empty"])}</p>'  # the deck, or why there is none
     count = s["deck_count"].format(n=len(pages))  # how many scripts it holds
     look = ' class="embedded"' if embedded else ""  # inside the panel: no bar of its own, the panel's desk behind the pages

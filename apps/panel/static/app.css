@@ -614,7 +614,7 @@ button.mt-row:hover .mt-name { text-decoration: underline; text-underline-offset
 .setup-mark { flex: none; width: 28px; height: 28px; }
 .setup-head h2 { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: 750; }
 .setup-head h2:focus { outline: none; }                                                  /* where the keyboard starts in the guide, a title and not a key */
-.setup-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap-xs); padding: 0 var(--pad-l) var(--gap-s); border-bottom: 1px solid var(--paper-line); }
+.setup-steps { display: grid; grid-template-columns: repeat(5, auto); gap: var(--gap-xs); padding: 0 var(--pad-l) var(--gap-s); border-bottom: 1px solid var(--paper-line); }
 .setup-step { display: flex; align-items: center; gap: var(--gap-s); min-width: 0; min-height: var(--ctl-h); padding: 0 var(--gap-s); border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--ink-3); font: inherit; font-size: var(--fs-sm); font-weight: 650; text-align: left; cursor: pointer; }
 .setup-step:hover { background: var(--pane-hover); color: var(--ink); }

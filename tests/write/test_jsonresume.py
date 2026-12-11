@@ -51,8 +51,13 @@ class ImportTests(unittest.TestCase):  # JSON Resume -> profile
         self.assertEqual(parts["awards"]["lines"], [["Hackathon winner", "Example Meetup", "2019.10"]])  # awards as dated lines
         self.assertEqual(parts["languages"]["items"], ["English: Fluent", "Korean: Basic"])  # languages as items
 
-    def test_parts_without_a_place_travel_along(self):  # interests, volunteer work and meta are kept for the way back
-        self.assertEqual(set(self.prof["_jsonresume"]), {"interests", "volunteer", "meta"})  # kept under _jsonresume
+    def test_parts_without_a_place_travel_along(self):  # interests and meta are kept for the way back
+        self.assertEqual(set(self.prof["_jsonresume"]), {"interests", "meta"})  # kept under _jsonresume
+
+    def test_volunteer_work_is_a_role_of_its_own_type(self):  # printed under its own heading, never counted as employment
+        vol = [r for r in self.prof["roles"] if r.get("type") == "volunteer"]
+        self.assertEqual([("Example Coding Club", "Mentor", "2019.01", None)], [(r["org"], r["title"], r["start"], r["end"]) for r in vol])
+        self.assertTrue(all("type" not in r for r in self.prof["roles"] if r not in vol))  # the jobs keep the default type
 
     def test_not_a_resume_is_refused(self):  # a wrong document
         with self.assertRaises(ValueError):  # is refused
@@ -84,7 +89,8 @@ class RoundTripTests(unittest.TestCase):  # both directions
         self.assertEqual(back["publications"][0]["publisher"], "Example Journal")  # publications
         self.assertEqual(back["languages"], RESUME["languages"])  # languages
         self.assertEqual(back["interests"], RESUME["interests"])  # kept through the profile
-        self.assertEqual(back["volunteer"], RESUME["volunteer"])  # volunteer work kept through the profile
+        self.assertEqual(back["volunteer"], RESUME["volunteer"])  # volunteer work goes back as it came
+        self.assertNotIn("Example Coding Club", [w["name"] for w in back["work"]])  # and never as a job
         self.assertEqual(back["meta"]["theme"], "elegant")  # the input's meta survives, with Offerowl's stamp added
         self.assertEqual(back["meta"]["offerowl"]["lang"], "en")  # and the language of the export
 

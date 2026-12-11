@@ -16,8 +16,10 @@ from .facts import FACT_FILES  # the files a fact change touches
 
 SOURCE_ID = re.compile(r"m\d{1,9}")  # a source's id, as Workspace.add_material makes them
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
-EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional person the first run can try
+EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the fictional engineer a request that names no person gets, as before people were offered
 EXAMPLE_EN = ROOT / "examples" / "sample_full_en.json"  # the same person, written in English, for someone using the panel in English
+PEOPLE = ROOT / "examples" / "people.json"  # the fictional people the first run offers: each one's profile files and a line on who they are
+LANGS = ("ko", "en")  # the editions' languages
 REBUILT = ("profile/profile.json", "profile/evidence.json")  # made again from the fact files after every undo (apps/api/routes.py): no step needs its copy
 
 
@@ -29,24 +31,86 @@ def materials_now(api) -> list[dict]:
     return [{**m, "facts": held.get(m["id"], 0)} if m.get("state") == "done" else m for m in api.ws.materials()]
 
 
-def add_example(api, lang: str | None = None) -> dict:
-    """The fictional example person as material, read at once: the first run's "Try it with an example". In English when
-    the panel is, so the first resume a person sees is one they can read."""
-    example = EXAMPLE_EN if lang == "en" else EXAMPLE  # by the page's language
+def people() -> list[dict]:
+    """The fictional people of examples/people.json, in its order: {id, lang, profiles: {lang: file}, about: {ko, en}}. A
+    person's own language is the one they write in; `profiles` names a profile file per language they have one in."""
+    if not PEOPLE.is_file():  # a trimmed copy of the repository: no one to offer, and the engineer still answers a request with no person
+        return []
+    doc = json.loads(PEOPLE.read_text(encoding="utf-8"))  # shipped with the repository and every package of it
+    out = []  # the people whose files are all there
+    for p in doc.get("people") or []:  # each person
+        files = {k: ROOT / "examples" / v for k, v in (p.get("profiles") or {}).items() if k in LANGS and isinstance(v, str)}  # their profile files
+        if p.get("id") and files and all(f.is_file() for f in files.values()):  # a person with every file in place
+            out.append({**p, "profiles": files})
+    return out
+
+
+def example_files() -> list[Path]:
+    """Every profile file a fictional person is added from: the people's, and the engineer's of earlier releases."""
+    files = [EXAMPLE, EXAMPLE_EN] + [f for p in people() for f in p["profiles"].values()]  # every one of them
+    return list(dict.fromkeys(files))  # each once
+
+
+def closest_first(everyone: list[dict], wanted: list[str]) -> list[dict]:
+    """The people ordered by how close each is to the editions the person makes (`wanted`, the setting `langs` or the page's
+    language): those who write in one of those languages first, then those with a profile in every one of them (with no agent
+    on, a profile in that language is the only way to see that edition), then the file's order."""
+    def key(p):  # smaller is closer
+        return (p.get("lang") not in wanted, not all(k in p["profiles"] for k in wanted))
+    return sorted(everyone, key=key)  # stable: the file's order among equals
+
+
+def examples(api, lang: str | None = None) -> dict:
+    """GET /api/v1/examples: the people to try, closest to the person's setting first, each with the words the page shows.
+    `lang` is the page's language, which stands for the setting while there is none."""
+    page = lang if lang in LANGS else "ko"  # the page's language
+    langs = api.settings().get("langs")  # the editions the person makes, once the setup asked
+    wanted = [x for x in langs if x in LANGS] if isinstance(langs, list) and langs else [page]  # else the page's language
+    out = []  # what the page lists
+    for p in closest_first(people(), wanted):
+        files = p["profiles"]  # a profile per language
+        f = files.get(page) or files.get(p.get("lang")) or next(iter(files.values()))  # the one the page's language reads first
+        who = json.loads(f.read_text(encoding="utf-8")).get("person") or {}  # the name the profile gives
+        about = p.get("about") if isinstance(p.get("about"), dict) else {}  # who they are, in both languages
+        out.append({"id": p["id"], "name": str(who.get("name") or ""), "name_en": str(who.get("name_en") or ""), "lang": p.get("lang"),
+                    "langs": [k for k in LANGS if k in files], "about": str(about.get(page) or about.get("en") or "")})
+    return {"people": out, "closest": out[0]["id"] if out else None}  # the first is the one offered
+
+
+def example_file(lang: str | None = None, person: str | None = None) -> Path:
+    """The profile file "Try an example" reads: the named person's in the page's language when they have one, else in their
+    own; with no person named, the engineer as earlier releases added him."""
+    if person is None:  # a request from before people were offered
+        return EXAMPLE_EN if lang == "en" else EXAMPLE  # by the page's language
+    p = next((x for x in people() if x["id"] == person), None)  # the person named
+    if p is None:  # a name the list does not have
+        raise ValueError("person")  # 400 bad_request, what names the field
+    files = p["profiles"]  # a profile per language
+    return files.get(lang) or files.get(p.get("lang")) or next(iter(files.values()))  # theirs in the page's language, else their own
+
+
+def add_example(api, lang: str | None = None, person: str | None = None) -> dict:
+    """A fictional person as material, read at once: the first run's "Try an example". In the page's language when the
+    person has a profile in it, so the first resume someone sees is one they can read."""
+    if person is not None and not isinstance(person, str):  # a number or a list
+        raise ValueError("person")
+    example = example_file(lang, person)  # the profile file to read
     made_up = {m["id"] for m in api.ws.materials() if m.get("example")}  # the example's own files, if it was added before
     st = api.facts.status()  # each fact's state
     if any(st.get(c["cid"]) == "accepted" and (c.get("source") or {}).get("material") not in made_up for c in api.facts.candidates()):
         raise ValueError("example_over_own")  # the person's own facts are kept: the made-up person would replace their profile
-    rec = api.ws.add_material(example.name, example.read_bytes())  # kept in sources/ like a picked file
+    name = f"{person}.json" if example.name == "profile.json" else example.name  # a person's folder holds a profile.json: the list shows who it is
+    rec = api.ws.add_material(name, example.read_bytes())  # kept in sources/ like a picked file
     api.ws.update_material(rec["id"], example=True)  # marked: a run on the person's own files takes it out first
+    rec = {**rec, "example": True}  # the answer says so too, as the list does
     api.tasks.ingest([rec["id"]])  # read as a profile file: no agent
     return rec  # its record
 
 
 def example_person(person: dict) -> bool:
-    """Is this the person an edition printed the example person: the example's email, under either of its names?"""
+    """Is this the person an edition printed a fictional example person: an example's email, under either of its names?"""
     from .facts import details_from  # the fields a profile file fills in
-    for doc in (EXAMPLE, EXAMPLE_EN):  # either language of the example
+    for doc in example_files():  # every fictional person, in either language
         ex = details_from(json.loads(doc.read_text(encoding="utf-8")))  # its name, its English name and its email
         if ex["email"] and str(person.get("email") or "").strip() == ex["email"] and str(person.get("name") or "").strip() in {ex["name"], ex["name_en"]}:
             return True
@@ -83,7 +147,7 @@ def remove_material(api, mid: str) -> None:
         if rec.get("example"):  # its name, email and phone leave with it, unless the person changed them since
             from .facts import details_from  # the fields a profile file fills in
             det = api.facts.details()  # what "Your details" holds
-            for doc in (EXAMPLE, EXAMPLE_EN):  # either language of the example
+            for doc in example_files():  # every fictional person, in either language
                 for k, v in details_from(json.loads(doc.read_text(encoding="utf-8"))).items():  # each field it fills
                     if v and det.get(k) == v:  # still the example's
                         stash.setdefault("details", {})[k] = det.pop(k)  # empty again; a put-back fills it once more

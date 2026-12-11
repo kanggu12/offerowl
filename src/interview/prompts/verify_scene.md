@@ -12,7 +12,8 @@ Report each statement about what the candidate did, led, measured or achieved th
 - something told as done that the evidence says was proposed, planned or stayed a plan;
 - the team's or a colleague's work told as the candidate's own;
 - a result the evidence does not state, a result with its conditions changed, or two measurements merged into one;
-- a claim stronger than the evidence ("no downtime" where the evidence says a maintenance window);
+- a claim stronger than the evidence ("no downtime" where the evidence says a maintenance window, "every patient" where
+  it says one ward, "doubled sales" where it says one campaign's sign-ups);
 - a date, title, place, name or number the evidence gives differently.
 
 Do not report how tools work, general explanations in the present tense, wording or style. Do not report something

@@ -304,7 +304,7 @@ class SwitchTests(Editions):
                 self.assertNotIn("motivation", self.parts(a, view))  # the motivation is part of the about-me
                 self.assertIn("career", self.parts(a, view))
             self.assertIs(False, a.tasks.edition_cfg(view, "ko", "navy").get("about"))  # so does the typesetter
-            self.assertEqual({}, a.tasks.edition_switches(view, "en"))  # the English edition is its own
+            self.assertEqual({"about": False}, a.tasks.edition_switches(view, "en"))  # the English edition is its own: no about-me by its market's default
             status, body, _ = self.set(r, job=job, about=True)
             self.assertEqual({"about": True, "tenure": True}, body["switches"])
             if view in (self.delta, self.latest):

@@ -24,7 +24,23 @@
       "additionalProperties": false
     },
     "next": {"type": "string", "maxLength": 200},
-    "result": {"type": "string", "maxLength": 200},
+    "result": {"type": "string", "maxLength": 200, "description": "offer, accepted, declined, rejected, withdrawn, closed, or the person's own words. An offer stays live (its reminders come due) until it is accepted or declined."},
+    "closes": {"$ref": "#/$defs/day", "description": "The day applications close: read from the posting when it says so, or set on the card."},
+    "offer": {
+      "type": "object",
+      "description": "The terms of an offer, as the person and the employer agreed them. Days are YYYY-MM-DD; the others are the person's words.",
+      "properties": {
+        "received": {"$ref": "#/$defs/day"},
+        "reply_by": {"$ref": "#/$defs/day"},
+        "start": {"$ref": "#/$defs/day"},
+        "salary": {"type": "string", "maxLength": 300},
+        "place": {"type": "string", "maxLength": 300},
+        "probation": {"type": "string", "maxLength": 300},
+        "bonus": {"type": "string", "maxLength": 300},
+        "notes": {"type": "string", "maxLength": 2000}
+      },
+      "additionalProperties": false
+    },
     "url": {"type": "string", "maxLength": 2000, "description": "The link the posting was read from, when it came from one."},
     "reminders": {
       "type": "array",
@@ -35,7 +51,9 @@
           "id": {"type": "string", "pattern": "^r\\d+$"},
           "at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"},
           "text": {"type": "string", "minLength": 1, "maxLength": 200},
-          "done": {"type": "boolean"}
+          "done": {"type": "boolean"},
+          "for": {"enum": ["closes", "reply_by"], "description": "A reminder the card's own day made: the day applications close, or the day to answer an offer. It moves with that day."},
+          "day": {"$ref": "#/$defs/day"}
         },
         "additionalProperties": false
       }
@@ -48,7 +66,9 @@
         "required": ["id", "kind", "at"],
         "properties": {
           "id": {"type": "string", "pattern": "^i\\d+$"},
-          "kind": {"enum": ["call", "first", "second", "third", "final", "coding", "assignment", "culture", "other"]},
+          "kind": {"enum": ["call", "first", "second", "third", "final", "coding", "assignment", "culture", "aptitude", "presentation", "group",
+                            "portfolio", "case", "reference", "health", "other"]},
+          "format": {"enum": ["video", "phone", "in_person"]},
           "at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"},
           "asked": {"type": "string", "maxLength": 4000},
           "notes": {"type": "string", "maxLength": 4000}

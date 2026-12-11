@@ -22,10 +22,10 @@ from apps.panel import server as panel_server  # noqa: E402  the real panel it t
 
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 READS = ["status", "list_jobs", "get_job", "job_fit", "read_document", "document_file", "deck", "interview_board",
-         "interview_search", "form_answers", "checks", "editions", "procedure", "depth_findings", "tracker", "insights", "library", "task"]  # the reading tools, in the table's order
+         "interview_search", "form_answers", "checks", "editions", "procedure", "depth_findings", "tracker", "insights", "library", "offer", "mails", "task"]  # the reading tools, in the table's order
 WRITES = ["add_job", "start_edition", "write_resume", "make_documents", "build_pdfs", "export_documents", "lock_submitted", "make_interview_kit", "write_interview_scripts",
           "move_job", "log_round", "depth_review", "answer_depth", "apply_depth_rewrite", "leave_depth_finding", "remember_rule",
-          "add_fact", "reminder"]  # the writing tools
+          "add_fact", "reminder", "offer_terms", "check_offer", "draft_mail", "edit_mail", "export_mail"]  # the writing tools
 
 
 def free_port() -> int:
@@ -296,6 +296,32 @@ class TestWrites(McpCase):
         bad = self.call("reminder", job=self.job, at="tomorrow", text="x")  # not a date
         self.assertTrue(bad["isError"])  # the API's refusal
 
+    def test_3_offer_and_mail(self):
+        # an offer's terms, its check with no agent (the checklist), a mail's frame edited and saved, the closing day and
+        # an answered offer through the tools, as the board's Progress tab does them
+        kept = self.call_ok("offer_terms", job=self.job, offer={"received": "2026-01-20", "reply_by": "2099-01-27", "salary": "연 4,200만 원"}, lang="ko")["offer"]
+        self.assertEqual(("2099-01-27", "연 4,200만 원"), (kept["reply_by"], kept["salary"]))
+        card = next(j for j in self.call_ok("list_jobs")["jobs"] if j["id"] == self.job)  # moved to the result as an offer
+        self.assertEqual(("result", "offer"), (card["stage"], card["result"]))
+        self.assertTrue(self.call("offer_terms", job=self.job, offer={"start": "next month"})["isError"])  # not a day: the API's refusal
+        out = self.call_ok("check_offer", job=self.job, lang="ko")  # no letter brought in yet: the checklist of the terms alone
+        self.assertEqual("done", self.call_ok("task", key=out["task"], wait=60)["state"])
+        check = self.call_ok("offer", job=self.job)["check"]
+        self.assertEqual(("words", ""), (check["by"], check["letter"]))
+        self.assertTrue(check["checklist"])
+        out = self.call_ok("draft_mail", job=self.job, kind="thank_you")  # with no agent, the kind's frame
+        self.assertEqual("done", self.call_ok("task", key=out["task"], wait=60)["state"])
+        m = self.call_ok("mails", job=self.job)["mails"]["thank_you"]
+        self.assertEqual("frame", m["by"])
+        body = "안녕하세요. 어제 면접 기회를 주셔서 감사합니다. 말씀해 주신 배포 자동화 과제를 더 깊이 살펴보겠습니다."
+        self.assertEqual(body, self.call_ok("edit_mail", job=self.job, kind="thank_you", subject="면접 감사 인사", body=body)["mail"]["body"])
+        name, = self.call_ok("export_mail", job=self.job, kind="thank_you")["exported"]  # one file, on the Desktop of this class
+        self.assertTrue((self.tmp / "Desktop" / name).is_file())
+        self.assertIn("_메일_", name)
+        self.assertTrue(self.call("draft_mail", job=self.job, kind="cover")["isError"])  # a kind the mails lack: refused by the schema's words
+        self.assertEqual("2099-02-01", self.call_ok("move_job", job=self.job, closes="2099-02-01").get("closes"))
+        self.assertEqual("accepted", self.call_ok("move_job", job=self.job, result="accepted")["result"])
+
 
 class TestHarness(McpCase):
     """The writing harness through the tools: the procedure, the depth review and its findings, an answer kept as evidence,
@@ -338,7 +364,8 @@ class TestHints(unittest.TestCase):
     def test_writes_that_replace_or_remove_are_destructive(self):
         listing = {t["name"]: t["annotations"] for t in Server(Panel("http://127.0.0.1:9")).listing()}  # nothing is asked of a panel
         for name in ("write_resume", "start_edition", "make_documents", "build_pdfs", "export_documents", "lock_submitted", "move_job",
-                     "log_round", "reminder", "apply_depth_rewrite", "leave_depth_finding", "depth_review", "make_interview_kit", "remember_rule"):
+                     "log_round", "reminder", "apply_depth_rewrite", "leave_depth_finding", "depth_review", "make_interview_kit", "remember_rule",
+                     "offer_terms", "check_offer", "draft_mail", "edit_mail", "export_mail"):
             self.assertTrue(listing[name]["destructiveHint"], name)  # it may write over what the person had
         for name in ("add_job", "add_fact", "answer_depth", "write_interview_scripts"):  # only something new
             self.assertFalse(listing[name]["destructiveHint"], name)

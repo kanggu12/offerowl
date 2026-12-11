@@ -1,0 +1,39 @@
+{
+ "_comment": "The fictional people the panel's \"Try an example\" and `offerowl init --example <id>` offer, in this order among equals. lang: the language the person writes in; profiles: a profile file per language they have one in, under examples/; sources: the files such a person brings, under examples/. No real person, company or school.",
+ "people": [
+  {
+   "id": "newgrad-marketing-ko",
+   "lang": "ko",
+   "profiles": {"ko": "people/newgrad-marketing-ko/profile.json"},
+   "sources": "people/newgrad-marketing-ko/sources",
+   "about": {"ko": "마케팅 전공 졸업 예정자, 인턴 두 번과 캡스톤", "en": "a new graduate in marketing: two internships and a capstone"}
+  },
+  {
+   "id": "nurse-ko",
+   "lang": "ko",
+   "profiles": {"ko": "people/nurse-ko/profile.json"},
+   "sources": "people/nurse-ko/sources",
+   "about": {"ko": "다른 병원으로 옮기는 중환자실 간호사", "en": "an intensive-care nurse moving to another hospital"}
+  },
+  {
+   "id": "engineer",
+   "lang": "ko",
+   "profiles": {"ko": "sample_full_ko.json", "en": "sample_full_en.json"},
+   "about": {"ko": "결제 백엔드 플랫폼 엔지니어", "en": "a backend platform engineer in payments"}
+  },
+  {
+   "id": "designer-en",
+   "lang": "en",
+   "profiles": {"en": "people/designer-en/profile.json"},
+   "sources": "people/designer-en/sources",
+   "about": {"ko": "미국 회사에 지원하는 프로덕트 디자이너", "en": "a product designer applying in the US"}
+  },
+  {
+   "id": "career-change-en",
+   "lang": "en",
+   "profiles": {"en": "people/career-change-en/profile.json"},
+   "sources": "people/career-change-en/sources",
+   "about": {"ko": "부트캠프를 마치고 데이터 분석가로 옮기는 수학 교사", "en": "a maths teacher becoming a data analyst after a bootcamp"}
+  }
+ ]
+}

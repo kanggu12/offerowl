@@ -1,0 +1,119 @@
+{
+ "schema": "resume-profile/0.1",
+ "_comment": "A fictional secondary-school maths teacher becoming a data analyst in the UK, with a bootcamp and a portfolio of small projects. sources/ holds the files such a person brings. No real person, company or school; the figures are made up for the example.",
+ "person": {
+  "name": "Sam Ellison",
+  "email": "sam.ellison@example.org",
+  "phone": "07700 900123",
+  "location": "Manchester, UK",
+  "links": [
+   ["LinkedIn", "linkedin.com/in/sam-ellison-example", "https://www.linkedin.com/in/sam-ellison-example"],
+   ["GitHub", "github.com/example-sam-ellison", "https://github.com/example-sam-ellison"]
+  ],
+  "tagline": "DATA ANALYST"
+ },
+ "summary": {
+  "headline": "Data analyst coming from secondary maths teaching, with SQL, Python and dashboards built on public data",
+  "intro": "Turned a department's assessment spreadsheets into one tracker teachers planned from, then trained in data analytics and built three projects on public data, each with its code and a write-up."
+ },
+ "roles": [
+  {
+   "key": "kappa",
+   "type": "full-time",
+   "org": "Kappa Academy",
+   "title": "Teacher of Mathematics",
+   "dept": "Mathematics department",
+   "place": "Manchester, UK",
+   "start": "2017.09",
+   "end": "2025.07",
+   "projects": [
+    {
+     "id": "kappa-1",
+     "title": "Year 10 assessment tracker",
+     "period": "2022.09 ~ 2025.07",
+     "summary": "Marks for 180 students sat in six teachers' own spreadsheets, so no one saw which topics a whole year group had missed. Built one shared Google Sheets tracker on a fixed template, as the school could not run a database. For two years, ==the department planned its reteach lessons from it==.",
+     "points": [
+      "Wrote the import formulas and the topic summary; the head of department agreed the template with the team",
+      "Teachers entered marks once a half term; the summary flagged topics below 50% across the year group"
+     ]
+    }
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "id": "attendance",
+   "title": "School attendance dashboard",
+   "context": "Lambda Data School, data analytics bootcamp",
+   "kind": "study",
+   "start": "2025.11",
+   "end": "2026.01",
+   "signature": true,
+   "link": "https://github.com/example-sam-ellison/attendance-dashboard",
+   "summary": "Public attendance data changed its absence definitions in 2020, so a plain trend line compared different things. Compared only the years that share a definition and marked the 2020 break on the chart, so ==no line mixes the old and new counts==.",
+   "points": [
+    "Cleaned and joined the yearly files in SQL, then built the views in Tableau",
+    "Wrote a two-page note on what the break in definitions means for the figures"
+   ]
+  },
+  {
+   "id": "bikes",
+   "title": "Bike share demand by weather",
+   "context": "Lambda Data School, data analytics bootcamp",
+   "kind": "study",
+   "start": "2025.10",
+   "end": "2025.10",
+   "link": "https://github.com/example-sam-ellison/bike-share-weather",
+   "summary": "Joined a year of public bike share trips to hourly weather in Python and fitted a simple regression. In weekday trips, ==rain explained more of the drop than temperature==."
+  },
+  {
+   "id": "survey",
+   "title": "Survey cleaning script for a charity",
+   "context": "Personal, for a local youth charity",
+   "kind": "personal",
+   "start": "2025.08",
+   "end": "2025.09",
+   "link": "https://github.com/example-sam-ellison/survey-clean",
+   "summary": "A charity's volunteers retyped 400 paper survey answers each term. Wrote a pandas script that reads the online form's export and writes the summary table they used to type. Their termly report now takes ==an afternoon instead of a week==."
+  }
+ ],
+ "education": [
+  {
+   "school": "Omega University",
+   "major": "Mathematics",
+   "degree": "BSc",
+   "start": "2013.09",
+   "end": "2016.06",
+   "honors": "Upper second-class honours"
+  },
+  {
+   "school": "Omega University",
+   "major": "Secondary Mathematics",
+   "degree": "PGCE",
+   "start": "2016.09",
+   "end": "2017.06"
+  }
+ ],
+ "skills": [
+  {"category": "Data", "items": ["SQL", "Python (pandas)", "Excel", "Google Sheets"]},
+  {"category": "Visualisation", "items": ["Tableau", "Power BI"]},
+  {"category": "Communication", "items": ["Explaining figures to non-specialists", "Written reports"]}
+ ],
+ "sections": [
+  {"title": "Training", "kind": "training", "items": ["Data Analytics bootcamp, Lambda Data School, 2025.09 ~ 2026.01"]},
+  {"title": "Licences", "kind": "licence", "items": ["Qualified Teacher Status, 2017"]}
+ ],
+ "competencies": [
+  {"name": "Analysis", "text": "Cleans and joins public data in SQL and Python, and says where a comparison stops holding", "evidence": ["attendance", "bikes"]},
+  {"name": "Dashboards", "text": "Builds dashboards and trackers that people plan their work from", "evidence": ["attendance", "kappa-1"]},
+  {"name": "Explaining figures", "text": "Writes short notes that explain what a figure can and cannot show", "evidence": ["attendance", "kappa-1"]}
+ ],
+ "preferences": {
+  "salary": {"min": 32000, "max": 38000, "currency": "GBP", "basis": "year"},
+  "start": "2026.03",
+  "notice": "",
+  "work_authorization": "UK citizen",
+  "locations": ["Manchester", "Remote (UK)"],
+  "remote": "hybrid"
+ }
+}

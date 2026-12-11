@@ -1,0 +1,136 @@
+{
+ "schema": "resume-profile/0.1",
+ "_comment": "A fictional new graduate in marketing with no full-time job yet: two internships, a capstone project, a student club, a language score. sources/ holds the files such a person brings. No real person, company or school; the figures are made up for the example.",
+ "person": {
+  "name": "이하늘",
+  "name_en": "Haneul Lee",
+  "email": "haneul.lee@example.com",
+  "phone": "010-0000-0001",
+  "location": "서울",
+  "tagline": "MARKETING, NEW GRADUATE"
+ },
+ "summary": {
+  "headline": "SNS 콘텐츠와 검색 광고를 인턴으로 운영해 본 마케팅 전공 졸업 예정자",
+  "intro": {
+   "ko": "인턴으로 식품 신제품의 SNS 콘텐츠와 화장품 검색 광고의 키워드 정리를 맡았다. 캡스톤에서는 예산 없이 지역 카페의 인스타그램 계정을 8주 동안 운영했다."
+  }
+ },
+ "roles": [
+  {
+   "key": "dara",
+   "type": "intern",
+   "org": "다라식품",
+   "title": "브랜드마케팅 인턴",
+   "dept": "브랜드마케팅팀",
+   "place": "서울",
+   "start": "2025.07",
+   "end": "2025.08",
+   "projects": [
+    {
+     "id": "dara-1",
+     "title": "신제품 출시 SNS 카드뉴스 기획",
+     "period": "2025.07 ~ 2025.08",
+     "summary": "출시가 2주 앞당겨져 제품 촬영 없이 첫 주 게시물을 내야 했다. 사전 시식단 후기 문구를 카드뉴스로 묶자고 담당 매니저에게 제안했다. 이 안이 채택되어 ==첫 주 게시물 4건으로 나갔다==.",
+     "points": [
+      "촬영 일정이 출시 뒤로 밀려 쓸 수 있는 제품 사진이 패키지 컷 두 장뿐이었다",
+      "광고 소재를 새로 만드는 대신 시식단 설문 120건에서 맛 표현이 겹치는 문구를 골라 카드뉴스 4종의 문안으로 묶었다",
+      "문안 초안과 설문 정리를 맡았고 최종 문안은 담당 매니저가 다듬어 올렸다"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "maba",
+   "type": "intern",
+   "org": "마바화장품",
+   "title": "디지털마케팅 인턴",
+   "dept": "디지털마케팅팀",
+   "place": "서울",
+   "start": "2024.12",
+   "end": "2025.02",
+   "projects": [
+    {
+     "id": "maba-1",
+     "title": "검색 광고 키워드 성과 표 정리",
+     "period": "2024.12 ~ 2025.02",
+     "summary": "캠페인 세 개에 같은 키워드가 겹쳐 서로 입찰가를 올리고 있었다. 바로 지우는 대신 묶음별 클릭과 전환을 한 표로 정리해 담당자에게 넘겼다. 담당자는 그 표를 보고 ==중복 키워드 310개를 정리했다==.",
+     "points": [
+      "키워드 1,240개가 캠페인 세 개에 나뉘어 있었으며 그중 310개는 둘 이상에 겹쳤다",
+      "지울 권한이 없어 광고 관리자 보고서를 내려받아 묶음별 클릭, 전환, 비용을 Google Sheets 한 장에 정리했다",
+      "담당자가 표를 보고 겹친 키워드를 전환이 많은 캠페인 하나에 남겼다"
+     ]
+    }
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "id": "capstone",
+   "title": "지역 카페 인스타그램 운영 캡스톤",
+   "context": "가나대학교 경영학과 캡스톤디자인",
+   "kind": "study",
+   "start": "2025.03",
+   "end": "2025.06",
+   "signature": true,
+   "summary": "예산이 없고 사장님이 매장 촬영을 꺼려 팀원 4명과 단골 손님 인터뷰를 주 2회 연재했다. 인터뷰에 나온 손님들이 게시물을 공유하면서 ==8주 동안 팔로워가 310명에서 520명으로 늘었다==.",
+   "points": [
+    "유료 광고와 이벤트 대신 손님 인터뷰를 고른 까닭은 예산이 0원이고 매장 사진을 쓸 수 없었기 때문이다",
+    "인터뷰 질문지와 게시 일정을 짰으며 촬영과 편집은 팀원 두 명이 나눠 맡았다",
+    "주차별 팔로워와 저장 수를 표로 남겨 최종 발표의 근거로 썼다"
+   ]
+  },
+  {
+   "id": "club",
+   "title": "교내 마케팅 공모전 준비 모임 운영",
+   "context": "가나대학교 마케팅 동아리 스파크, 회장",
+   "kind": "activity",
+   "start": "2024.03",
+   "end": "2025.02",
+   "summary": "회원 24명이 공모전마다 팀을 새로 짜느라 준비가 늦어졌다. 관심 분야별로 상시 팀 4개를 두고 격주로 기획안을 돌려 읽게 했다. ==그해 교내 공모전에 3개 팀이 출품했다==.",
+   "points": [
+    "회장으로 모임 일정과 기획안 돌려 읽기를 운영했다",
+    "출품한 팀 가운데 하나가 교내 마케팅 공모전 장려상을 받았다"
+   ]
+  }
+ ],
+ "education": [
+  {
+   "school": "가나대학교",
+   "major": "경영학",
+   "degree": "학사, 마케팅 전공",
+   "start": "2020.03",
+   "end": "2026.02",
+   "gpa": "3.82/4.5",
+   "honors": "성적우수장학금 2회"
+  }
+ ],
+ "skills": [
+  {"category": "마케팅 도구", "items": ["Meta 광고 관리자", "Google 광고", "Google Analytics 4", "Canva"]},
+  {"category": "데이터", "items": ["Excel", "Google Sheets"]}
+ ],
+ "sections": [
+  {"title": "어학", "kind": "language", "items": ["TOEIC 905점, 2025.08"]},
+  {"title": "자격증", "kind": "certificate", "items": ["컴퓨터활용능력 1급, 2023.11"]},
+  {"title": "대외활동", "kind": "activity", "items": ["가나대학교 마케팅 동아리 스파크 회장, 2024.03 ~ 2025.02"]},
+  {"title": "수상", "kind": "award", "items": ["가나대학교 마케팅 공모전 장려상, 2024.11"]}
+ ],
+ "competencies": [
+  {"name": "콘텐츠 기획", "text": "고객이 직접 쓴 말을 골라 게시물 문안으로 묶는다", "evidence": ["dara-1", "capstone"]},
+  {"name": "광고 성과 정리", "text": "광고 보고서를 묶음별 표로 정리해 담당자가 판단할 근거를 만든다", "evidence": ["maba-1"]},
+  {"name": "팀 운영", "text": "모임과 과제의 일정을 짜고 역할을 나눈다", "evidence": ["club", "capstone"]}
+ ],
+ "about": [
+  ["숫자로 확인하는 습관", "캡스톤에서 주차별 팔로워와 저장 수를 표로 남겼습니다. 발표에서는 그 표로 어떤 인터뷰가 많이 공유되었는지 보여 주었습니다."],
+  ["고객의 말에서 시작하기", "두 번의 인턴에서 모두 새 문구를 지어내기보다 고객이 남긴 말과 기록을 먼저 정리했습니다. 시식단 후기는 카드뉴스 문안으로, 광고 보고서는 키워드 정리의 근거로 쓰였습니다."],
+  ["일정과 역할부터 정하기", "동아리 회장으로 상시 팀 4개를 두고 격주로 기획안을 돌려 읽었습니다. 그해 교내 공모전에 3개 팀이 출품해 한 팀이 장려상을 받았습니다."]
+ ],
+ "motivation": "고객의 반응을 직접 읽고 콘텐츠와 광고에 바로 옮기는 브랜드 마케팅 팀에서 일하고 싶어 지원했습니다. 인턴에서 다룬 SNS 콘텐츠와 검색 광고를 신제품 출시 업무에서 함께 맡고자 합니다.",
+ "preferences": {
+  "salary": {"min": 32000000, "max": 38000000, "currency": "KRW", "basis": "year"},
+  "start": "2026.03",
+  "notice": "",
+  "work_authorization": "",
+  "locations": ["서울", "경기"],
+  "remote": "onsite"
+ }
+}

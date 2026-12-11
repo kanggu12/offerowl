@@ -9,6 +9,7 @@ The tasks themselves are the services' own parts, which Tasks is composed of; ea
     services/profile      FactTasks     reading files into facts, the English profile, the profile's own files a build reads
     services/applications Analyses      the posting analysis
                           AnswerTasks   the form's answers and their file
+                          LetterTasks   the mails and their file, the offer letter's check
     services/documents    Builds        the engine, an edition's PDFs and checks, the cover letter, the live deck and figures
                           Drafting      the resume's draft, the figures, the depth review, regenerating, tailoring
                           OwnEdition    an application's own edition
@@ -32,7 +33,7 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 from .core.workspace import Workspace  # noqa: E402  the person's files
 from .services.agent import AgentTasks  # noqa: E402  the agent's part: the backend in use
-from .services.applications import Analyses, AnswerTasks  # noqa: E402  the applications' parts: the posting analysis, the answers
+from .services.applications import Analyses, AnswerTasks, LetterTasks  # noqa: E402  the applications' parts: the posting analysis, the answers, the mails and the offer
 from .services.documents import Builds, Comparisons, Drafting, Exports, OwnEdition  # noqa: E402  the documents' parts: builds, checks across documents, drafts, export, own editions
 from .services.interview import Kits  # noqa: E402  the interview's part: the kits and the talk
 from .services.profile import Facts, FactTasks  # noqa: E402  the profile's facts, and its part: reading files, the English profile
@@ -40,7 +41,7 @@ from .services.profile import Facts, FactTasks  # noqa: E402  the profile's fact
 log = logging.getLogger("offerowl.panel")  # the panel's log
 
 
-class Tasks(OwnEdition, Kits, Exports, AnswerTasks, Analyses, Comparisons, Builds, Drafting, FactTasks, AgentTasks):
+class Tasks(OwnEdition, Kits, Exports, LetterTasks, AnswerTasks, Analyses, Comparisons, Builds, Drafting, FactTasks, AgentTasks):
     """Every long task of one panel. state() is what the panel shows. Each service's part adds its tasks and the state they
     keep (its own __init__, run in turn by the super() call below)."""
 

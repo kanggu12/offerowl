@@ -440,6 +440,47 @@ class Draft(unittest.TestCase):
         self.assertEqual("done", self.write()["state"])  # written again
         self.assertTrue(self.resume()["draft"]["figures"])  # the figures stay
 
+    def test_a_project_s_own_picture_reaches_the_deck_and_leaves_with_the_build(self):
+        """A picture the person attached to a project (a screen of their own): the figure step may show it, the edition names
+        it in full, a build stages it where the deck reads it, and its staged copy goes with the build's other working copies."""
+        import resume  # src/resume.py: the staging and the figures' pictures
+        self.write()  # the slides read the draft
+        tasks = self.c.api.tasks  # the object behind the client
+        src = tasks.facts.profile_file()  # the facts' profile
+        prof = json.loads(src.read_text(encoding="utf-8"))
+        (src.parent / "shots").mkdir()  # the person's pictures, beside the profile
+        shutil.copy(ROOT / "tests" / "deck" / "fixtures" / "screen_phone.png", src.parent / "shots" / "checkout.png")  # a fictional screen
+        p = prof["roles"][0]["projects"][0]  # a printed project
+        for k in ("figure", "figures", "pages"):  # with no figure yet, so the step draws one
+            p.pop(k, None)
+        p["files"] = [{"file": "shots/checkout.png", "caption": {"ko": "결제 화면", "en": "Checkout screen"}}]  # attached to it
+        src.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
+        d = self.stored()  # the draft's figures of that project go too
+        for r in d.get("roles") or []:
+            for q in r.get("projects") or []:
+                if q.get("id") == p.get("id"):
+                    for k in ("figure", "figures", "pages"):
+                        q.pop(k, None)
+        (self.tmp / "workspace" / "jobs" / GENERAL / "draft.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        got = self.c.wait(self.c.post("/api/v1/jobs/figures", {"job": GENERAL, "lang": "ko"})["task"])  # the figure step
+        self.assertEqual("done", got["state"], got)
+        live = self.c.get(f"/api/v1/jobs/{GENERAL}/deck/ko")["html"]  # the canvas's deck, as it will print
+        self.assertIn('href="data:image/png;base64,', live)  # the picture is in the page itself
+        self.assertNotIn("file://", live)  # and no path of this PC
+        out = tasks.edition_inputs(GENERAL, "ko")  # what the deck reads
+        full = str((src.parent / "shots" / "checkout.png").resolve())  # the picture's full path
+        self.assertEqual([full], resume.figure_pictures(json.loads((out / "profile.json").read_text(encoding="utf-8"))))  # shown, named in full
+        staged = ROOT / resume.rel(str(out / "profile.json"))  # staged as a build stages it
+        self.addCleanup(staged.unlink, True)
+        pics = [ROOT / f for f in resume.figure_pictures(json.loads(staged.read_text(encoding="utf-8")))]  # where the deck reads them
+        self.assertEqual(1, len(pics))
+        self.assertTrue(pics[0].is_file() and pics[0].parent == ROOT / "output" / "_inputs", pics)  # copied into the engine's folder
+        self.addCleanup(pics[0].unlink, True)
+        self.assertIn(pics[0], tasks.engine_leftovers())  # a build stopped half way: the documents' start sweeps it
+        tasks._clean_engine(GENERAL, "ko", out)  # as the build ends
+        self.assertFalse(pics[0].exists())  # the picture's copy goes
+        self.assertFalse(staged.exists())  # with the staged profile
+
     def test_figures_need_the_resume_first(self):
         got = self.c.wait(self.c.post("/api/v1/jobs/figures", {"job": GENERAL, "lang": "ko"})["task"])  # no draft yet
         self.assertEqual("error", got["state"])  # refused

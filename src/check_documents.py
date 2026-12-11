@@ -8,7 +8,8 @@ here, so only checks that fit everyone are kept.
           and units not split across lines, fill of the last page
   deck: page count = slide count, 16:9 page size, defects the browser measured (element outside the slide, text
         overflowing its box, footer intrusion, overlapping text and box overflow inside figures)
-  style: banned characters and patterns of the style pack set in the config (src/style/<name>.json). The default pack is empty
+  style: banned characters and patterns of the style pack set in the config (src/style/<name>.json), laid over the default
+         pack (the marks of machine-written prose: a dash, an arrow, an opening connective, a filler ending)
   printed: what no document may print (a value a build left empty, "undefined"; marks left as typed, == and **; an editing
           note, TODO or "(확인 필요"), and the pack's own rules for the printed words (its "printed" object, docs/WRITING.md):
           a comma after a Korean connective ending, the contrastive 대신 and "instead of", how many "A가 아니라 B",
@@ -46,6 +47,7 @@ import check_ledger as CLG  # the edition against the person's profile and the s
 import check_lines as CL  # the line checks, from the PDF's word boxes and the typesetting's sidecar
 import check_pages as CP  # what the pages show: fill, holes, the summary's page, the bands, the lines per company
 import check_render as CR  # footer clearance, numbers split from their units (layout checks shared with the other paths)
+import cover as C  # the default pack, which lies under every pack
 import llm  # the message helper and the language setting
 import pdftools as P  # the PDF's text, size and page pictures, with poppler or PDFium
 
@@ -177,27 +179,35 @@ def last_fill(pdf: str) -> float:
 
 
 def style_issues(text: str, style: str) -> list:
-    """Banned characters and banned patterns of the style pack (a shipped name, or the path of a workspace's own pack)"""
+    """Banned characters and banned patterns of the style pack (a shipped name, or the path of a workspace's own pack), laid
+    over the default pack. What the person's own pack bans is a defect; what only the default pack bans is a note to polish:
+    the drafts are held to it, and a line the person wrote stays theirs to change."""
     f = pathlib.Path(style) if ("/" in style or "\\" in style or style.endswith(".json")) else ROOT / "src" / "style" / f"{style}.json"
     if not f.exists():
         return [issue("no_pack", style=style)]
-    pack = json.loads(f.read_text(encoding="utf-8"))
-    out = [issue("banned", c=c) for c in pack.get("banned_chars", "") if c in text]
+    raw = json.loads(f.read_text(encoding="utf-8"))  # the pack as written
+    pack = C.with_defaults(raw)  # the default's rules under the pack's
+    shipped = f.resolve() == C.DEFAULT_PACK.resolve()  # the default pack itself: every rule of it is the default's
+    soft = {k: shipped or not isinstance(raw, dict) or k not in raw for k in ("banned_chars", "banned_patterns")}  # a key the pack did not set is the default's
+    out = [issue("banned", soft["banned_chars"], c=c) for c in pack.get("banned_chars", "") if c in text]
     for pat, why in pack.get("banned_patterns", []):
         m = re.search(pat, text)
         if m:
-            out.append(f"{why}: '{m.group(0)[:30]}'")
+            line = Issue(f"{why}: '{m.group(0)[:30]}'")  # the pack's reason, and the words it found
+            line.polish = soft["banned_patterns"]  # a defect, or a note to polish
+            out.append(line)
     return out
 
 
 def load_pack(style: str) -> dict:
-    """The style pack the documents were written with (a shipped name or a workspace pack's path), {} when there is none."""
+    """The style pack the documents were written with (a shipped name or a workspace pack's path) laid over the default pack,
+    {} when there is none."""
     f = pathlib.Path(style) if ("/" in style or "\\" in style or style.endswith(".json")) else ROOT / "src" / "style" / f"{style}.json"
     try:
         pack = json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):  # missing or unreadable: style_issues says so
         return {}
-    return pack if isinstance(pack, dict) else {}
+    return C.with_defaults(pack) if isinstance(pack, dict) else {}  # the default's rules under the pack's
 
 
 def near(text: str, m: re.Match, before: int = 25, after: int = 15) -> str:
@@ -261,21 +271,22 @@ def printed_issues(text: str, pack: dict, lang: str, paras: list | None = None) 
             continue
         out += [issue("editing_note", why=why, near=near(text, m)) for m in found[:3]]
     ko = lang != "en"
+    soft = rules.get("words") == "polish"  # the default pack's word rules are notes to polish; a pack's own printed rules are defects
     if ko and rules.get("comma_after_endings"):  # 하고, 했으며, 맡아,
-        out += [issue("comma_ending", near=near(text, m)) for m in COMMA_ENDING.finditer(text) if not COMMA_NOUNS.search(m.group(0))][:8]
+        out += [issue("comma_ending", soft, near=near(text, m)) for m in COMMA_ENDING.finditer(text) if not COMMA_NOUNS.search(m.group(0))][:8]
     if rules.get("instead"):  # the contrastive 대신, instead of
-        out += [issue("instead", word=m.group(0), near=near(text, m)) for m in INSTEAD["en" if not ko else "ko"].finditer(text)][:6]
+        out += [issue("instead", soft, word=m.group(0), near=near(text, m)) for m in INSTEAD["en" if not ko else "ko"].finditer(text)][:6]
     limit = rules.get("not_a_but_b")
     if isinstance(limit, int) and not isinstance(limit, bool):  # how many 'A가 아니라 B' (rather than) a document may hold
         pat, form = CONTRAST["ko" if ko else "en"]
         n = len(pat.findall(text))
         if n > limit:
-            out.append(issue("not_a_but_b", form=form, n=n, limit=limit))
+            out.append(issue("not_a_but_b", soft, form=form, n=n, limit=limit))
     if ko and rules.get("latin_and"):  # Kafka와 Redis: Kafka/Redis
-        out += [issue("latin_and", near=near(text, m, 10, 10)) for m in LATIN_AND.finditer(text)][:6]
+        out += [issue("latin_and", soft, near=near(text, m, 10, 10)) for m in LATIN_AND.finditer(text)][:6]
     for pat in rules.get("colloquial") or []:  # the person's list of machine verbs said as of a person
         try:
-            out += [issue("colloquial", near=near(text, m)) for m in re.finditer(str(pat), text)][:6]
+            out += [issue("colloquial", soft, near=near(text, m)) for m in re.finditer(str(pat), text)][:6]
         except re.error:
             continue
     if rules.get("repeated_words") and paras is not None:  # one word twice in one sentence
@@ -283,7 +294,7 @@ def printed_issues(text: str, pack: dict, lang: str, paras: list | None = None) 
             words = [stem(w) for w in re.findall(r"[가-힣]{3,}", s)] if ko else [w for w in re.findall(r"[A-Za-z]{6,}", s.lower()) if w not in EN_STOP]
             twice = sorted({w for w in words if words.count(w) > 1})
             if twice:
-                out.append(issue("repeated_word", word=twice[0], near=s[:60]))
+                out.append(issue("repeated_word", soft, word=twice[0], near=s[:60]))
     return out
 
 

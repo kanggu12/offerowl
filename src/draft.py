@@ -57,6 +57,7 @@ MSG = {  # what this step says, in both languages with the same keys
     "en": {
         "no_pack": "the style pack is missing: src/style/{name}.json",
         "banned": "banned character '{c}'",
+        "banned_word": "banned word '{w}'",
         "empty": "empty, or not text",
         "too_long": "length {n} > {limit}",
         "bad_answer": "the answer's form: {why}",
@@ -84,6 +85,7 @@ MSG = {  # what this step says, in both languages with the same keys
     "ko": {
         "no_pack": "문체 묶음이 없다: src/style/{name}.json",
         "banned": "금지 글자 '{c}'",
+        "banned_word": "금지 낱말 '{w}'",
         "empty": "빈 글이거나 글이 아니다",
         "too_long": "길이 {n} > {limit}",
         "bad_answer": "응답 형식: {why}",
@@ -122,15 +124,23 @@ def style_pack(name: str = "default") -> dict:
     f = pathlib.Path(name) if ("/" in name or "\\" in name or name.endswith(".json")) else ROOT / "src" / "style" / f"{name}.json"  # a path, or a shipped name
     if not f.exists():
         raise SystemExit(t("no_pack", name=name))
-    return json.loads(f.read_text(encoding="utf-8"))
+    import cover  # the default pack lies under every pack (cover.with_defaults)
+    return cover.with_defaults(json.loads(f.read_text(encoding="utf-8")))
 
 
-def style_issues(text: str, style: dict) -> list:
-    """Banned characters and banned patterns of the style pack"""
+def style_issues(text: str, style: dict, lang: str | None = None) -> list:
+    """Banned characters and banned patterns of the style pack; with a language, its banned words in that language too"""
     bad = [t("banned", c=c) for c in style.get("banned_chars", "") if c in text]
     for pat, why in style.get("banned_patterns", []):
         if re.search(pat, text):
             bad.append(why)
+    if lang:  # an answer in a known language: the pack's words for it, and the letter's
+        words = (style.get("resume") or {}).get("banned_words") or {}  # per language, or one list for both
+        words = list(words.get(lang) or []) if isinstance(words, dict) else list(words)  # this language's
+        for w in words + list((style.get("cover") or {}).get("banned_words") or []):  # each banned word
+            hit = re.search(r"(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])", text, re.I) if re.match(r"[A-Za-z]", w) else (w in text)  # Latin words as whole words
+            if hit:
+                bad.append(t("banned_word", w=w))
     return bad
 
 
@@ -452,7 +462,11 @@ def task_translate(prof: dict, style: dict, skip_drafted: bool = False) -> tuple
         src = {str(j): t for j, (_, t, _) in enumerate(chunk)}
         prompt = ("Translate each Korean resume field to natural, concise English for a resume. Keep numbers, product and tool names, "
                   "and URLs exactly. Keep ==marks== around the same phrase, and never add ==marks== to a field that has none. "
-                  "Company and school names: romanize if they have no English name.\n"
+                  "Company and school names: romanize if they have no English name. "
+                  "Write what a reader in the person's field abroad expects: a Korean job rank (사원, 대리, 과장, 팀장) becomes the role's "
+                  "English title or level, never a word-for-word rank; a degree takes its English form (학사 B.S. or B.A., 석사 M.S. or M.A., "
+                  "박사 Ph.D.); a grade keeps its own scale (3.8/4.5); the field's own terms, as a nurse, a marketer or an engineer writes them. "
+                  "No dash or arrow between clauses, no filler words.\n"
                   f"Fields (JSON object id -> Korean):\n{json.dumps(src, ensure_ascii=False)}\n"
                   'Return JSON: {"t": {"<id>": "<English>", ...}} with every id.')
         try:

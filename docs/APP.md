@@ -83,20 +83,21 @@ view with the count of those without evidence in red, and the PDFs made across t
 one. Under the band, every application still going (a dozen at most) stands as a note with "Docs" and "Interview", beside
 "See the board". Under them, three columns read from left to right.
 
-1. **Add your sources**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
+1. **Your files**: drop files or a folder anywhere on the page, choose them, or paste a path in the box **Paste a path instead** opens (Windows' `C:\...`, a
    `\\wsl.localhost\...` path, or a Linux one; under WSL the server maps them). A folder is walked with its subfolders, past
    hidden folders, code folders such as `node_modules`, the system's own folders (`AppData`, `Library`, `Program Files` and the
    like), Office lock files and kinds the readers do not know. It reads up to 80 files of 60 MB each, documents first, then
    notes, then pictures, and stops looking after 4,000 files (a path with nothing readable is said under its box, asked
    first with `POST /api/v1/paths`). A posting's link or text may go in its own box. Under them, the files read and the facts each gave.
-2. **Grounded writing**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
-   contact, read the posting, write the resume, make the English edition, draw the figures, answer the form's questions when the
+2. **Writing from your files**: the agent's panel (below) and the run's steps: find the files, read them, sort the career facts, find the name and
+   contact, read the posting, write the resume, make the English edition, draw the deck's figures (only when the deck is on), answer the form's questions when the
    posting lists them, make the PDFs, write interview scripts and save to the Desktop; without a posting, the steps that need one
    are left out. A step that fails leaves the
    others to run; **Stop** ends the run after the step in progress, checked between every step and between the pieces the agent
    reads, and the run then says Stopped. What was read waits in the profile, unkept.
-3. **Finished documents**: a tile per PDF with its first page, in Korean and English, and for a posting the cover letter and the
-   interview scripts; the files copied to the Desktop and a key to open that folder; a line for anything that went wrong.
+3. **Finished documents**: a tile per PDF with its first page, in the languages the setting `langs` names (Korean, English or
+   both; both while it is unset) and with the deck unless the setting `deck` is off, and for a posting the cover letter and the
+   interview scripts; with nothing made yet, one sentence says what a run makes under those settings; the files copied to the Desktop and a key to open that folder; a line for anything that went wrong.
    Only the editions this run made are copied and shown: an English edition that failed this time never stands in with an
    older one.
    When a PDF waits for a name or an email the files do not write, the result asks for it and makes the PDFs again.
@@ -107,10 +108,19 @@ The run is `apps/api/services/agent/autopilot.py`, one task (`autopilot`) whose 
 what the buttons would. Files or a posting sent while a run goes wait and run right after it, from the facts already kept;
 several sent meanwhile are read together, and Stop drops what waited. A job a run adds is not put in view, so an edit in
 progress stays on its own job. Each
-finished run is kept in `out/runs.json` and listed. The name, email and phone go to "Your details" only where it is
+finished run is kept in `out/runs.json` and listed. The name, email, phone and links go to "Your details" only where it is
 empty: the email and phone by their shape, the one the starts of the files write most (never a clone address, a robot's
-address or a picture's name), the name from one small question to the agent, kept only when the files write it. "Try an
+address or a picture's name), the links by theirs (a LinkedIn, GitHub, Behance or Dribbble address in a file's start, any
+other address only on the line with the email or phone), the name from one small question to the agent, kept only when the
+files write it. "Try an
 example" leaves first when the person's own files come, with its facts and the details it filled in.
+
+"Try an example" stands beside a list of the fictional people in `examples/people.json` (`GET /api/v1/examples`): each
+person's name, who they are in the page's language, and the person closest to the editions first (the setting `langs`, else
+the page's language: those who write in one of those languages, then those with a profile in each). The key sends the one
+picked to `POST /api/v1/example` with the page's language; a person with a profile in that language is read in it, else in
+their own. Each person's profile follows the record's schema; their folder also holds the files such a person brings
+(`sources/`) and a fictional posting for them (`posting.md`), for trying a real run.
 Under WSL the Desktop is the Windows one, and the folder opens in Explorer.
 
 The scripted first look, "Try an example" with the agent off, reaches the example's resume in about two seconds
@@ -121,9 +131,10 @@ The scripted first look, "Try an example" with the agent off, reaches the exampl
 
 The agent in use with a lamp and one switch ("AI agent" and "Not found" while "Find it automatically" has found none on
 this PC, with a key to each agent's own install page side by side, no one agent's name standing for all of them); its sign-in, with the account and the plan as the CLI reports them; the model
-the last call ran on and the effort named; and the day's requests: how many, their median time, the mean wait for the first
-token and the tokens a second, the tokens they read and wrote, a bar per recent request with its first-token wait marked inside
-it, the dollar sum the CLI reports and the failures with the last one's code, each as
+the last call ran on and the effort named; and the day's requests: how many, their median time and the failures with the
+last one's code in view, and under a closed **Details** (open across redraws once opened) the mean wait for the first token
+and the tokens a second, the tokens they read and wrote, a bar per recent request with its first-token wait marked inside
+it and the dollar sum the CLI reports, each as
 [the agent card](ARCHITECTURE.md#the-agent-card-and-the-days-calls) defines it. The figures are read from `src/llm.py`'s call
 log, which the panel and the app keep with the data (`logs/calls.jsonl` in the data folder; the command line's is
 `output/_llm/calls.jsonl`, and `OFFEROWL_LLM_LOG` names another). It keeps sizes, times, tokens and the model of each call
@@ -134,12 +145,18 @@ panel stands in the middle of Make, and the agent's lamp in the bar opens it fro
 
 - **The bar**: the wordmark with Offerowl's version beside it, the views (Make, Profile, Applications, Documents, Insights,
   Library, with a count where one asks for attention), the job in view on Documents, the run's lamp while a run goes, the
-  agent's lamp, Undo and Settings (the setup guide, theme, motion, language, the agent, the workspace folder, backup and restore,
-  and the version again at its foot).
-- **Setup guide** (`setup.js`): four steps over the page, the AI agent, the typesetting, the look and a first start. Each
+  agent's lamp, Undo and Settings (the setup guide, theme, motion, language, the agent, the editions, the workspace folder,
+  backup and restore, and the version again at its foot). The editions block shows one edition at a time, Korean or English:
+  the photo, the about-me and motivation, military service, how a marked phrase prints, the page limit, the date style and
+  the paper, each starting at the edition's default ([Each edition's defaults](DOCUMENTS.md#each-editions-defaults-srcmarketpy)),
+  saved as settings `editions` (`offerowl api post /api/v1/settings '{"editions": {"en": {"photo": true}}}'`).
+- **Setup guide** (`setup.js`): five steps over the page, the AI agent, the typesetting, the look, the documents (the
+  languages a run makes, written as the setting `langs` with the page's language shown and kept until the person picks
+  another, and the portfolio deck on or off, the setting `deck`) and a first start. Step 1 says what each agent needs to
+  sign in (a paid Claude plan or a Claude Console account; a ChatGPT sign-in or an OpenAI API key). Each
   step draws its state as the panel draws it elsewhere (the agent's lamp and keys, the typesetting's error and its fix, the
   menu's language and theme), so a state the panel learns to say is said here with it. A step that needs nothing more
-  wears a tick (the agent ready, the typesetting ready, files in); the look, a choice with no state, keeps its number. With
+  wears a tick (the agent ready, the typesetting ready, files in); the look and the documents, choices with no state, keep their numbers. With
   "Find it automatically" and no agent on this PC, step 1 offers each agent's own install page side by side, of one weight
   (a local model is a choice in its list). It
   opens by itself, on Make, while the workspace's first run is not done (the state's `onboarding.done`, kept with the
@@ -161,7 +178,10 @@ scaled down to the width (a pinch enlarges them).
 
 ### Profile
 
-- **Your details**: name, email, the English name, phone, the headline and the introduction, saved as you type (one
+- **Your details**: name, email, the English name (asked when an English edition is made from a profile in another
+  language), phone, location, links (one a line), the headline and the introduction, and what you want from an offer (the
+  salary's range, currency and basis, when you can start, the notice period, work authorization, places and way of
+  working), saved as you type (one
   undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, kept as
   `profile/photo.*`, a PNG's transparency kept, so the theme's header colour shows behind a cut-out photo; "On the resume" takes it off without removing it, and "Remove" puts it in the Trash, its note holding
   Undo). They stay on this PC.
@@ -203,7 +223,7 @@ scaled down to the width (a pinch enlarges them).
   of another edition: the panel's own sheet lists the editions with words of their own, the named editions first, and the one you pick is
   copied as it is now; the head then says "Started from" it. A job with words of its own already is replaced only after the sheet has said
   what it has, and one undo takes the copy back ([Starting from another edition](DOCUMENTS.md#starting-from-another-edition)).
-- **Review each project's depth**, a key in the head, opens a sheet at the window's right edge (on a phone, from the foot) with
+- **Review each item's depth**, a key in the head, opens a sheet at the window's right edge (on a phone, from the foot) with
   the edition's depth review: each project item and deck page with what it leaves out, said by its code in the panel's
   language and in the agent's words under it ([The depth review](WRITING.md#the-depth-review)). Items the agent rated come in
   groups by their verdict, with the fit's lamps: **Thin: fill these first** (two or more of what made it hard, the decision
@@ -326,8 +346,19 @@ Progress. The list of applications stands beside the one open; **Board** shows e
 every dated step.
 
 - One box takes the posting's text or its link (the page is fetched once, by `GET /api/v1/posting`, and only its text is
-  kept). The company, the role and any application questions the posting lists are read from it. A posting that cannot be
-  added is said under the box: nothing typed, too short to be one, or a link that does not open.
+  kept), or a file dropped on it or chosen with **Add from a file**: a screenshot (read by the OCR engine), a PDF, a DOCX,
+  an HWPX, or an HWP read through LibreOffice where it is installed (`POST /api/v1/jobs/upload?name=<file>`; without
+  LibreOffice the page says an HWP needs it, or a PDF of the same posting). The company, the role, the day applications
+  close and any application questions the posting lists are read from it. A posting that cannot be added is said under the
+  box: nothing typed, too short to be one, a link that does not open, or a file with no text.
+- A posting's sections are found by their headings as every field writes them (Job Responsibilities, 주요업무 및 역할,
+  Licenses and Certifications, 면허 및 자격증, 필요 역량, What we look for); the terms' and the benefits' headings (■ 근무조건
+  안내, 복리후생) end the list before them, and so does a heading Offerowl does not read when it is set as the list's own
+  heading was. A line after a blank line under a list (Apply by ..., 마감일: ...) is no part of its last item. The words a line is matched by are kept as data in `src/words/` (software, design, marketing, healthcare,
+  finance, education and the words of any trade), every pack loaded at once with no field to choose. When the posting's
+  lines cannot be read and an agent is on, the agent lists them once and the fit rates those.
+- A line that asks for a licence or a certificate (BLS 자격 소지자, Current RN license) is matched by the name it asks for
+  against the profile's own lists: strong when one list names every name it asks for, weak when it names some.
 - **Fit**, worked out on this PC by words with src/cover.py's plan: a score out of 100 beside the application's name, the
   ratings as a choice that shows one kind at a time, then each line of the posting as a row under its section, with its
   rating and how many sources cover it. A row opens on that evidence (quote, project, file) and the tools the line names
@@ -337,9 +368,12 @@ every dated step.
   With no job held among the facts the key waits, its reason beside it.
 - **Application questions** (`apps/api/services/applications/answers.py`): the form's questions with their limits (characters with spaces, or
   words), read from the posting, pasted as the form shows them, or read from a screenshot, a PDF or a saved page; a limit is
-  picked from a list. Each answer is written by the agent from the kept facts ranked for that question (BM25) and the posting, with the facts
-  it used, then checked: length (over the limit, or under 60% of it), a number, name or tool the cited facts do not hold, the
-  style pack. One that fails is written once more with the reasons; what still fails keeps its problems on screen. An edit is
+  picked from a list. A Korean posting that lists no questions is offered the ones a Korean form asks most (지원 동기, 직무
+  역량, 입사 후 포부). Each answer is written by the agent from the kept facts ranked for that question (BM25) and the
+  posting, with the facts it used, aiming at 45 to 65% of its limit (two to four sentences where the form wrote none), the
+  examples the reader knows first; then checked: length (over the limit, or under 30% of it; over 90% is a note), a number,
+  name or tool the cited facts do not hold, the style pack. One that fails is written once more with the reasons; what still
+  fails keeps its problems on screen. An edit is
   checked the same way. Copy one, copy all, or save them as one text file on the Desktop (never while one has a problem), named
   as the exported PDFs are, with the day the answers were last written (홍길동_감마_지원서_문항_20261120.txt, never over another
   file); a run for the job answers them as its own step.
@@ -422,10 +456,26 @@ every dated step.
 ### Progress, the board and the timeline
 
 - An application's Progress tab: its stage (one of four, chosen in place), every reached stage's day in a field of its own
-  (a card added after it was sent keeps its real days), at the result how it ended (offer, rejected, withdrawn, or closed when
-  the opening ended with no decision; a result
+  (a card added after it was sent keeps its real days), at the result how it ended (offer, accepted, declined, rejected,
+  withdrawn, or closed when the opening ended with no decision; a result
   written in your own words through the API shows under them and presses the key it reads as), its next step saved as you
-  type, its interview rounds and its reminders.
+  type, its interview rounds and its reminders. While it is being prepared, the day applications close stands beside the
+  stages' days, read from the posting and kept with a reminder the day before (`POST /api/v1/tracker/edit` with `closes`).
+- An offer: a card whose result is an offer stays among the open applications until it is accepted or declined. Its
+  **Offer terms** keep the days (received, answer by, start date) and the terms in your words (salary, place, probation,
+  bonus, notes) (`POST /api/v1/jobs/offer`); the day to answer by gets a reminder. The letter or the contract is brought
+  in as a file (`POST /api/v1/jobs/offer/letter?job=<job>&name=<file>`) and **Check the offer** reads it against the terms
+  and the profile's preferences (`POST /api/v1/jobs/offer/check`, task `offer:<job>`): with the agent, the terms that
+  differ, the clauses that bind after signing (side jobs, non-compete, assignment of inventions and the day to declare
+  earlier ones, on-call duty) and what a signing needs, each quoted from the letter, a quote the letter does not hold
+  dropped; with no agent, the checklist of the terms with the letter's lines on each. The letter and the check are kept in
+  the job's `offer/` folder.
+- Mails: a mail's plain text for its body, by kind: the application, a follow-up, a thank-you, or the answered
+  application questions (`POST /api/v1/jobs/mail`, task `mail:<job>`). Short and led by the posting's terms, one name per
+  place, checked for length, a placeholder left, markup and the style pack; with no agent, the kind's frame to fill. An
+  edit is checked the same way (`POST /api/v1/jobs/mail/edit`). Copy it, or save it as a text file on the Desktop
+  (`POST /api/v1/jobs/mail/export`, 홍길동_감마_메일_20261211.txt, never while it has a problem but its length). The mails
+  are kept in the job's `mail.json`.
 - Interview rounds: after each call or interview, its kind (recruiter call, first, second, third or final interview, coding
   test, assignment, culture fit), its day and time, the questions asked (one a line) and how it went. A round ahead shows on
   Make under "Next", the nearest first; every round is on the timeline, and a recorded round counts as an interview reached
@@ -453,7 +503,8 @@ every dated step.
 - Days and times read one way across the panel: 2026-11-09, 11-09 on a card or an axis, 19:00. The day and time fields
   show them so, whatever the browser's own pattern, and the calendar or clock key beside one opens the browser's own; a day
   typed as 2026.11.9, 2026/11/09, 20261109 or 2026년 11월 9일 is read and shown back as 2026-11-09.
-- Reminders: a day (and a time) and a few words on a job. An application that reached its result has none due. Due ones
+- Reminders: a day (and a time) and a few words on a job. An application that reached its result has none due unless it is an
+  offer that waits for an answer, and the closing day rings only while it is being prepared. Due ones
   show in a band and in the navigation's count; with
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
   iCalendar file. `GET /api/v1/reminders/due` lets the desktop app show them too.
@@ -471,7 +522,10 @@ not met, with the facts that back it; the unmet lines of the areas asked most, w
 strip; each open application's readiness (its fit, its interview map's coverage, its form answers, its next step); and
 the career's spans with the facts by kind. A requirement line is sorted into an area by its words, the same words
 that sort the facts; the profile's skill groups add their tools to the area their group's name belongs to, and a line
-about the hiring itself (how to apply, the rounds) is left out. Colour carries one meaning each: a stage's colour, or
+about the hiring itself (how to apply, the rounds) is left out. The areas are every word pack's in `src/words` (an
+engineer's, a designer's, a marketer's, a nurse's, an accountant's, a teacher's), licences and certificates among the
+areas of any trade; an offer accepted or declined counts as an offer reached, and the name shown is the one of the page's
+language. Colour carries one meaning each: a stage's colour, or
 met (teal), in part (neutral) and not met (red), checked with the dataviz palette validator in both themes; every mark
 answers a hover with its numbers. Four figures to a row on a wide screen, three on a laptop, two on a tablet, one on a
 phone, and the figures are drawn for the width they get. Each part comes with its data: with no fact and no application
@@ -533,7 +587,8 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 - **Style**: the writing rules (Offerowl's own, or a style pack the person added), the blind edition's table (yours or
   Offerowl's, which covers nothing; how many patterns it covers, covers whole and never lets show; "Use your own table" picks a
   JSON file, which is checked and kept in the workspace, and "Use Offerowl's own" takes it away), the document language, the page
-  limit (two to seven), the corners, what tailoring makes (the cover letter, the PDFs), whether the Desktop gets Word and text files
+  limit (two to seven), the corners, what every run makes (the languages, Korean, English or both, the setting `langs`, and the
+  portfolio deck on or off, the setting `deck`), what tailoring makes (the cover letter, the PDFs), whether the Desktop gets Word and text files
   too and the portfolio as a PowerPoint file too, and whether the latest portfolio is kept on the Desktop, with the names it keeps there.
 
   **Square corners on the figures, logos and portfolio** ("그림·로고·포트폴리오 모서리를 직각으로", the setting `corners`, off by
@@ -701,7 +756,7 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   the tracker's board and timeline, the Library and its Trash with the question before deleting for good and a removal's
   note with its Undo key (then one put back and one deleted through the keys), each inspector tab, the menu, the agent on
   through the stand-in, the agent's panel, the
-  setup guide's four steps the first time and its agent step from the menu, and a
+  setup guide's five steps the first time and its agent step from the menu, and a
   whole run from a dropped file: Make while it runs and when it is done) at 2560x1440,
   1440x900 and 390x844, light and dark, Korean and English, with `tests/app/audit.js`:
   - overflow: text outside its box, text cut by a box that does not scroll, a word broken across lines (a compound word

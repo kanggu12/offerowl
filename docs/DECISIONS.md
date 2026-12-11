@@ -152,6 +152,8 @@ Code as the agent, on 8 threads of a desktop CPU, with no fine-tuning of any che
 |:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Posting lines, English | `line_kind` | 34 | 0.71 | | 0.88 | 0.47 | 0.53 | 0.53 | 0.27 | 0.38 |
 | Posting lines, Korean | `line_kind` | 22 | 0.73 | | 0.73 | 0.41 | 0.36 | 0.41 | 0.32 | 0.36 |
+| Posting lines outside engineering, English | `line_kind` | 22 | 0.64 | | | | | | | |
+| Posting lines outside engineering, Korean | `line_kind` | 24 | 0.58 | | | | | | | |
 | Reviewed cover plan, English | `coverage` | 15 | 0.40 | 0.53 | 0.87 | 0.60 | 0.47 | 0.40 | 0.47 | 0.40 |
 | Reviewed cover plan, Korean | `coverage` | 14 | 0.50 | 0.79 | 0.79 | 0.43 | 0.50 | 0.43 | 0.36 | 0.50 |
 | Example kit against its answer key | `coverage` | 13 | 0.23 | 0.23 | 0.54 | 0.39 | 0.69 | 0.69 | 0.08 | 0.61 |
@@ -162,6 +164,11 @@ Code as the agent, on 8 threads of a desktop CPU, with no fine-tuning of any che
 
 The cells are accuracy. "Pipeline today" is what the existing step decides on the same line with more context than the
 rules backend gets: the cover planner's word matching, and the interview audit's rating over the whole kit.
+
+The two rows outside engineering are the postings of the example people (`examples/people/*/posting.md`: product design
+and data analysis in English, marketing for a new graduate and intensive-care nursing in Korean). They were measured on
+2026-12-11 with the rules backend alone, which asks no model, so the other columns are empty: the agent and the local
+models have not been run on them.
 
 The example kit's row needs care. An answer key lists the gaps a person found, so a line it leaves out is not proven
 covered, and accuracy rewards flagging little. Vega 4B's 0.61 there is that: it flagged 4 of the 13 lines, and not the

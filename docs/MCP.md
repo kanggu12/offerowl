@@ -56,6 +56,8 @@ locked) is `destructiveHint`, so a client that runs harmless tools unasked asks 
 | `tracker` | The board's columns, the timeline and due reminders | `GET /api/v1/tracker` |
 | `insights` | The Insights view's numbers: funnel, results, weeks, fits, areas of the postings, career, readiness | `GET /api/v1/insights` |
 | `library` | Every file brought in or made, with the routes that open, copy or remove each | `GET /api/v1/library` |
+| `offer` | An application's offer: the terms on its card, its letter and the letter's last check | `GET /api/v1/jobs/<job>` |
+| `mails` | An application's mails by kind: subject, body, who wrote it and its problems | `GET /api/v1/jobs/<job>` |
 | `task` | A task's state by its key, or all of them; `wait` waits up to 600 seconds | `GET /api/v1/state` |
 | `start_edition` | An application's (or a named edition's) own edition started from another edition's words; `replace` once the person agreed | `POST /api/v1/jobs/own/copy` |
 | `write_resume` | An edition's resume written from the evidence (`-general` for the general edition), the depth review as its last stage | `POST /api/v1/jobs/write` |
@@ -66,8 +68,8 @@ locked) is `destructiveHint`, so a client that runs harmless tools unasked asks 
 | `lock_submitted` | What an application sent, frozen once the person says it was submitted | `POST /api/v1/jobs/lock` |
 | `make_interview_kit` | The interview question map now | `POST /api/v1/interview/kit` |
 | `write_interview_scripts` | More scripts by the AI backend, the likeliest questions first, or the map's entries named in `ids` (an earlier round's questions without a script) | `POST /api/v1/interview/scripts` |
-| `move_job` | A stage, its date or any stage's day (`dates`), the next step (a link it comes with kept whole) or the result; `advance` moves one column right | `POST /api/v1/tracker/edit`, `next` |
-| `log_round` | Keep an interview round: its kind, day, the questions asked and notes; change or remove one | `POST /api/v1/tracker/round` |
+| `move_job` | A stage, its date or any stage's day (`dates`), the next step (a link it comes with kept whole), the result (`offer`, `accepted`, `declined`, `rejected`, `withdrawn`, `closed`) or the day applications close (`closes`); `advance` moves one column right | `POST /api/v1/tracker/edit`, `next` |
+| `log_round` | Keep an interview round: its kind, how it is held, day, the questions asked and notes; change or remove one | `POST /api/v1/tracker/round` |
 | `depth_review` | The depth review of an edition now (task `depth:<job>`), with the AI backend or the checks that need none | `POST /api/v1/jobs/depth` |
 | `answer_depth` | The person's answer to a finding's question, kept as a fact of that project, never printed by itself; a deck page that names no project takes `project` (one of `depth_findings`' `projects`, as the person says) | `POST /api/v1/jobs/depth/answer` |
 | `apply_depth_rewrite` | A finding's rewrite in place of the sentence it replaces | `POST /api/v1/jobs/depth/apply` |
@@ -75,8 +77,14 @@ locked) is `destructiveHint`, so a client that runs harmless tools unasked asks 
 | `remember_rule` | One of the person's corrections kept as a row of their pack's claims (`retired`, `shared`, `proposal`) | `POST /api/v1/style/rule` |
 | `add_fact` | A fact the person states, kept as typed with its own words as evidence; with `project`, one more line of that project's evidence | `POST /api/v1/facts/add` |
 | `reminder` | Add a reminder, or mark one done or remove it | `POST /api/v1/reminders` |
+| `offer_terms` | The terms of an offer kept on its card (days and the person's words); the card moves to its result as an offer | `POST /api/v1/jobs/offer` |
+| `check_offer` | The offer letter checked against the terms and the person's preferences (task `offer:<job>`): with the agent, what differs, the clauses that bind and the signing defects, quoted; else the checklist | `POST /api/v1/jobs/offer/check` |
+| `draft_mail` | A mail's plain text by kind (`application`, `follow_up`, `thank_you`, `answers`) (task `mail:<job>`); with no agent, the kind's frame | `POST /api/v1/jobs/mail` |
+| `edit_mail` | A mail's subject and body in the person's words, checked as a drafted one is | `POST /api/v1/jobs/mail/edit` |
+| `export_mail` | One mail saved as a text file on the Desktop, refused while it has a problem to fix | `POST /api/v1/jobs/mail/export` |
 
-A write tool that starts a task returns its key (`tailor:<job>`, `build:<job>`, `scripts:<job>`, `analyze:<job>`, `write:<job>`, `depth:<job>`);
+A write tool that starts a task returns its key (`tailor:<job>`, `build:<job>`, `scripts:<job>`, `analyze:<job>`, `write:<job>`, `depth:<job>`,
+`mail:<job>`, `offer:<job>`);
 `task` with `wait` says when it ends. A board move or a reminder is one undo step in the panel, as when you make it there. No tool
 touches the Trash: deleting for good cannot be taken back, so it stays the person's, in the panel.
 A refusal comes back as a tool error that carries the API's own answer, for example

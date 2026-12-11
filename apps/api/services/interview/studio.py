@@ -21,7 +21,7 @@ from ...core.workspace import read_json, write_json, write_text  # files, each w
 
 KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
-KINDS = ("asked", "behavioral", "company", "scenario", "technical", "posting", "resume", "portfolio", "term", "opening")  # the map's categories, the likeliest first: what an earlier round asked before all
+KINDS = ("asked", "behavioral", "company", "logistics", "offer", "scenario", "case", "technical", "posting", "resume", "portfolio", "term", "opening")  # the map's categories, the likeliest first: what an earlier round asked before all
 TURN = re.compile(r"^\*\*(면접관|나|Interviewer|Me|해석|Translation)\*\*\s*(.*)$")  # one line of a script, by its bold label
 WHO = {"면접관": "interviewer", "Interviewer": "interviewer", "나": "me", "Me": "me"}  # the speakers
 KIT_FILE = re.compile(r"^[\w가-힣 .()-]{1,80}\.(md|json|txt)$")  # a kit's own files: notes and tables, Hangul names too, never a path
@@ -133,7 +133,10 @@ def board(tasks, job_id: str, lang: str = "ko") -> dict:
     counts = {"questions": len(rows), "scripts": len(scripts), "uncovered": sum(1 for r in rows if r.get("coverage") == "none") - was_none, "drafted": drafted, "own": own}  # the board's totals
     if not scripts:  # a kit with no script yet: nothing to print ("대본 0개" with a print key, a cue page of 0 cards)
         base = {**base, "cue": {**base["cue"], "available": False}, "deck": {**base["deck"], "available": False}}
-    return {"ready": True, "categories": cats, "scripts": scripts, "counts": counts, **base}  # the board
+    from interview import check as ivcheck  # the kit's languages
+    langs = ivcheck.languages(job)  # what the interview is held in, the person's own, the note under each line
+    return {"ready": True, "categories": cats, "scripts": scripts, "counts": counts,  # the board
+            "languages": {k: langs[k] for k in ("speak", "own", "note", "plain", "stage")}, **base}
 
 
 KIT_CACHE: dict[tuple, tuple] = {}  # (job, kit files' times) -> coverage: the board takes seconds to read (the Insights view asks for every open job)

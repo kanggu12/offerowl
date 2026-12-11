@@ -20,7 +20,7 @@
      "names": {}
     },
     {
-     "text": "저는 알파페이 결제플랫폼팀에서 승인 경로를 맡았고, 여러 팀이 쓰는 배포 방식을 하나로 맞추는 일까지 이어서 했습니다.",
+     "text": "알파페이 결제플랫폼팀에서 승인 경로를 맡았고 여러 팀이 쓰는 배포 방식을 하나로 맞추는 일까지 이어서 했습니다.",
      "ev": [
       "alpha-1#2",
       "alpha-2#2"
@@ -189,7 +189,7 @@
    ],
    "sentences": [
     {
-     "text": "결제 서비스의 승인 경로와 주문 이벤트를 모두 다뤄 본 경험이 델타페이의 서비스에도 닿는다고 생각합니다.",
+     "text": "결제 서비스의 승인 경로와 주문 이벤트를 모두 다뤄 본 경험은 델타페이의 서비스에도 그대로 닿습니다.",
      "ev": [
       "alpha-1#2",
       "beta-1#2"
@@ -512,7 +512,7 @@
   "notes": [
    "a reviewer checked every line against the profile and fixed the word matching by hand"
   ],
-  "evidence_hash": "b2c72861949f9422",
+  "evidence_hash": "8dd09ef3af0c6081",
   "style": "examples/cover/style.json"
  },
  "stats": {

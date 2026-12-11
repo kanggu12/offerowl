@@ -98,6 +98,21 @@ class TranslateTests(unittest.TestCase):
         self.assertIn("1급", new["sections"][0]["body_md"])  # that cell stays in Korean, so nothing false is printed
         self.assertTrue(any(not e["kept"] for e in log))  # and the record says why
 
+    def test_the_prompt_asks_for_the_conventions_a_reader_abroad_expects(self):  # a rank, a degree and a grade as an English reader reads them
+        asked = []
+        def keep(task, prompt, required, schema, result, log):  # the usual answer, and the prompt kept
+            asked.append(prompt)
+            return word_for_word(task, prompt, required, schema, result, log)
+        with mock.patch.object(D, "ask", keep):
+            D.task_translate(LEDGER, {}, skip_drafted=True)
+        self.assertTrue(asked)
+        p = asked[0]
+        self.assertIn("a Korean job rank (사원, 대리, 과장, 팀장) becomes the role's English title or level", p)  # 대리 is no word-for-word rank
+        self.assertIn("학사 B.S. or B.A.", p)  # a degree in its English form
+        self.assertIn("a grade keeps its own scale (3.8/4.5)", p)  # never rescaled to 4.0
+        self.assertIn("as a nurse, a marketer or an engineer writes them", p)  # the field's own terms, in any field
+        self.assertIn("No dash or arrow between clauses", p)  # the marks of machine prose
+
 
 if __name__ == "__main__":  # run as a script
     unittest.main()

@@ -4,7 +4,7 @@ interview studio, the job's own materials and its presentation, a job's resume s
 head after it, the sheet before a replace), the depth review's sheet (with the agent off, and as a draft's last stage: thin items first,
 a rewrite used and an answer kept, a thin item filled, an agent that stopped, an answer that left parts out, a review that could not
 run), the tracker with reminders, every inspector tab and the menu, then the agent's own states through
-the stand-in, the agent's panel, the command bar open with a day's asks, the setup guide (its four steps the first time, and again from the menu), and a whole automatic
+the stand-in, the agent's panel, the command bar open with a day's asks, the setup guide (its five steps the first time, and again from the menu), and a whole automatic
 run from a dropped file to the PDFs. Every state is measured (tests/app/audit.js) at 2560x1440, 1440x900 and a 390-pixel phone, light and
 dark, Korean and English, and kept as a screenshot.
 
@@ -287,10 +287,10 @@ def main() -> int:  # 0 only when nothing was found
             # ---- the make view before anything is added
             page.goto(base + "?lang=ko")  # the panel, in Korean first
             w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
-            # ---- the setup guide: by itself over a workspace that holds nothing, its four steps, then its close key (which records the first run as done, and changes nothing else)
+            # ---- the setup guide: by itself over a workspace that holds nothing, its five steps, then its close key (which records the first run as done, and changes nothing else)
             w.wait("document.querySelector('#setup:not([hidden]) .setup')")  # it opened by itself
             w.shoot("setup_agent")  # the agent: off here (backend none)
-            for i, name in ((1, "setup_typeset"), (2, "setup_look"), (3, "setup_start")):  # the other steps, by their tabs
+            for i, name in ((1, "setup_typeset"), (2, "setup_look"), (3, "setup_documents"), (4, "setup_start")):  # the other steps, by their tabs
                 page.locator("#setup .setup-step").nth(i).click(); w.settle(); w.shoot(name)
             page.click("#setup .setup-close"); w.settle()  # closed as most people close it, with the pointer
             w.wait("document.getElementById('setup').hidden")  # and gone
@@ -300,6 +300,7 @@ def main() -> int:  # 0 only when nothing was found
             t0 = time.time()  # the clock starts at the page's load
             page.goto(base + "?lang=ko")  # the panel again, so the clock counts a fresh load
             w.wait("typeof S !== 'undefined' && S && S.agent && S.agent.state !== 'checking' && document.querySelector('.make-in .drop')")  # the make view
+            page.evaluate("UI.examplePick = 'engineer'")  # the engineer: the states below name his sentences
             page.click("[data-act=example]")  # Try an example
             w.wait("document.getElementById('canvas').dataset.ready === 'resume'", 60)  # the example's resume, in view
             first_run = time.time() - t0  # seconds from the page to the resume
@@ -332,6 +333,7 @@ def main() -> int:  # 0 only when nothing was found
             page.click("[data-key=depth-open]")  # the key in the head, as a person presses it
             w.wait("document.querySelector('#depthpanel .depth-unit textarea')", 30)  # reviewed, and its question drawn
             w.shoot("depth_no_agent")  # the sheet: the band that says only the rule-based checks ran, the circumstance and its question
+            w.settle()  # the sheet in place and holding the keyboard, also when the state above is not measured
             page.keyboard.press("Escape"); w.settle()  # closed, the keyboard back on its key
             w.wait("document.activeElement && document.activeElement.dataset.key === 'depth-open'")  # where the person was
             page.evaluate("document.activeElement.blur()")  # no ring in the next pictures

@@ -2,5 +2,9 @@
  "out": "sample_full_en",
  "lang": "en",
  "deck": "chapters",
- "maxPages": 4
+ "maxPages": 4,
+ "form": "detailed",
+ "about": true,
+ "motivationPart": true,
+ "service": true
 }

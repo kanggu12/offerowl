@@ -115,7 +115,7 @@ function personaTile(d) {
     h("div", { class: "pa-id" },
       h("header", { class: "ins-head" }, h("span", { class: "ins-ic", "aria-hidden": "true" }, icon("person")), h("h3", { id: "ins-persona-h", text: t("Persona") })),
       h("div", { class: "pa-who" }, S.photo && S.photo.on && S.photo.at ? h("img", { class: "pa-photo", src: `/api/v1/photo?w=160&v=${S.photo.at}`, alt: "" }) : null,   // an ID card: the photo, the name, the line under it
-        h("div", {}, p.name ? h("b", { text: p.name }) : null, p.tagline ? h("span", { text: p.tagline }) : null)),
+        h("div", {}, p.name ? h("b", { text: LANG === "en" && (S.details || {}).name_en ? S.details.name_en : p.name }) : null, p.tagline ? h("span", { text: p.tagline }) : null)),   // the name in the page's language, as the documents print it
       p.headline ? h("p", { class: "pa-head", text: p.headline }) : null,
       (p.competencies || []).length ? h("ul", { class: "pa-chips", "aria-label": t("Competencies") }, p.competencies.slice(0, 6).map((c) => h("li", { text: c }))) : null),
     (p.cards || []).length ? h("dl", { class: "pa-cards" }, p.cards.map((c) => h("div", { class: "pa-card" }, h("dt", { text: c.title }), h("dd", { text: c.text })))) : null,

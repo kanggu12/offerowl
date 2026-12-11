@@ -1,0 +1,17 @@
+{
+ "name": "marketing",
+ "bridge": {
+  "marketing": "마케팅", "marketer": "마케터 마케팅", "campaign": "캠페인", "campaigns": "캠페인", "content": "콘텐츠", "contents": "콘텐츠",
+  "copywriting": "카피 문안", "advertising": "광고", "ads": "광고", "seo": "검색 최적화", "growth": "그로스 성장", "acquisition": "유입 획득",
+  "retention": "리텐션 유지", "conversion": "전환", "funnel": "퍼널", "social": "소셜", "community": "커뮤니티", "influencer": "인플루언서",
+  "promotion": "프로모션 판촉", "launch": "출시 런칭", "pr": "홍보", "media": "매체 미디어", "newsletter": "뉴스레터", "event": "행사 이벤트",
+  "crm": "고객관계"
+ },
+ "tools": ["ga4", "hubspot", "mailchimp", "braze", "amplitude", "mixpanel", "semrush", "wordpress", "canva"],
+ "translit": {"hubspot": "허브스팟", "mailchimp": "메일침프", "amplitude": "앰플리튜드", "mixpanel": "믹스패널", "canva": "캔바"},
+ "areas": [
+  {"name": "Marketing & campaigns", "words": ["marketing", "campaign", "advertis", "promotion", "launch", "media plan", "brand awareness", "마케팅", "캠페인", "광고", "프로모션", "판촉", "런칭"]},
+  {"name": "Content & social", "words": ["content", "copywrit", "social media", "sns", "community", "influencer", "newsletter", "blog", "public relations", "콘텐츠", "카피", "소셜", "커뮤니티", "인플루언서", "뉴스레터", "홍보"]},
+  {"name": "Growth & performance", "words": ["growth", "acquisition", "retention", "conversion", "funnel", "seo", "sem", "performance marketing", "roas", "ctr", "ga4", "그로스", "유입", "리텐션", "전환율", "퍼널", "퍼포먼스"]}
+ ]
+}

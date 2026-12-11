@@ -63,7 +63,7 @@ class PrintedChecksTests(unittest.TestCase):
         prof = json.loads(resume.EXAMPLE.read_text(encoding="utf-8"))
         prof["summary"]["intro"] = {"ko": prof["summary"]["intro"]["ko"] + " ==ORBIT 와 함께 수출 상담 창구를 처음 열어 대기 시간을 줄였다=="}   # a name in a long highlight
         first = prof["roles"][0]["projects"][0]
-        first["summary"] = first["summary"] + " TODO 숫자 넣기."  # an editing note left in
+        first["summary"] = first["summary"] + " 승인 경로를 나누고, 배포를 따로 했다. TODO 숫자 넣기."  # a comma after a connective ending, and an editing note left in
         seeded = self.tmp / "seeded.json"
         seeded.write_text(json.dumps(prof, ensure_ascii=False), encoding="utf-8")
         pdf = resume.build(str(seeded))

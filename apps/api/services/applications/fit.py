@@ -11,6 +11,7 @@ cite lead, and the projects that cover the most lines come first.
 """
 from __future__ import annotations
 
+import hashlib  # the rules a fit was made by
 import logging  # a fit that failed, for the log
 import sys  # the engine on the import path
 import threading  # one plan at a time, and the fits made again in the background
@@ -22,19 +23,24 @@ sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 from ...core.workspace import read_json, retried, write_json  # noqa: E402  each job's fit kept in a file of its own
 from ..profile import text_of  # noqa: E402  plain text (the profile's)
-from .postings import posting_key  # noqa: E402  the key a posting's fit is kept under
+from .postings import kept_lines, posting_key  # noqa: E402  the agent's lines of a posting the parser cannot read, and the key a posting's fit is kept under
 
 WEIGHT = {"strong": 1.0, "weak": 0.5, "none": 0.0}  # what each rating adds to the score
 PLAN_LOCK = threading.Lock()  # src/cover.py's plan is not written for threads: one at a time (each takes milliseconds)
 PREPARED = {}  # (profile key, language) -> (units, index): see prepared()
+# The rules a fit is made by: the posting parser and matcher, the word packs and this file. A kept fit names them with its
+# profile, so a release that reads postings differently makes the fits again (the lists show the last ones meanwhile).
+RULES = hashlib.sha256(b"".join(f.read_bytes() for f in [ROOT / "src" / "cover.py", Path(__file__), *sorted((ROOT / "src" / "words").glob("*.json"))])).hexdigest()[:8]
 
 
 def files_of_projects(prof: dict, evmap: dict, by_cid: dict) -> dict:
     """Project id -> the name of the file its fact was read from, so a fit line can say where its evidence lives."""
     out = {}  # project id -> file name
-    for ri, r in enumerate(prof.get("roles") or []):  # employers
-        for pi, p in enumerate((r.get("projects") or []) if isinstance(r, dict) else []):  # their projects
-            for c in evmap.get(f"roles.{ri}.projects.{pi}") or []:  # the facts behind the project
+    places = [(f"roles.{ri}.projects.{pi}", p) for ri, r in enumerate(prof.get("roles") or []) if isinstance(r, dict) for pi, p in enumerate(r.get("projects") or [])]  # employers' projects
+    places += [(f"projects.{pi}", p) for pi, p in enumerate(prof.get("projects") or [])]  # and the work outside employment
+    for place, p in places:  # each project
+        if isinstance(p, dict):  # a real entry
+            for c in evmap.get(place) or []:  # the facts behind the project
                 f = by_cid.get(c)  # the fact
                 if f and (f.get("source") or {}).get("name"):  # read from a named file
                     out[str(p.get("id") or "")] = text_of(f["source"]["name"])  # its file's name
@@ -77,10 +83,11 @@ def duty_part(posting: str) -> str:
 
 
 def compute(prof: dict, posting: str, *, lang: str | None = None, evmap: dict | None = None, cands: list | None = None,
-            profile_key: str | None = None) -> dict:
+            profile_key: str | None = None, lines: list | None = None) -> dict:
     """The fit of a profile to a posting. Never calls a model. A posting without duty lines gives no lines and a
     score of 0, with `reason` saying so. `profile_key` names the profile (its file's hash) so that its units and their
-    index are worked out once for every job."""
+    index are worked out once for every job. `lines` are the posting's lines as the agent read them once (posting_lines):
+    a posting the parser finds fewer than two lines in is rated on them."""
     import cover  # src/cover.py: the posting parser, the evidence units and the word matching
     posting = duty_part(posting)  # the form's questions are not requirements ("지원 동기 (500자)" was rated, the heading glued to a duty)
     try:
@@ -88,10 +95,11 @@ def compute(prof: dict, posting: str, *, lang: str | None = None, evmap: dict | 
             lang = lang or cover.guess_lang(posting)  # the plan's language, as plan() would guess it
             ready = prepared(cover, prof, lang, profile_key)  # the profile's units and index, shared by every job
             plan = cover.plan(prof, posting, lang=lang, backend="none", motivation=False, max_lines=60,  # words only: instant, and the same plan the letter uses
-                              prepared=ready if ready and ready[1] is not None else None)
-    except SystemExit as exc:  # no duty or requirement lines, or a profile without citable text
-        return {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [],  # an empty fit
-                "reason": "no_lines" if "line" in str(exc).lower() or "줄" in str(exc) else "no_evidence"}  # why it is empty
+                              prepared=ready if ready and ready[1] is not None else None, items=lines or None)
+    except cover.NoLines:  # no duty or requirement line in the posting: the Fit tab offers to paste them
+        return {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_lines"}
+    except SystemExit:  # a profile without citable text
+        return {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_evidence"}
     with PLAN_LOCK:  # the same module, one caller at a time
         ready = prepared(cover, prof, plan["lang"], profile_key)  # the units the plan cited, already worked out
         U = ready[0] if ready else cover.units_of(prof, plan["lang"])  # the evidence units the plan cites
@@ -173,6 +181,22 @@ class Fits:
 
     # ---------------------------------------------------------------- reading
 
+    def profile_key(self) -> str:
+        """What a fit depends on besides its posting: the profile as it is now, and the rules it is made by."""
+        return f"{self.facts.profile_hash()}~{RULES}"  # either changed: the fit is made again
+
+    def posting_key_of(self, job_id: str, pkey: str) -> str:
+        """The key a job's fit is kept under: its posting's, with the version of the agent's lines of it once they were read
+        (postings.lines_file), so the fit made before them is made again on them. Asked at every poll: a stat when there is
+        no such file, its hash remembered while it is unchanged."""
+        from ...core.stamps import file_hash  # remembered while the file is unchanged
+        from .postings import lines_file  # where the lines are kept
+        try:
+            got = file_hash(lines_file(self.ws, job_id))  # "" with none
+        except ValueError:  # an id that names no job folder: its posting's key alone
+            return pkey
+        return f"{pkey}+{got}" if got else pkey
+
     def _file(self, job_id: str):
         """Where a job's fit is kept (its id is checked as every job's is)."""
         self.ws.job_dir(job_id)  # refused for a made-up id: the file's name is the id
@@ -191,7 +215,7 @@ class Fits:
         """The fit of the profile to a job's posting (compute), made now when the one kept is for another posting or profile.
         A caller that read the posting already passes it. The Fit tab, the analysis and Insights ask this."""
         posting = self.ws.posting(job_id) if posting is None else posting  # the posting, read now unless given
-        key = (posting_key(posting), self.facts.profile_hash())  # what the fit depends on
+        key = (self.posting_key_of(job_id, posting_key(posting)), self.profile_key())  # what the fit depends on
         while True:
             with self._lock:
                 kept = self._kept(job_id)
@@ -203,8 +227,8 @@ class Fits:
                     break
             busy.wait(60)  # then read what it made (or make it, when it was for another profile)
         try:
-            made = self._make(posting, key[1])  # the slow part, unlocked
-            if key[1] == self.facts.profile_hash():  # the profile did not change meanwhile: a fit of the profile before never stays
+            made = self._make(posting, key[1], job_id)  # the slow part, unlocked
+            if key[1] == self.profile_key():  # the profile did not change meanwhile: a fit of the profile before never stays
                 self._keep(job_id, key, made)  # in memory and on disk
             return made
         finally:
@@ -216,7 +240,8 @@ class Fits:
         """The fit the lists show: the one kept for this posting and profile; else the one kept for this posting with an older
         profile while the thread makes the new one (an application that ended keeps it); else None while the thread makes
         the first. Never makes a fit itself, so a poll answers at once, however many applications there are."""
-        prof = self.facts.profile_hash()  # the profile now
+        prof = self.profile_key()  # the profile now, with the rules
+        pkey = self.posting_key_of(job_id, pkey)  # with the agent's lines of it, when they were read
         with self._lock:
             kept = self._kept(job_id)
             if kept and kept[0] == pkey and (kept[1] == prof or ended):  # this posting's, and this profile's or an ended one's
@@ -289,21 +314,23 @@ class Fits:
         except ValueError:  # deleted for good meanwhile: no folder, no fit
             return
         posting = self.ws.posting(job_id)  # read once, now
-        key = (posting_key(posting), self.facts.profile_hash())
+        key = (self.posting_key_of(job_id, posting_key(posting)), self.profile_key())  # what the fit depends on
         with self._lock:
             kept = self._kept(job_id)
         if kept and kept[:2] == key:  # kept already: read, nothing to make
             return
-        made = self._make(posting, key[1])
-        if key[1] == self.facts.profile_hash():  # the profile did not change meanwhile (then the next poll asks for the newer one)
+        made = self._make(posting, key[1], job_id)
+        if key[1] == self.profile_key():  # the profile did not change meanwhile (then the next poll asks for the newer one)
             self._keep(job_id, key, made)
 
     # ---------------------------------------------------------------- making and keeping
 
-    def _make(self, posting: str, prof_key: str) -> dict:
-        """A fit made now."""
+    def _make(self, posting: str, prof_key: str, job_id: str | None = None) -> dict:
+        """A fit made now: on the agent's lines of the posting when the parser cannot read it and the agent read it once."""
         prof = self.facts.profile()  # the profile now
-        return compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=prof_key) if posting.strip() and prof.get("roles") else \
+        import record  # src/record.py: a school, a project or an activity make a record as a job does
+        lines = kept_lines(self.ws, job_id, posting) if job_id else None  # the agent's lines of this very posting, if any
+        return compute(prof, posting, evmap=self.facts.evidence(), cands=self.facts.candidates(), profile_key=prof_key, lines=lines) if posting.strip() and record.has_record(prof) else \
             {"score": 0, "by": "words", "counts": {"strong": 0, "weak": 0, "none": 0}, "lines": [], "gaps": [], "reason": "no_profile" if posting.strip() else "no_posting"}
 
     def _keep(self, job_id: str, key: tuple, made: dict) -> None:
@@ -324,7 +351,7 @@ class Fits:
         leaves none of its words behind, and a fit made while its facts were in the profile quotes them as evidence (the
         thread makes such a fit again only when it gets to it, and a stop before that kept the words on disk). The thread
         makes every job's fit again for the profile as it is."""
-        now = self.facts.profile_hash()  # the profile as it is now
+        now = self.profile_key()  # the profile as it is now, with the rules
         folder = self.ws.path("out", "fits")
         with self._lock:  # no fit is read or kept meanwhile
             for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:

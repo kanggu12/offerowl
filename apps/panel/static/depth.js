@@ -1,5 +1,5 @@
 // Offerowl's panel, the depth review (0.11.0, apps/api/services/documents/depth.py): what each project item and deck page of the edition in view
-// leaves out. Documents' head holds its key, "Review each project's depth", which says what it does; its sheet opens at the
+// leaves out. Documents' head holds its key, "Review each item's depth", which says what it does; its sheet opens at the
 // window's right edge under the top bar (a phone: from the foot), as the command bar's does. Each finding is said in the
 // page's language by its code, with the agent's own words under it in the edition's language, and offers its way on: the
 // rewrite to use, or the question to answer, whose answer is kept as a fact of that project. "Leave it" keeps a finding left
@@ -44,8 +44,8 @@ function depthKey() {                                                           
   const on = agentOn();                                                             // whether anything goes to the agent
   return h("button", { class: "btn" + (on ? " agent" : ""), type: "button", "data-key": "depth-open", "aria-haspopup": "dialog", "aria-expanded": UI.depthOpen ? "true" : "false",
     title: on ? t("Reviewing sends each project's words and evidence to the agent.") : t("With no agent on, only the checks that need none run."),
-    "aria-label": depthBusy() ? t("Reviewing each project's depth") : t("Review each project's depth"), onclick: () => depthOpen() }, icon("search"),
-    h("span", { class: "w-l", text: depthBusy() ? t("Reviewing each project's depth") : t("Review each project's depth") }),
+    "aria-label": depthBusy() ? t("Reviewing each item's depth") : t("Review each item's depth"), onclick: () => depthOpen() }, icon("search"),
+    h("span", { class: "w-l", text: depthBusy() ? t("Reviewing each item's depth") : t("Review each item's depth") }),
     h("span", { class: "w-s", text: depthBusy() ? t("Reviewing depth") : t("Depth review") }));   // a phone's short words: two keys to its row
 }
 async function depthOpen() {                                                        // the sheet, and a first review when there is none yet
@@ -150,15 +150,15 @@ function depthFailed() {                                                        
 function depthBody(rec) {                                                           // the review's findings, thin units first
   const busy = depthBusy(), failed = depthFailed();
   if (!rec || rec.error) return [failed, h("p", { class: "hint", text: t("Reading the review…") })];
-  if (rec.none) return [failed, busy ? pill("busy", t("Reviewing each project's depth")) : h("p", { class: "depth-empty", text: t("This edition has no review yet.") }),
-    busy ? null : h("button", { class: "btn" + (agentOn() ? " agent" : ""), type: "button", onclick: () => depthRun(), text: t("Review each project's depth") })];
+  if (rec.none) return [failed, busy ? pill("busy", t("Reviewing each item's depth")) : h("p", { class: "depth-empty", text: t("This edition has no review yet.") }),
+    busy ? null : h("button", { class: "btn" + (agentOn() ? " agent" : ""), type: "button", onclick: () => depthRun(), text: t("Review each item's depth") })];
   const units = rec.units || [];                                                    // thin first, as the API lists them
   const rated = units.some((u) => u.verdict);                                       // the agent gave verdicts: the units come in groups
   const withF = units.filter((u) => (u.findings || []).length), clean = units.filter((u) => !(u.findings || []).length && u.reviewed !== false);   // a part the agent never read shows nothing: the note above counts it
   const groups = rated ? ["thin", "adequate", "none", "strong"] : ["none"];         // with no verdict at all, one list as before
   const tally = ["thin", "adequate", "strong"].map((v) => [v, units.filter((u) => u.verdict === v).length]).filter(([, n]) => n);   // how many of each
   return [
-    busy ? pill("busy", t("Reviewing each project's depth")) : null,
+    busy ? pill("busy", t("Reviewing each item's depth")) : null,
     failed,                                                                          // the last run failed: the review below is the one before it
     h("p", { class: "depth-sum", text: [t("Reviewed {at}", { at: rec.at || "" }), rec.agent ? t("by the agent") : t("by the checks alone"),
       tn(units.reduce((n, u) => n + (u.findings || []).filter((f) => f.state === "open").length, 0), "{n} finding to act on", "{n} findings to act on")].join(" · ") }),   // counted now: a used or answered one is done
@@ -184,17 +184,19 @@ function drawDepth() {                                                          
   host._key = key;
   if (!open) { fill(host); return; }                                                // closed: nothing at the edge
   const ed = edition(), name = job() ? [job().company, job().role].filter(Boolean).join(", ") : named() ? named().name : t("General edition");
-  const keep = document.activeElement && host.contains(document.activeElement) ? document.activeElement.dataset.key : null;   // where the keyboard was
+  const inside = !!(document.activeElement && host.contains(document.activeElement));   // the keyboard in the sheet
+  const keep = inside ? document.activeElement.dataset.key : null;                 // and on which key
   const panel = h("section", { id: "depthpanel", class: "depth-panel" + (host.querySelector("#depthpanel") ? " stay" : ""), role: "dialog", "aria-modal": "true",
     "aria-label": t("Depth of each project"), onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); depthClose(); } else trapTab(e, e.currentTarget); } },
     h("header", { class: "depth-head" }, icon("search"), h("b", { text: t("Depth of each project") }),
       h("span", { class: "depth-sub", text: `${name} · ${t(docLang() === "en" ? "English" : "Korean")}` }), h("span", { class: "grow" }),
-      h("button", { class: "btn icon small", type: "button", "aria-label": t("Close"), onclick: () => depthClose() }, icon("close"))),
+      h("button", { class: "btn icon small", type: "button", "data-key": "depth-close", "aria-label": t("Close"), onclick: () => depthClose() }, icon("close"))),   // named, so a redraw finds it again
     h("div", { class: "depth-body" }, ...depthBody(rec)),
     rec && !rec.none ? h("footer", { class: "depth-foot" }, h("button", { class: "btn small" + (agentOn() ? " agent" : ""), type: "button", disabled: depthBusy() || null,
       onclick: () => depthRun(), text: t("Review again") }), sendNote(t("Reviewing sends each project's words and evidence to the agent."))) : null);
   fill(host, panel);                                                                // open: a sheet at the window's right edge
   if (keep) { const k = host.querySelector(`[data-key="${CSS.escape(keep)}"]`); if (k) k.focus({ preventScroll: true }); }   // the keyboard stays where it was
+  if (inside && !host.contains(document.activeElement)) focusSheet("#depthpanel");   // its key is gone with the redraw (a review that came back): the keyboard stays in the sheet, never on the page behind
   if (ed && !keep && !panel.classList.contains("stay")) focusSheet("#depthpanel");  // just opened: the keyboard goes in
 }
 const renderBeforeDepth = render;                                                   // the page's own drawing (and the command bar's), then the sheet

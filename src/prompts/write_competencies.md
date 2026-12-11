@@ -6,7 +6,7 @@ You write the core competencies of a resume in Korean and in English for one per
 
 Each competency:
 - "name": two to four words in each language, the usual name of the skill area.
-- "text": one or two sentences in each language on what the person did in that area, with the systems and tools the evidence names. Korean: {{ko_style}} English: no "I", start with a verb or a noun. Korean at most {{comp_ko}} characters, English at most {{comp_en}} words. No highlight.
+- "text": one or two sentences in each language on what the person did in that area, with the methods, tools and settings the evidence names. Korean: {{ko_style}} English: no "I", start with a verb or a noun. Korean at most {{comp_ko}} characters, English at most {{comp_en}} words. No highlight.
 - "ev": the ids of the evidence blocks it rests on, from at least two projects when the record allows.
 Choose the areas the target asks for most and that the record shows best, most important first. Two competencies must not repeat the same facts.
 

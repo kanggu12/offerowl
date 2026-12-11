@@ -6,6 +6,67 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-11
+
+Offerowl for any job seeker: a new graduate, a nurse, a designer applying abroad or a person changing fields now gets
+documents, checks and interview scripts made for their own situation, and an English edition follows the conventions of
+an English-speaking employer.
+
+### Added
+
+- A record with no full-time job makes a resume. School, club, bootcamp and personal projects are kept as projects, never
+  as employers, and internships as internships; licences, languages, activities and training are read into their own
+  lists. With no full-time role the resume opens with education and leaves out the career summary and the total. The
+  depth review and the interview kit read these projects as they read the projects of a job.
+- Each edition has its own defaults by the market it writes for, and Settings has an Editions block to change them: the
+  photo, the about-me and motivation, military service, how a marked phrase prints (plain, bold or yellow), the page limit,
+  the date style and the paper size. The API takes them as the setting `editions`.
+- The setup guide asks which editions to make (Korean, English or both) and whether to make a portfolio deck. A run makes
+  only those, and drafts only what they print.
+- Four more fictional people to try: a new graduate in marketing, a nurse, a product designer in the US and a teacher
+  becoming a data analyst. "Try an example" offers the one closest to your editions first. `offerowl init` starts from a
+  blank profile, or from a person with `--example`.
+- Your details take your location, your links and what you want from an offer (salary, start, notice, work authorization,
+  places and way of working).
+- A posting can be added as a picture, a PDF, a Word file or an HWP/HWPX file. Its closing day is read and reminded.
+- Offers: an offer stays open until you accept or decline it. Keep the terms you were offered, and "Check the offer" reads
+  the letter against them: what differs, the clauses that bind you after signing (side jobs, non-compete, assignment of
+  inventions and the day to declare earlier ones, on-call duty) and what the signing needs.
+- Mail drafts for an application, a follow-up, a thank-you or answered questionnaires, as plain text for a mail's body.
+- Interview kits follow the interview's language and yours: an interview held in your own language has no translation
+  note and no plain-English lines. Questions about pay, start date and the offer are answered from your own preferences.
+  A new graduate, a person changing fields and a licensed professional get the questions their interviews ask. More kinds
+  of rounds (skills test, aptitude or written test, presentation, group discussion, portfolio review, case interview,
+  reference and health check) and how a round is held (video, phone, in person) shape the kit.
+- The portfolio deck shows your own pictures (screens, designs, photos of the work) as an image or a gallery, and a funnel.
+- Insights and the fit know the words of design, marketing, healthcare, finance and education as well as software.
+
+### Changed
+
+- The writing rules read as a hiring manager of the job's own field: the depth review, the summary, the items, the cover
+  letter and the form answers no longer ask everyone for engineering detail.
+- The default writing rules avoid the phrasing that reads as machine-written (em dashes, "not A but B", sentence-opening
+  connectives, filler endings, Korean sentences opening with 저는). A finding the default rules alone make is a note to
+  polish, never a stop.
+- A cover letter may state a number its evidence holds; leaving numbers out is a style choice.
+- Form answers aim at about half of the limit; an answer is made longer only below about a third of it, and one close to
+  the limit is a note, not a fault.
+- English editions print no photo, about-me, motivation or military service unless you turn them on in Settings, and
+  Korean editions print a marked phrase in bold. An edition you set before keeps its form, and a photo turned off stays off.
+- The documents' colour is mono unless you pick another, kept by the panel for every browser.
+- The skills section is "Skills / 보유 역량" in every field; total experience counts employment only, with overlapping
+  jobs once.
+
+### Fixed
+
+- A project done outside a job made its school or club an employer with no dates.
+- The interview kit said English for a kit with no scenes yet whatever the posting's language.
+- A posting with no headings Offerowl could read was reported as a profile with no evidence.
+- A company name of two words ("Acme Labs") was not read as a company when an application was added.
+- The English Insights page named the person by their Korean name.
+- A deck item with no title printed four asterisks, and a figure's note could print twice.
+- When a depth review ended, the keyboard fell off the Documents head's key, and off the review's sheet when it was open.
+
 ## [0.16.8] - 2026-12-09
 
 A fix to typesetting: a resume with a photo no longer fails when it is built right after the panel starts or beside
@@ -1372,7 +1433,8 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.16.8...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/kanggu12/offerowl/compare/v0.16.8...v0.17.0
 [0.16.8]: https://github.com/kanggu12/offerowl/compare/v0.16.7...v0.16.8
 [0.16.7]: https://github.com/kanggu12/offerowl/compare/v0.16.6...v0.16.7
 [0.16.6]: https://github.com/kanggu12/offerowl/compare/v0.16.5...v0.16.6

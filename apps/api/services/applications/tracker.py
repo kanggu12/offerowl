@@ -84,21 +84,34 @@ def timeline(jobs: list[dict]) -> list[dict]:
     return sorted(out, key=lambda e: (str(e["at"]), e["kind"] != "stage"))  # by date; on one day the stage first
 
 
+RESULTS = ("offer", "accepted", "declined", "rejected", "withdrawn", "closed")  # how an application ended, as the panel's keys set it (any other words are the person's own)
+LIVE_RESULTS = ("offer",)  # a result that still asks something of the person: an offer waits for a yes or a no
+
+
+def ended(job: dict) -> bool:
+    """An application that asks nothing more: at its result, unless that result is an offer not yet accepted or declined."""
+    return job.get("stage") == "result" and job.get("result") not in LIVE_RESULTS
+
+
 def due(jobs: list[dict], now: datetime.datetime | None = None) -> list[dict]:
     """The reminders that are due now and not done: a date alone is due from the start of that day. An application that
-    reached its result asks nothing more: its reminders stay on its page and in the calendar file, and no longer come due."""
+    reached its result asks nothing more: its reminders stay on its page and in the calendar file, and no longer come due.
+    An offer is no end yet: its reminders (the day to answer it) come due until it is accepted or declined. The reminder
+    of the day applications close comes due only while the application is still being prepared."""
     now = now or datetime.datetime.now()  # local time, as the person set them
     out = []  # due reminders
     for j in jobs:  # each job
-        if j.get("stage") == "result":  # ended: "check the result" and the like are answered
+        if ended(j):  # ended: "check the result" and the like are answered
             continue
         for r in j.get("reminders") or []:  # its reminders
             if r.get("done"):  # already dealt with
                 continue  # not due
+            if r.get("for") == "closes" and j.get("stage") != "preparing":  # sent already: the closing day asks nothing
+                continue
             at = parse_at(r.get("at"))  # when
             if at and at <= now:  # its time has come
                 out.append({"job": j["id"], "name": j.get("company") or j.get("role") or j["id"], "id": r["id"],  # what the panel shows
-                            "at": r["at"], "text": r.get("text", "")})  # and its words
+                            "at": r["at"], "text": r.get("text", ""), **({"for": r["for"], "day": r.get("day", "")} if r.get("for") else {})})  # and its words; a card's own day, which the panel words itself
     return out  # oldest first by the job order, then as written
 
 
@@ -122,7 +135,7 @@ def add_reminder(st: dict, at: str, text: str) -> dict:
     if not text:  # a reminder needs words
         raise ValueError("text")  # refused
     rs = st.setdefault("reminders", [])  # the job's reminders
-    if len(rs) >= MAX_REMINDERS:  # enough on one card
+    if len([r for r in rs if not r.get("for")]) >= MAX_REMINDERS:  # enough on one card (the ones its own days make aside)
         raise ValueError("too_many")  # refused
     n = 1 + max([int(r["id"][1:]) for r in rs if re.fullmatch(r"r\d+", str(r.get("id")))] or [0])  # the next id
     rec = {"id": f"r{n}", "at": at, "text": text, "done": False}  # the reminder
@@ -130,18 +143,53 @@ def add_reminder(st: dict, at: str, text: str) -> dict:
     return rec  # for the answer
 
 
-ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "other")  # an interview round's kind
+DAY_WORDS = {  # a reminder a card's own day makes, in the panel's words (views.js and i18n/ko.js word it the same)
+    "en": {"closes": "Applications close on {day}", "reply_by": "Reply to the offer by {day}"},
+    "ko": {"closes": "{day} 지원 마감", "reply_by": "{day}까지 입사 여부 회신"},
+}
+
+
+def day_reminder(st: dict, what: str, day: str, lang: str = "en") -> None:
+    """The reminder a card's own day makes (what: "closes", the day applications close; "reply_by", the day to answer an
+    offer), kept on the card (changed in place): it rings the day before, or on the day when that is already today; a day
+    gone by, or none, takes it off. One per kind: a new day moves it, and it is due again."""
+    rs = st.setdefault("reminders", [])  # the card's reminders
+    old = next((r for r in rs if r.get("for") == what), None)  # the one this day made before
+    start = datetime.date.fromisoformat(today())  # the day it is now
+    if not day or not is_day(day) or datetime.date.fromisoformat(day) < start:  # no day, or one gone by: nothing to remind of
+        if old is not None:
+            rs.remove(old)
+        return
+    at = max(datetime.date.fromisoformat(day) - datetime.timedelta(days=1), start).isoformat()  # the day before, never before today
+    text = DAY_WORDS.get(lang, DAY_WORDS["en"])[what].format(day=day)  # its words, for a reader that does not word it itself
+    if old is not None:  # moved with its day
+        if old.get("day") != day:  # a new day rings again
+            old["done"] = False
+        old.update(at=at, text=text, day=day)
+        return
+    n = 1 + max([int(r["id"][1:]) for r in rs if re.fullmatch(r"r\d+", str(r.get("id")))] or [0])  # the next id
+    rs.append({"id": f"r{n}", "at": at, "text": text, "done": False, "for": what, "day": day})  # never counted against the card's own reminders
+
+
+# an interview round's kind; "coding" keeps its id and stands for any skills test (a coding test, a nursing skills check, a
+# writing test)
+ROUND_KINDS = ("call", "first", "second", "third", "final", "coding", "assignment", "culture", "aptitude", "presentation", "group",
+               "portfolio", "case", "reference", "health", "other")
+ROUND_FORMATS = ("video", "phone", "in_person")  # how a round is held, when the person says
 ROUND_WORDS = {  # a round's kind as a calendar entry names it: the panel's own words (views.js ROUND_KIND and i18n/ko.js)
     "en": {"call": "Recruiter call", "first": "First interview", "second": "Second interview", "third": "Third interview",
-           "final": "Final interview", "coding": "Coding test", "assignment": "Assignment", "culture": "Culture fit", "other": "Other round"},
+           "final": "Final interview", "coding": "Skills test", "assignment": "Assignment", "culture": "Culture fit",
+           "aptitude": "Aptitude or written test", "presentation": "Presentation interview", "group": "Group discussion", "portfolio": "Portfolio review",
+           "case": "Case interview", "reference": "Reference check", "health": "Health check", "other": "Other round"},
     "ko": {"call": "채용 담당 통화", "first": "1차 면접", "second": "2차 면접", "third": "3차 면접", "final": "최종 면접",
-           "coding": "코딩 테스트", "assignment": "과제", "culture": "컬처핏 면접", "other": "기타 면접"},
+           "coding": "실무 테스트", "assignment": "과제", "culture": "컬처핏 면접", "aptitude": "인적성 검사, 필기 시험", "presentation": "발표 면접",
+           "group": "토론 면접", "portfolio": "포트폴리오 리뷰", "case": "케이스 면접", "reference": "평판 조회", "health": "건강검진", "other": "기타 면접"},
 }
 MAX_ROUNDS = 20  # rounds one card keeps: more than any hiring has
 ROUND_TEXT = 4000  # the questions asked, or the notes, of one round: a long debrief fits
 
 
-ROUND_FIELDS = ("kind", "at", "asked", "notes")  # what a round's form shows and sends back
+ROUND_FIELDS = ("kind", "format", "at", "asked", "notes")  # what a round's form shows and sends back
 
 
 def _round_kept(k: str, v) -> str:
@@ -171,19 +219,20 @@ def check_round_start(st: dict, req: dict) -> None:
 
 def set_round(st: dict, req: dict) -> dict | None:
     """Add, change or remove one interview round on a job's status (changed in place). A new round needs a kind and a day
-    (YYYY-MM-DD, or with its time YYYY-MM-DDTHH:MM); `asked` holds the questions asked, one a line, and `notes` how it went.
+    (YYYY-MM-DD, or with its time YYYY-MM-DDTHH:MM); `format` how it is held (video, phone, in_person, or "" for not said);
+    `asked` holds the questions asked, one a line, and `notes` how it went.
     Returns the round added or changed (None once removed). Raises ValueError for a bad field or an unknown id."""
     rs = st.setdefault("rounds", [])  # the card's rounds, oldest first as added
     rid = text_field(req, "id")  # which round, as text
     hit = next((r for r in rs if r.get("id") == rid), None) if rid else None  # the round asked for
     if rid and hit is None:  # an id that is not there
         raise ValueError("id")
-    for k in ("at", "asked", "notes"):  # its words: text, or refused with the field's name (a list of notes was dropped without a word)
+    for k in ("at", "asked", "notes", "format"):  # its words: text, or refused with the field's name (a list of notes was dropped without a word)
         text_field(req, k)  # refused when sent and not text
     if hit is not None and req.get("remove") is True:  # taken off the card (undo brings it back)
         rs.remove(hit)
         return None
-    if hit is not None and not any(k in req for k in ("kind", "at", "asked", "notes")):  # a change that names nothing to change
+    if hit is not None and not any(k in req for k in ("kind", "format", "at", "asked", "notes")):  # a change that names nothing to change
         raise ValueError("fields")
     rec = dict(hit) if hit is not None else {}  # what is changed, or a new one
     if hit is None or "kind" in req:  # a new round names its kind
@@ -194,6 +243,13 @@ def set_round(st: dict, req: dict) -> dict | None:
         if parse_at(req.get("at")) is None:
             raise ValueError("at")
         rec["at"] = str(req["at"])
+    if "format" in req:  # how it is held; "" takes it back to not said
+        if req["format"] not in ROUND_FORMATS + ("",):
+            raise ValueError("format")
+        if req["format"]:
+            rec["format"] = req["format"]
+        else:
+            rec.pop("format", None)
     for k in ("asked", "notes"):  # its words, as typed
         if isinstance(req.get(k), str):
             rec[k] = req[k].strip()[:ROUND_TEXT]
@@ -244,6 +300,7 @@ def ics(jobs: list[dict], lang: str = "ko") -> str:
     calendar they already use. A round is named by its kind in the panel's language (lang)."""
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # when the file was made, in UTC (utcnow() is deprecated from 3.12)
     words = ROUND_WORDS.get(lang, ROUND_WORDS["en"])  # the rounds' names
+    days = DAY_WORDS.get(lang, DAY_WORDS["en"])  # a card's own days, in the same language
     first_day = datetime.datetime.fromisoformat(today() + "T00:00")  # a round before today is over: not for a calendar
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//offerowl//tracker//EN", "CALSCALE:GREGORIAN"]  # the calendar's head
 
@@ -261,7 +318,8 @@ def ics(jobs: list[dict], lang: str = "ko") -> str:
             at = parse_at(r.get("at"))  # when
             if not at or r.get("done"):  # unreadable or dealt with
                 continue  # left out
-            lines += entry(f"{j.get('id')}-{r.get('id')}", str(r.get("at")), at, f"{name}: {r.get('text', '')}", "PT0M")  # rings when it is due
+            said = days[r["for"]].format(day=r.get("day", "")) if r.get("for") in days and r.get("day") else r.get("text", "")  # a card's own day in the file's language
+            lines += entry(f"{j.get('id')}-{r.get('id')}", str(r.get("at")), at, f"{name}: {said}", "PT0M")  # rings when it is due
         for r in j.get("rounds") or []:  # each interview round
             at = parse_at(r.get("at"))  # when
             if not at or at < first_day:  # unreadable, or already over

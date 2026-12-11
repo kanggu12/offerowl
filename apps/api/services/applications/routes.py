@@ -8,7 +8,7 @@ import urllib.parse  # job ids in paths
 
 from ...core.routing import JSON, FileAnswer, HeadAnswer, NotFound, Upload, cheap_head, lang_of, text_field  # the answers' shapes, a cheap HEAD, an upload's route, a request's language and its text
 from ...core.workspace import today  # the day the calendar file's name carries
-from . import answers, jobs, materials, postings, tracker  # the form's answers, the jobs, a job's own materials, where its posting is kept, the board
+from . import answers, jobs, mail, materials, offer, postings, tracker  # the form's answers, the jobs, its mails, a job's own materials, its offer, where its posting is kept, the board
 
 JOB = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)$")  # one job, with its posting
 FIT = re.compile(r"^/api/v1/jobs/([0-9A-Za-z가-힣%-]+)/fit$")  # its fit, line by line
@@ -228,6 +228,43 @@ def post_answers_export(a, req, path):
     return {"exported": a.tasks.export_answers(a.need_job(req))}  # the name written
 
 
+def mail_kind(req: dict) -> str:
+    """The kind of mail a request names: application, follow_up, thank_you or answers, or refused."""
+    kind = text_field(req, "kind")  # as sent
+    if kind not in mail.KINDS:  # a kind there is no mail for
+        raise ValueError("mail_kind")
+    return kind
+
+
+def post_mail(a, req, path):
+    """POST /api/v1/jobs/mail: a mail of one kind drafted for a job (task mail:<job>), by the agent when one is on."""
+    jid, kind = a.need_job(req), mail_kind(req)  # which job, which mail
+    lang = text_field(req, "lang")  # the page's choice, else the posting's
+    return {"started": a.tasks.mail(jid, kind, lang if lang in ("ko", "en") else None), "task": f"mail:{jid}"}  # False when one is being drafted
+
+
+def post_mail_edit(a, req, path):
+    """POST /api/v1/jobs/mail/edit: the person's own words for one mail, checked as a drafted one is."""
+    mail.edit(a, req)  # checked and kept: one undo step per mail and pause
+    return None  # the new state is the whole answer
+
+
+def post_mail_export(a, req, path):
+    """POST /api/v1/jobs/mail/export: one mail as a text file on the Desktop."""
+    return {"exported": a.tasks.export_mail(a.need_job(req), mail_kind(req))}  # the name written
+
+
+def post_offer(a, req, path):
+    """POST /api/v1/jobs/offer: the terms of an offer kept on its card."""
+    return {"offer": offer.set_offer(a, req)}  # the terms as kept
+
+
+def post_offer_check(a, req, path):
+    """POST /api/v1/jobs/offer/check: the offer letter checked (task offer:<job>), by the agent when one is on."""
+    jid = a.need_job(req)  # which job
+    return {"started": a.tasks.check_offer(jid, offer.lang_field(req)), "task": f"offer:{jid}"}  # False when one runs already
+
+
 # ------------------------------------------------------------------ uploads
 
 
@@ -237,6 +274,20 @@ def upload_questions(a, q, name, data):
     jid = a.need_job({"job": str(q.get("job") or "")})  # which job
     added, assumed, there = answers.paste_questions(a, {"job": jid, "text": answers.form_text(a, jid, name, data)})  # read and added; the page draws them
     return {"added": added, "assumed": assumed, "there": there}  # counted as a paste is
+
+
+def upload_posting(a, q, name, data):
+    """POST /api/v1/jobs/upload: a posting that came as a file (a picture, a PDF, a Word, HWP or HWPX file, a saved page or
+    text), read as text and added as a pasted one is; its analysis starts at once, by words."""
+    text = postings.file_text(name, data)  # file_kind, hwp_office, hwp_unreadable, empty: said under the box
+    jid = jobs.add_job(a, {"posting": text, "lang": q.get("lang")})  # as a paste: its card named from its words
+    a.tasks.analyze(jid, agent=False, step=False)  # by words: adding a job sends nothing to the agent
+    return {"job": jid}
+
+
+def upload_offer_letter(a, q, name, data):
+    """POST /api/v1/jobs/offer/letter?job=: the offer letter or contract, kept and read as text for its check."""
+    return {"letter": offer.add_letter(a, a.ws.resolve_job(str(q.get("job") or "")), name, data)}  # an id from before a rename finds it
 
 
 def upload_material(a, q, name, data):
@@ -275,8 +326,15 @@ POST = (  # the writes
     ("/api/v1/jobs/questions/write", post_write),
     ("/api/v1/jobs/questions/edit", post_answer),
     ("/api/v1/jobs/questions/export", post_answers_export),
+    ("/api/v1/jobs/mail", post_mail),
+    ("/api/v1/jobs/mail/edit", post_mail_edit),
+    ("/api/v1/jobs/mail/export", post_mail_export),
+    ("/api/v1/jobs/offer", post_offer),
+    ("/api/v1/jobs/offer/check", post_offer_check),
 )
 UPLOADS = (  # the files sent as they are
+    Upload("/api/v1/jobs/upload", upload_posting),  # a posting as a picture, a PDF, a Word, HWP or HWPX file
+    Upload("/api/v1/jobs/offer/letter", upload_offer_letter),  # the offer letter or contract
     Upload("/api/v1/jobs/questions/file", upload_questions),  # a screenshot, a PDF or a saved page of the form
     Upload("/api/v1/jobs/materials", upload_material, cap=lambda: materials.MAX_BYTES, whole_name=True),  # under the materials' own cap, read at each upload
 )

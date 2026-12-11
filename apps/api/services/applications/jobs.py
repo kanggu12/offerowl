@@ -10,7 +10,7 @@ import re  # a role's words read from the posting
 from .. import documents, interview  # a job's editions, and when its interview kit's map was made
 from ...core.routing import text_field  # a request's text, or refused
 from ...core.workspace import STAGES, today, write_json, write_text  # the board's columns, the day, files
-from . import materials, postings, tracker  # a job's own materials, its posting as kept, the board's rules
+from . import mail, materials, offer, postings, tracker  # its mails, a job's own materials, its offer, its posting as kept, the board's rules
 from .answers import questions_of  # its questions as the page shows them
 from .task_analyze import plan_of  # its posting analysis
 
@@ -40,6 +40,8 @@ def job_view(api, st: dict) -> dict:
     return {**st, "plan": {k: plan.get(k) for k in ("skillsFocus", "competencyWeak", "projectOrder", "at", "by")},  # only what the page shows
             "questions": questions_of(api, st["id"]),  # the application's own questions and their answers
             "materials": materials.listing(api.ws, st["id"]),  # the decks, notes and briefs brought in for its interview
+            "mails": mail.mails_of(api.ws, st["id"]),  # the mails drafted for it, by kind
+            "offer_file": offer.view(api.ws, st["id"]),  # its offer letter and the letter's last check
             "builds": builds, "posting_chars": posting["chars"],  # its editions and the posting's size
             "posting_head": posting["head"],  # its first line, for the card
             "fit": f,  # the fit's summary: {score, counts, gaps}, or None until it is worked out
@@ -66,10 +68,16 @@ def set_posting(api, jid: str, posting: str) -> None:
         write_text(api.ws.job_dir(jid) / "posting.md", posting + "\n")  # as pasted
 
 
-ROLE_WORDS = re.compile(r"(엔지니어|개발자|매니저|디자이너|연구원|리서처|사이언티스트|분석가|아키텍트|운영자|담당자|기획자|\b(?:PM|PO|SRE|DevOps|MLOps)\b|"
-                        r"engineer|developer|manager|designer|scientist|researcher|architect|analyst|lead\b)", re.I)  # words that name a role
+ROLE_WORDS = re.compile(r"(엔지니어|개발자|매니저|디자이너|연구원|리서처|사이언티스트|분석가|아키텍트|운영자|담당자|기획자|간호사|간호조무사|회계사|세무사|약사|교사|강사|"
+                        r"마케터|컨설턴트|상담사|사회복지사|영양사|치료사|임상병리사|방사선사|코디네이터|에디터|기자|인턴|사원|"
+                        r"\b(?:PM|PO|SRE|DevOps|MLOps)\b|engineer|developer|manager|designer|scientist|researcher|architect|analyst|lead\b|"
+                        r"nurse|accountant|teacher|tutor|marketer|coordinator|specialist|associate|consultant|assistant|officer|intern\b|"
+                        r"editor|writer|therapist|pharmacist|technician|advisor|representative|administrator)", re.I)  # words that name a role, in any field
 COMPANY_FORM = re.compile(r"(^\(주\)|^㈜|\(주\)$|㈜$|(?:랩스|랩|테크|소프트|시스템즈|코리아|컴퍼니|그룹|증권|은행|카드|생명|화재|전자|바이오|헬스케어|모빌리티|게임즈|"
-                          r"스튜디오|파트너스|네트웍스|솔루션즈|인베스트먼트|에이아이)$|(?<=\S)회사$|^[A-Za-z][\w&.-]*(?:Labs?|AI|Inc\.?|Corp\.?|Tech|Technologies|Systems|Software)$)")  # a company's name by its form ("회사" after a name: "회사" alone is a heading)
+                          r"스튜디오|파트너스|네트웍스|솔루션즈|인베스트먼트|에이아이|병원|의료원|의원|회계법인|법무법인|세무법인|대학교|대학|학교|재단|공사|공단|협회|센터)$|"
+                          r"(?<=\S)회사$|^[A-Za-z][\w&.-]*(?:Labs?|AI|Inc\.?|Corp\.?|Tech|Technologies|Systems|Software)$|"
+                          r"^[A-Z][\w&.'-]*(?:\s+[A-Z][\w&.'-]*){0,3}\s+(?:Labs?|Inc\.?|Corp\.?|Corporation|Technologies|Systems|Software|Health|Healthcare|Hospital|"
+                          r"Medical(?: Center)?|Clinic|Bank|Group|Holdings|Partners|Consulting|Studios?|University|College|Foundation|Co\.|Ltd\.?|LLC|LLP|GmbH)$)")  # a company's name by its form, one word or a few capitalised ones ("Acme Labs", "Riverside Health"; "회사" after a name: "회사" alone is a heading)
 
 
 def _title_words(line: str) -> str:
@@ -90,6 +98,27 @@ def _role_line(posting: str) -> str:
         if words and len(words) <= 90 and ROLE_WORDS.search(words):  # a short line that names a role
             return words
     return ""
+
+
+def card_name(posting: str) -> tuple[str, str]:
+    """(company, role) of a card, read from the posting's own words when the person typed neither: the parser's company and
+    title, a first line that starts with a company's name and goes on with the role, or a company's name alone on the first
+    line over the line that names the role ("서울가나병원" over "간호사 (병동) 채용", "Acme Labs" over "Product Designer")."""
+    from . import fit as F  # the posting parser
+    f = F.compute({"schema": "resume-profile/0.1", "roles": [{"org": "-", "projects": [{"id": "x", "title": "-", "summary": "-"}]}]}, posting)  # parse only
+    company = (f.get("company") or "")[:80]  # the company the posting names
+    role = _title_words(f.get("role") or posting.splitlines()[0])  # its title, else its first line, without notes in brackets or the posting's word for itself
+    if company and role.startswith(company):  # the company named twice
+        role = role[len(company):].strip(" -·|,")
+    if not company:  # no company the parser could name: a first line "가나다랩스 플랫폼 엔지니어" starts with it
+        head, _, rest = role.partition(" ")  # its first word, and the rest
+        if rest and ROLE_WORDS.search(rest) and COMPANY_FORM.search(head):  # the rest names the role, the first word reads as a company (never "플랫폼", "Senior")
+            company, role = head.strip("|,·-")[:80], rest.strip()
+    first = _title_words(posting.splitlines()[0]).strip("|,·-")  # the posting's first line, as a title is cleaned
+    if not company and first and len(first.split()) <= 4 and COMPANY_FORM.search(first) and not ROLE_WORDS.search(first):   # a name alone that reads as a company, and names no role ("테스트회사" was kept as the role; "Acme Labs" over its role's line)
+        company = first[:80]  # the company the first line names
+        role = role if role and role != first else _role_line(posting)  # the posting's own role line, or none: never the company's name again
+    return company, role[:80]  # bounded
 
 
 def read_link(url: str) -> dict:
@@ -118,30 +147,18 @@ def add_job(api, req: dict, select: bool = True) -> str:
     if len(posting) < 20:  # too short to be a posting
         raise ValueError("posting")  # nothing to analyze
     if not company and not role:  # nothing typed: the posting's own words name it
-        from . import fit as F  # the posting parser
-        f = F.compute({"schema": "resume-profile/0.1", "roles": [{"org": "-", "projects": [{"id": "x", "title": "-", "summary": "-"}]}]}, posting)  # parse only
-        company = (f.get("company") or "")[:80]  # the company the posting names
-        role = _title_words(f.get("role") or posting.splitlines()[0])  # its title, else its first line, without notes in brackets or the posting's word for itself
-        if company and role.startswith(company):  # the company named twice
-            role = role[len(company):].strip(" -·|,")
-        if not company:  # no company the parser could name: a first line "가나다랩스 플랫폼 엔지니어" starts with it
-            head, _, rest = role.partition(" ")  # its first word, and the rest
-            if rest and ROLE_WORDS.search(rest) and COMPANY_FORM.search(head):  # the rest names the role, the first word reads as a company (never "플랫폼", "Senior")
-                company, role = head.strip("|,·-")[:80], rest.strip()
-        first = _title_words(posting.splitlines()[0]).strip("|,·-")  # the posting's first line, as a title is cleaned
-        if not company and first and " " not in first and COMPANY_FORM.search(first) and not ROLE_WORDS.search(first):   # one word that reads as a company, and names no role ("테스트회사" was kept as the role)
-            company = first[:80]  # the company the first line names
-            role = role if role and role != first else _role_line(posting)  # the posting's own role line, or none: never the company's name again
-        role = role[:80]  # bounded
+        company, role = card_name(posting)
+    lang = req.get("lang") if req.get("lang") in ("ko", "en") else ("ko" if re.search(r"[가-힣]", posting[:4000]) else "en")  # the words of its closing day's reminder: the page's, else the posting's
     with api.ws.lock:  # the folder name picked and its job written in one go: two adds at once never share a folder
-        jid = _add_job_locked(api, company, role, posting, url)
+        jid = _add_job_locked(api, company, role, posting, url, lang)
     if select:  # the person added it: in view
         api.ws.set_prefs(job=jid)
     return jid  # the route starts its analysis
 
 
-def _add_job_locked(api, company: str, role: str, posting: str, url: str) -> str:
-    """add_job's writing, under the workspace's lock: the folder's name and the job's files."""
+def _add_job_locked(api, company: str, role: str, posting: str, url: str, lang: str = "en") -> str:
+    """add_job's writing, under the workspace's lock: the folder's name and the job's files. The day applications close, when
+    the posting says it, goes on the card with its reminder."""
     jid = api.ws.new_job_id(company, role or posting.splitlines()[0])  # its folder name
     n = len(api.ws.jobs(removed=True)) + 1  # a counter for the order of jobs made the same day
     # undo takes the job away, the questions a posting brought along with it
@@ -151,9 +168,14 @@ def _add_job_locked(api, company: str, role: str, posting: str, url: str) -> str
         asked = A.parse_questions(posting, strict=True)  # only questions with a limit, or under a questions heading
         if asked:  # nobody types them again
             write_json(api.ws.job_dir(jid) / "questions.json", {"questions": A.clean_questions(asked, [])})
-        api.ws.save_job({"id": jid, "company": company, "role": role, "created": today(), "seq": n,  # its card, first column
-                          "stage": "preparing", "dates": {"preparing": today()}, "next": "", "result": "",
-                          **({"url": url[:2000]} if url else {})})  # where it was read from
+        card = {"id": jid, "company": company, "role": role, "created": today(), "seq": n,  # its card, first column
+                "stage": "preparing", "dates": {"preparing": today()}, "next": "", "result": "",
+                **({"url": url[:2000]} if url else {})}  # where it was read from
+        closes = postings.closes_of(posting, today())  # the day applications close, as the posting says it
+        if closes:  # kept, and reminded of the day before
+            card["closes"] = closes
+            tracker.day_reminder(card, "closes", closes, lang)
+        api.ws.save_job(card)
     return jid
 
 
@@ -167,7 +189,7 @@ def rename_job(api, req: dict) -> str:
     return api.ws.rename_job(jid, text_field(req, "id").strip())  # the new id, as text
 
 
-BOARD_FIELDS = ("stage", "date", "dates", "next", "result", "company", "role", "removed")  # what a card's edit may change
+BOARD_FIELDS = ("stage", "date", "dates", "next", "result", "company", "role", "removed", "closes")  # what a card's edit may change
 CARD_TEXT = ("next", "result", "company", "role", "next_was")  # the card's words: text, or refused
 
 
@@ -187,6 +209,8 @@ def board_checked(req: dict) -> None:
         text_field(req, k)  # refused when present and not text
     if "removed" in req and not isinstance(req["removed"], bool):  # only true takes it off
         raise ValueError("removed")
+    if "closes" in req and not (isinstance(req["closes"], str) and (not req["closes"] or tracker.is_day(req["closes"]))):  # the day applications close, or empty to clear
+        raise ValueError("date")
 
 
 def board(api, req: dict) -> None:
@@ -222,6 +246,11 @@ def board(api, req: dict) -> None:
             for k in ("next", "result", "company", "role"):  # the card's free text fields
                 if isinstance(req.get(k), str):  # only the fields that were sent
                     st[k] = req[k].strip()[:1000 if k in ("next", "result") else 200]  # trimmed and bounded: a next step may hold a meeting's long link whole
+            if isinstance(req.get("closes"), str):  # the day applications close: its reminder follows it (cleared with it)
+                st["closes"] = req["closes"]
+                if not st["closes"]:
+                    st.pop("closes")
+                tracker.day_reminder(st, "closes", req["closes"], req.get("lang") if req.get("lang") in ("ko", "en") else "en")
             if off:  # off the board: undo, or the Removed list, brings it back
                 st["removed"], st["removed_at"] = True, today()  # with the day the list shows (a job's card keeps a day: core/schema/job.schema.json)
             api.ws.save_job(st)  # one write for every change

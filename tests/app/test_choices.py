@@ -757,6 +757,21 @@ class PicturePathTests(Base):
         self.assertEqual("/elsewhere/tile.png", got["education"][0]["logo"])  # an absolute path: as written
         self.assertEqual({"ko": full, "en": ""}, got["deck"]["pdf"])  # the portfolio PDF the same way
 
+    def test_a_project_s_attached_pictures_and_its_figures_pictures_are_named_in_full(self):
+        a = self.make()  # the PC
+        shots = a.ws.path("profile", "shots")  # a designer's screens, inside the workspace
+        shots.mkdir(parents=True, exist_ok=True)
+        (shots / "checkout.png").write_bytes(b"\x89PNG fictional")
+        full = str((shots / "checkout.png").resolve())  # its full path
+        prof = {"roles": [{"projects": [{"files": ["shots/checkout.png", {"file": "shots/checkout.png", "caption": "결제 화면"}, "shots/none.png"],
+                                         "pages": [{"figure": {"type": "gallery", "items": [["shots/checkout.png", "모바일"], {"file": "shots/none.png"}]},
+                                                    "figures": [{"type": "image", "file": "shots/checkout.png"}]}]}]}]}
+        got = a.tasks._place_pictures(prof)
+        p = got["roles"][0]["projects"][0]
+        self.assertEqual([full, {"file": full, "caption": "결제 화면"}, "shots/none.png"], p["files"])  # found from the workspace; one not there as written
+        self.assertEqual([[full, "모바일"], {"file": "shots/none.png"}], p["pages"][0]["figure"]["items"])  # a gallery's pictures, its labels kept
+        self.assertEqual(full, p["pages"][0]["figures"][0]["file"])  # an image's picture
+
 
 class NamedEditionTests(Base):
     """Named general editions: off the board, in the state's own list, picked like a job, and able to take an own edition."""

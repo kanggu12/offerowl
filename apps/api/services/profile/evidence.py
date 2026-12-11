@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundl
 sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
 
 import factcheck  # noqa: E402  the rules that stop unsupported numbers, tools and names
+import record  # noqa: E402  the kinds of work, the months of employment and the projects outside employment
 
 from .facts import text_of  # noqa: E402  plain text
 
@@ -38,14 +39,16 @@ THEMES = json.loads((ROOT / "src" / "themes.json").read_text(encoding="utf-8")) 
 # The section names of the printed resume, per document language (src/resume_form.js LABEL, the parts the canvas shows).
 WORDS = {
     "ko": {"overview": "개요", "highlights": "대표 프로젝트", "career": "경력요약", "edu": "학력사항", "comp": "핵심역량",
-           "skills": "보유기술", "detail": "상세경력사항", "about": "자기소개", "motivation": "지원 동기", "period": "기간",
+           "skills": "보유 역량", "detail": "상세경력사항", "about": "자기소개", "motivation": "지원 동기", "period": "기간",
+           "intern": "인턴 경험", "freelance": "프리랜스", "volunteer": "봉사활동", "projects": "프로젝트", "gpa": "학점",
            "org": "회사(소재)", "dept": "부서 / 직급", "tenure": "재직", "school": "학교", "major": "전공", "degree": "학위와 비고",
            "cat": "분류", "tech": "기술", "now": "재직 중", "phone": "연락처", "email": "이메일",
            "role": "직무(포지션)", "info": "인적사항", "location": "거주지",
            "now_edu": "재학 중", "total": "총경력",
            "resume": "이 력 서", "name": "성명", "service": "병역사항", "kind": "구분"},  # the table form's title, its name row and its service table
     "en": {"overview": "Overview", "highlights": "Selected Projects", "career": "Career Summary", "edu": "Education",
-           "comp": "Core Competencies", "skills": "Technical Skills", "detail": "Professional Experience", "about": "About Me",
+           "comp": "Core Competencies", "skills": "Skills", "detail": "Professional Experience", "about": "About Me",
+           "intern": "Internships", "freelance": "Freelance", "volunteer": "Volunteering", "projects": "Projects", "gpa": "GPA",
            "motivation": "Motivation", "period": "Period", "org": "Company (Location)", "dept": "Department / Title",
            "tenure": "Tenure", "school": "School", "major": "Major", "degree": "Degree", "cat": "Category", "tech": "Skills",
            "now": "Present", "phone": "Phone", "email": "Email",
@@ -54,8 +57,37 @@ WORDS = {
 }
 # The faint English label at the right of each section, as the printed resume has it in both languages.
 EN_LABEL = {"overview": "OVERVIEW", "career": "CAREER SUMMARY", "edu": "EDUCATION", "comp": "CORE COMPETENCIES",
-            "skills": "TECHNICAL SKILLS", "detail": "PROFESSIONAL EXPERIENCE", "about": "ABOUT ME", "motivation": "MOTIVATION",
-            "service": "MILITARY SERVICE"}
+            "skills": "SKILLS", "detail": "PROFESSIONAL EXPERIENCE", "about": "ABOUT ME", "motivation": "MOTIVATION",
+            "service": "MILITARY SERVICE", "intern": "INTERNSHIPS", "freelance": "FREELANCE", "volunteer": "VOLUNTEERING", "projects": "PROJECTS"}
+# The work a role is, as its heading names it (src/resume_form.js ROLE_GROUPS): employment under the experience heading
+ROLE_GROUPS = ("detail", "intern", "freelance", "volunteer")
+# The lists' order in a resume with no full-time job (src/resume_form.js KIND_ORDER)
+KIND_ORDER = ("activity", "licence", "certificate", "language", "training", "award", "volunteer", "paper", "patent", "other")
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # a year and month as an English resume writes it
+
+
+def group_of(r: dict) -> str:
+    """A role's heading key: intern, freelance or volunteer, else employment ("detail")."""
+    t = record.role_type(r)  # full-time when unsaid
+    return t if t in ("intern", "freelance", "volunteer") else "detail"
+
+
+def section_kind(s: dict) -> str:
+    """A list's kind (sections[].kind), else read from its title, as src/profile_loader.js sectionKind reads it."""
+    if s.get("kind"):  # as written
+        return str(s["kind"])
+    t = f"{text_of(pick_lang(s.get('title_en'), 'en'))} {text_of(pick_lang(s.get('title'), 'ko'))}"  # its names
+    for pat, kind in ((r"활동|activit", "activity"), (r"봉사|volunteer", "volunteer"), (r"면허|licen", "licence"), (r"자격|certif", "certificate"),
+                      (r"어학|외국어|language", "language"), (r"교육|이수|training|course", "training"), (r"수상|award|honou?r", "award")):
+        if re.search(pat, t, re.I):
+            return kind
+    return "other"
+
+
+def style_date(text: str, style) -> str:
+    """A normalized year and month in the edition's date style (src/profile_loader.js styleDate): 'Mar 2022' or as written."""
+    m = re.fullmatch(r"((?:19|20)\d{2})\.(\d{2})", str(text)) if style == "Mar 2022" else None  # a year and a month
+    return f"{MONTHS[int(m.group(2)) - 1]} {m.group(1)}" if m and 1 <= int(m.group(2)) <= 12 else text
 # What src/factcheck.py says (in Korean), as codes the page words in either language.
 ISSUE_CODES = (("근거에 없는 숫자 낱말", "number_word"), ("근거에 없는 숫자", "number"), ("근거에 없는 영문 낱말", "latin"),
                ("근거에 없는 회사·기관 이름", "org"))  # the longer prefix first: "숫자 낱말" starts with "숫자"
@@ -208,7 +240,7 @@ def norm_side(s, prev_year: str | None = None, first_had_day: bool = False) -> t
     return t, prev_year, False  # anything else is shown as written
 
 
-def norm_period(p, lang: str) -> str:
+def norm_period(p, lang: str, style=None) -> str:
     """A written period ('26.04 ~ 26.06', '2023.08') with its sides normalized and the edition's range mark, as the printed
     resume writes a project's dates (src/profile_loader.js normPeriod)."""
     if not p:  # no period
@@ -223,16 +255,16 @@ def norm_period(p, lang: str) -> str:
         out.append(norm_side(parts[1], a[1], a[2])[0])
     if len(out) == 2 and out[0] == out[1]:  # '2026.05 ~ 2026.05' reads as one month
         out.pop()
-    return (" - " if lang == "en" else " ~ ").join(out)  # the edition's range mark
+    return (" - " if lang == "en" else " ~ ").join(style_date(x, style) for x in out)  # the edition's range mark, each side in its date style
 
 
-def period_of(start, end, lang: str, now_word: str) -> str:
+def period_of(start, end, lang: str, now_word: str, style=None) -> str:
     """A role's or a school's dates as one line (src/profile_loader.js periodOf): end None means ongoing ('2022.03 ~ 재직 중'),
     an empty end is unknown and reads '2023.03 ~'; the English edition writes ' - '."""
     if not start:  # nothing known
         return ""
     mark = " - " if lang == "en" else " ~ "  # the edition's range mark
-    return (norm_side(start)[0] + mark + (now_word if end is None else norm_side(end)[0] if end else "")).rstrip()  # an open end keeps its mark
+    return (style_date(norm_side(start)[0], style) + mark + (now_word if end is None else style_date(norm_side(end)[0], style) if end else "")).rstrip()  # an open end keeps its mark
 
 
 CONTENT_W = 11906 - 750 - 750  # the printed page's text width in twips (src/layout.js CONTENT_W)
@@ -267,9 +299,25 @@ def clean_name(name: str, name_en: str = "") -> tuple[str, str]:
     return n, en
 
 
-def period_text(start, end, lang: str) -> str:
+def period_text(start, end, lang: str, style=None) -> str:
     """A role's dates as one line ("2022.03 ~ 재직 중", "2019.07 ~ 2022.02"), as the printed resume writes them."""
-    return period_of(start, end, lang, WORDS[lang]["now"])  # a role's ongoing word
+    return period_of(start, end, lang, WORDS[lang]["now"], style)  # a role's ongoing word
+
+
+def projects_span(projects: list, lang: str, style=None) -> str:
+    """The span of a role's projects, for a role whose own dates are unknown (one made from a project's fact), as
+    src/profile_loader.js projectsSpan writes it: '2024.03 ~ 2024.09'."""
+    sides = []  # every dated side of every project
+    for p in projects:  # each project
+        for s in re.split(r"\s*[~–—]\s*|\s+-\s+", text_of(pick_lang(p.get("period"), lang)) if isinstance(p, dict) else ""):
+            t = norm_side(s)[0]  # the side as printed
+            if ym_number(t) and re.fullmatch(r"(?:19|20)\d{2}(\.\d{2})?", t):  # a year, or a year and month
+                sides.append((ym_number(t), t))
+    if not sides:  # no project says when
+        return ""
+    sides.sort()  # earliest first
+    a, b = sides[0][1], sides[-1][1]  # the first and the last
+    return style_date(a, style) if a == b else style_date(a, style) + (" - " if lang == "en" else " ~ ") + style_date(b, style)
 
 
 class Resume:
@@ -277,8 +325,13 @@ class Resume:
 
     def __init__(self, prof: dict, lang: str, theme: str, *, evmap: dict, cands: list, base: dict | None, edits: dict,
                  locks: dict, details: dict, plan: dict | None = None, job: str | None = None, translated: bool = False,
-                 draft: dict | None = None, live: dict | None = None):
-        self.prof, self.lang, self.theme = prof, lang, theme if theme in THEMES else "navy"  # what to draw, in which colours
+                 draft: dict | None = None, live: dict | None = None, look: dict | None = None):
+        self.prof, self.lang, self.theme = prof, lang, theme if theme in THEMES else "mono"  # what to draw, in which colours
+        look = look or {}  # the edition's job.json (task_build.edition_cfg): its dates, headings and parts
+        self.date_style = look.get("dateStyle")  # "2022.03" as written, or "Mar 2022"
+        self.heads_en = look.get("headsEn") is not False  # the faint English name beside a Korean heading
+        self.service_on = look.get("service") is not False  # the military service record, where the edition prints it
+        self.full_time = record.has_full_time(prof)  # a full-time job held: else the education opens the resume
         self.evmap, self.base, self.edits, self.locks, self.details = evmap, base or {}, edits, locks, details  # the evidence and the edits
         self.by_cid = {c["cid"]: c for c in cands}  # facts by id
         self.plan, self.job, self.translated = plan or {}, job, translated  # the job's analysis, its id, an English profile made by the agent
@@ -520,7 +573,8 @@ class Resume:
         field = lambda k: text_of(person[k].get(L) if isinstance(person.get(k), dict) else person.get(k))  # noqa: E731
         # the header's right side in the printed order (src/resume_form.js): personal details, where they live, phone, email, links
         contacts = [[W["info"], field("info")], [W["location"], field("location")], [W["phone"], field("phone")], [W["email"], field("email")]]
-        contacts += [[text_of(x[0]), text_of(x[1])] for x in person.get("links") or [] if isinstance(x, (list, tuple)) and len(x) >= 2]  # links
+        web = {"ko": "웹", "en": "Web"}.get(self.lang, "Web")  # a page on no named site, named in the edition's language (src/profile_loader.js)
+        contacts += [[web if text_of(x[0]) in ("web", "Web", "웹") else text_of(x[0]), text_of(x[1])] for x in person.get("links") or [] if isinstance(x, (list, tuple)) and len(x) >= 2]  # links
         for k, label in (("linkedin", "LinkedIn"), ("github", "GitHub"), ("scholar", "Scholar"), ("homepage", "Web")):  # a ledger keeps these as keys
             if field(k) and not any(c[0] == label for c in contacts):  # shown without the scheme, as the loader does
                 contacts.append([label, re.sub(r"^https?://(www\.)?", "", field(k))])
@@ -562,16 +616,19 @@ class Resume:
             c = r["career"] if isinstance(r.get("career"), dict) else {}
             self.logo_ids[ri] = "role_" + re.sub(r"[^A-Za-z0-9_-]", "_", str(r.get("key") or c.get("key") or f"role{n + 1}"))
         roles.sort(key=lambda x: -(ym_number(role_fields(x[1], L)["start"]) or 0))  # newest first, as printed; equal starts keep the written order
-        if roles:  # the career summary table
+        S_ = self.date_style  # the edition's date style
+        shown = lambda r, f: period_text(f["start"], f["end"], L, S_) or projects_span(r.get("projects") or [], L, S_)  # noqa: E731  a role made from a project's fact has its projects' span
+        table = [(ri, r) for ri, r in roles if record.role_type(r) != "volunteer"] if self.full_time else []  # a full-time job held: the career summary, volunteering in its own list
+        if table:  # the career summary table
             self.section("career")  # its heading
-            rows, months = [], 0  # one per role; the months of them all, for the total beside the heading
-            for ri, r in roles:  # each employer
+            rows = []  # one per role
+            months = record.employed_months({"roles": [r for _, r in table]})  # the months of employment, two jobs at once counted once, for the total beside the heading
+            for ri, r in table:  # each employer
                 f = role_fields(r, L)  # its shown fields
                 org = f["org"] + (f" ({f['place']})" if f["place"] else "")  # company (place), for a reader of the model as before
                 dept = " / ".join(x for x in (f["dept"], f["title"]) if x)  # department / title
-                n = months_between(f["start"], f["end"])  # how long, in months (both ends counted)
-                months += n or 0  # the loader sums the roles' months the same way
-                rows.append({"period": period_text(f["start"], f["end"], L), "org": org, "dept": dept,  # the row's cells
+                n = months_between(f["start"], f["end"]) if record.role_type(r) in record.EMPLOYED else None  # how long, in months (both ends counted): employment only
+                rows.append({"period": shown(r, f), "org": org, "dept": dept,  # the row's cells
                              "name": f["org"], "place": f["place"], "department": f["dept"], "role": f["title"],  # the printed table's own columns
                              "sub": ", ".join(x for x in (f["place"], f["note"]) if x),  # the grey line under the name: the place, then the note
                              "tenure": tenure_text(n, L),  # how long
@@ -587,7 +644,8 @@ class Resume:
             # unless the timeline fades the bar out (an unfinished degree), which reads as unknown too
             ends = lambda e: "" if (e.get("fadeTo") or e.get("chart_fade_to")) and e.get("end", "") is None else e.get("end", "")  # noqa: E731
             self.blocks.append({"type": "education", "rows": [{  # one row per school
-                "period": period_of(e.get("start"), ends(e), L, W["now_edu"]),  # its dates
+                "period": period_of(e.get("start"), ends(e), L, W["now_edu"], self.date_style),  # its dates
+                "more": ", ".join(x for x in ((f"{W['gpa']} {text_of(e.get('gpa'))}" if text_of(e.get("gpa")) else ""), text_of(pick_lang(e.get("honors"), L))) if x),  # the grade and honours, printed only when filled
                 **school_fields(e, L),  # its cells
                 "sub": text_of(pick_lang(e.get("sub"), L)), "majorSub": text_of(pick_lang(e.get("majorSub"), L)),  # the grey second lines the printed table has
                 "note": text_of(pick_lang(e.get("note"), L)),
@@ -626,25 +684,41 @@ class Resume:
                                                             "focus": skills[i]["category"] in focus,  # led with for this job
                                                             "sid": self.add(f"skills.{i}", ", ".join(map(text_of, skills[i].get("items") or [])))}
                                                            for i in order]})  # in the job's order
-        if roles:  # the experience, role by role
-            self.section("detail")  # its heading
-            want = [x for x in self.plan.get("projectOrder") or []]  # the job's project order
-            for ri, r in roles:  # each employer, newest first
+        want = [x for x in self.plan.get("projectOrder") or []]  # the job's project order
+        for g in ROLE_GROUPS:  # employment, then internships, freelance work, volunteering, each under its own heading
+            group = [(ri, r) for ri, r in roles if group_of(r) == g]  # the roles of this kind
+            if group:  # a heading only over roles
+                self.section(g)
+            for ri, r in group:  # each employer, newest first
                 projs = [(pi, p) for pi, p in enumerate(r.get("projects") or []) if isinstance(p, dict) and p.get("resume") is not False and self.for_edition(p)]  # its projects on this edition's resume: a draft leaves some off
                 projs.sort(key=lambda x: (want.index(x[1].get("id")) if x[1].get("id") in want else len(want), x[0]))  # the job's order first
                 f = role_fields(r, L)  # its shown fields
                 self.blocks.append({"type": "role", "org": f["org"], "title": f["title"], "title_long": f["title_long"],  # the band; the long title an English one-column line prints
-                                    "dept": f["dept"], "period": period_text(f["start"], f["end"], L),  # its dates
-                                    "place": f["place"], "tenure": tenure_text(months_between(f["start"], f["end"]), L),  # grey on the band's right, then the dates and (tenure)
+                                    "dept": f["dept"], "period": shown(r, f),  # its dates
+                                    "place": f["place"], "tenure": tenure_text(months_between(f["start"], f["end"]), L) if record.role_type(r) in record.EMPLOYED else "",  # grey on the band's right, then the dates and (tenure): employment only
                                     "sub": f["sub"] or " / ".join(x for x in (f["dept"], f["title"]) if x),  # the underlined line under the band, as resume_form.js writes it
                                     "desc": f["desc"], "badge": f["badge"],  # the grey line about the company; the small mark beside the name
                                     "sid": f"roles.{ri}", "logo_id": self.logo_ids[ri],  # the band's evidence is the role's; its tile
                                     "projects": [{"pid": text_of(p.get("id")), "title": text_of(pick_lang(p.get("title"), L)),  # each project
-                                                  "period": norm_period(text_of(pick_lang(p.get("period"), L)), L),  # its dates, normalized as printed
+                                                  "period": norm_period(text_of(pick_lang(p.get("period"), L)), L, self.date_style),  # its dates, normalized as printed
                                                   "sids": self.paragraph(f"roles.{ri}.projects.{pi}.summary", pick_lang(p.get("summary"), L))}  # its sentences
                                                  for pi, p in projs]})  # in order
+        tops = [(pi, p) for pi, p in enumerate(P.get(record.PROJECTS_KEY) or []) if isinstance(p, dict) and p.get("resume") is not False and self.for_edition(p)
+                and (text_of(pick_lang(p.get("title"), L)) or text_of(pick_lang(p.get("summary"), L)))]  # work outside employment on this edition's resume
+        if tops:  # printed as Projects, never in the career table or its total
+            self.section("projects")
+            tops.sort(key=lambda x: (want.index(x[1].get("id")) if x[1].get("id") in want else len(want), x[0]))  # the job's order first
+            self.blocks.append({"type": "projects", "projects": [{"pid": text_of(p.get("id")) or f"projects-{pi + 1}", "title": text_of(pick_lang(p.get("title"), L)),  # each project
+                                                                  "context": text_of(pick_lang(p.get("context"), L)),  # where it was done
+                                                                  "period": norm_period(text_of(pick_lang(p.get("period"), L)), L, self.date_style)
+                                                                  or period_of(p.get("start"), p.get("end"), L, "Present" if L == "en" else "진행 중", self.date_style),  # its dates
+                                                                  "sids": self.paragraph(f"projects.{pi}.summary", pick_lang(p.get("summary"), L))}  # its sentences
+                                                                 for pi, p in tops]})
         skills_like = re.compile(r"^(기술\s*스택|기술|보유\s*기술|skills?|technical skills|tech stack)$", re.I)  # a list that repeats the skills table (src/profile_loader.js)
-        for si, sec in enumerate(P.get("sections") or []):  # certificates, awards and other lists
+        lists = list(enumerate(P.get("sections") or []))  # certificates, awards and other lists, as the profile orders them
+        if not self.full_time:  # a new graduate's order: activities, licences, languages, training, awards
+            lists.sort(key=lambda x: (KIND_ORDER.index(section_kind(x[1])) if isinstance(x[1], dict) else len(KIND_ORDER), x[0]))
+        for si, sec in lists:  # each list
             if not isinstance(sec, dict) or not self.for_edition(sec):  # a broken entry, or one written for the other language's edition
                 continue  # skipped, as src/profile_loader.js skips it
             if sec.get("resume") is False:  # a list the profile keeps out of resumes: resume_form.js prints none of it
@@ -662,12 +736,12 @@ class Resume:
             groups = [g for g in groups if g["items"] or g["lines"] or g["table"] or g["note"]]  # a group with nothing to print has no caption either
             if groups:  # a list worth printing
                 self.blocks.append({"type": "section", "title": title,  # its heading as resume_form.js prints it (the list's own title in either edition)
-                                    "en": text_of(sec.get("title_en")).upper()})  # the faint label
+                                    "en": text_of(sec.get("title_en")).upper() if self.heads_en else ""})  # the faint label, where the edition keeps it
                 self.blocks.append({"type": "list", "groups": groups,  # captions, bullets, dated lines, tables and notes, in print order
                                     "items": [x for g in groups for x in g["items"] + g["lines"]]})  # every sentence of it, for a reader of the model as before
         sv = P.get("service") if isinstance(P.get("service"), dict) else {}  # the military service record (src/profile_loader.js service)
         sv_label = text_of(pick_lang(sv.get("label"), L)) or text_of((sv.get(L) if isinstance(sv.get(L), dict) else {}).get("chart"))  # what it was: its label, else the ledger's chart words
-        if sv_label:  # only the table form prints it, after the other lists (documents.for_form)
+        if sv_label and self.service_on:  # only the table form prints it, after the other lists (documents.for_form); an edition may leave it out
             self.section("service")  # its heading
             self.blocks.append({"type": "service", "label": sv_label,  # one row: when, and what (printed words, as a list table's cells)
                                 "period": " ~ ".join(x for x in (text_of(sv.get("start")), text_of(sv.get("end"))) if x)})  # the dates as written, joined as resume_form.js joins them
@@ -691,7 +765,7 @@ class Resume:
             own = text_of(pick_lang(P.get("motivationTitle"), L))
             self.section("motivation")  # its heading
             if own:  # the person's own title, and its faint English label
-                self.blocks[-1].update(title=own, en=(text_of(P.get("motivationSub")) or text_of(pick_lang(P.get("motivationTitle"), "en")) or own).upper())
+                self.blocks[-1].update(title=own, en=(text_of(P.get("motivationSub")) or text_of(pick_lang(P.get("motivationTitle"), "en")) or own).upper() if self.heads_en else "")
             sids = self.paragraph("motivation", " ".join(paras))  # its sentences, numbered over the whole text as before
             split, at = [], 0  # the sentences of each printed paragraph
             for para in paras:  # a paragraph's own sentences, in order
@@ -703,7 +777,7 @@ class Resume:
         counts = {"sentences": len(self.sent), "unsupported": sum(1 for s in self.sent.values() if s["state"] == "unsupported"),  # the totals
                   "edited": sum(1 for s in self.sent.values() if s.get("changed")),  # every sentence changed after it was written, with evidence or not
                   "locked": sum(1 for s in self.sent.values() if s["locked"])}  # the margin's counts
-        return {"kind": "resume", "lang": L, "theme": self.theme, "job": self.job, "colors": THEMES[self.theme],  # the model
+        return {"kind": "resume", "lang": L, "theme": self.theme, "job": self.job, "colors": THEMES[self.theme], "heads_en": self.heads_en,  # the model
                 "labels": {k: W[k] for k in ("period", "org", "dept", "role", "tenure", "school", "major", "degree", "cat", "tech", "resume", "name", "kind")},  # table heads; the table form's title and name row
                 "person": head, "blocks": self.blocks, "sentences": self.sent, "counts": counts}  # the rest
 
@@ -733,7 +807,7 @@ class Resume:
 
     def section(self, key: str) -> None:
         """A section heading in the document's language with its faint English label."""
-        self.blocks.append({"type": "section", "key": key, "title": WORDS[self.lang][key], "en": EN_LABEL.get(key, "")})  # one heading
+        self.blocks.append({"type": "section", "key": key, "title": WORDS[self.lang][key], "en": EN_LABEL.get(key, "") if self.heads_en else ""})  # one heading, its faint label where the edition keeps it
 
     def for_edition(self, item: dict) -> bool:
         """An item written for one language ("lang") is printed in that edition only (src/profile_loader.js does the same),

@@ -139,6 +139,25 @@ class CheckTest(unittest.TestCase):  # the checker on the clean example and on c
         finally:
             shutil.rmtree(tmp)  # remove the copy
 
+    def test_a_kit_with_no_scene_yet_speaks_the_posting_s_language(self):
+        """Before any scene is written, the posting says where the interview is held: a Korean posting is a Korean
+        interview, so the first drafts and the deck are in Korean. A kit made in English for it (an application sent in
+        English) stays an English interview."""
+        tmp, job_dir = helpers.copy_workspace()  # a copy, so the example itself stays clean
+        try:
+            for f in (job_dir / "interview").glob("*.md"):  # no scene yet
+                f.unlink()
+            (job_dir / "interview" / "kit.json").write_text('{"profile": "../sample_ko.json", "sources": []}', encoding="utf-8")
+            (job_dir / "posting.md").write_text("# 결제 플랫폼 엔지니어\n\n## 주요 업무\n\n- 결제 승인 서비스 운영과 배포 경로 관리\n", encoding="utf-8")
+            self.assertEqual("ko", check.speaks(Job(job_dir)))
+            (job_dir / "interview" / "kit.json").write_text('{"profile": "../sample_ko.json", "sources": [], "ui": "en"}', encoding="utf-8")
+            self.assertEqual("en", check.speaks(Job(job_dir)))  # applied in English
+            (job_dir / "interview" / "kit.json").write_text('{"profile": "../sample_ko.json", "sources": [], "ui": "ko"}', encoding="utf-8")
+            (job_dir / "posting.md").write_text("# Platform Engineer\n\n## What you will do\n\n- Run the payment approval service\n", encoding="utf-8")
+            self.assertEqual("en", check.speaks(Job(job_dir)))  # an English posting, whatever the page's language
+        finally:
+            shutil.rmtree(tmp)  # remove the copy
+
 
 if __name__ == "__main__":  # the file can also run on its own
     unittest.main()

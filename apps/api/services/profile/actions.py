@@ -130,7 +130,7 @@ def onboarding(api) -> dict:
     return {"done": done, "step": step if step in GUIDE_STEPS else None, "started": prefs.get("onboarding_started")}  # where a program resumes it
 
 
-GUIDE_STEPS = ("agent", "typeset", "look", "start")  # the setup guide's own steps (apps/panel/static/setup.js SETUP_STEPS), in order
+GUIDE_STEPS = ("agent", "typeset", "look", "documents", "start")  # the setup guide's own steps (apps/panel/static/setup.js SETUP_STEPS), in order
 
 
 def set_onboarding(api, req: dict) -> None:

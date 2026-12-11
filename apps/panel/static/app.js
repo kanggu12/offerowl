@@ -105,12 +105,29 @@ function keepMotion(m) {                                                        
 function pickMotion(m) { keepMotion(m); act("/api/v1/settings", { motion: m }); redrawAll(); }   // the motion: the person's, as the theme (it was this browser's alone)
 let lookHeld = null;                                                                // the theme and language the server held at the last state drawn ("" where none)
 function followLook() {                                                             // a choice made in another browser or tab is taken here
-  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}|${s.motion || ""}`;   // as the server holds them now
+  const s = S.settings || {}, held = `${s.theme || ""}|${s.lang || ""}|${s.motion || ""}|${s.doc_theme || ""}`;   // as the server holds them now
   if (held === lookHeld) return;                                                    // nothing new there: an answer older than this page's own pick, still on its way, never undoes it
   lookHeld = held;
   if (["auto", "light", "dark"].includes(s.theme) && s.theme !== (document.documentElement.dataset.themeChoice || "auto")) keepTheme(s.theme);   // the panes redraw: their keys hold the look
   if (["auto", "ko", "en"].includes(s.lang) && !LANG_ASKED && s.lang !== langPicked()) setLang(s.lang);   // an address's ?lang= wins for its page (i18n.js)
   if (["auto", "on", "off"].includes(s.motion) && s.motion !== (document.documentElement.dataset.motionChoice || "on")) keepMotion(s.motion);   // the motion, as the theme
+  if (s.doc_theme && (S.themes || []).includes(s.doc_theme) && s.doc_theme !== UI.theme) { UI.theme = s.doc_theme; localStore("offerowl-doctheme", s.doc_theme); }   // the documents' colour picked in another browser
+}
+function editionsBlock() {                                                          // what each edition prints: the market's defaults (state "looks"), the person's choice per edition saved in settings "editions"
+  const lang = UI.edLang || (S.profile_lang === "en" ? "en" : "ko"), look = lookOf(lang);   // the edition shown: picked here, else the profile's own
+  const save = (key, v) => act("/api/v1/settings", { editions: { [lang]: { [key]: v } } }).then(typesetFollows);   // one key of one edition; the typeset PDFs are said to follow when made again
+  const flag = (key, label) => h("label", { class: "toggle" }, h("input", { type: "checkbox", "data-key": `m-ed-${lang}-${key}`, checked: !!look[key], onchange: (e) => save(key, e.target.checked) }),
+    h("span", { class: "track" }), t(label));                                        // printed or left out
+  const pick = (key, label, list) => [h("h3", { text: t(label) }), h("div", { class: "seg" }, list.map(([v, w]) =>
+    h("button", { type: "button", "data-key": `m-ed-${lang}-${key}-${v}`, "aria-pressed": look[key] === v ? "true" : "false", onclick: () => save(key, v), text: typeof w === "number" ? String(w) : t(w) })))];   // one of a few; a count is its own figure
+  return [h("h3", {}, icon("file"), t("Editions")),
+    h("div", { class: "seg" }, [["ko", "Korean edition"], ["en", "English edition"]].map(([k, w]) =>
+      h("button", { type: "button", "data-key": "m-ed-" + k, "aria-pressed": lang === k ? "true" : "false", onclick: () => { UI.edLang = k; render(); }, text: t(w) }))),   // which edition the keys below change
+    h("div", { class: "ed-flags" }, flag("photo", "Photo"), flag("about", "About me and motivation"), flag("service", "Military service")),
+    pick("highlight", "Marked words", [["none", "Plain"], ["bold", "Bold"], ["yellow", "Yellow"]]),
+    pick("max_pages", "Pages at most", [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]]),   // the figures alone: five keys with "pages" each ran out of their boxes in English
+    pick("date_style", "Date style", [["2022.03", "2022.03"], ["Mar 2022", "Mar 2022"]]),
+    pick("paper", "Paper size", [["a4", "A4"], ["letter", "Letter"]])];
 }
 function drawMenu() {                                                               // theme, language, the agent, the workspace's files
   const s = S.settings || {}, found = (S.agent && S.agent.found) || [];             // the settings and the CLIs this PC has
@@ -138,6 +155,8 @@ function drawMenu() {                                                           
     s.backend === "openai-compat" ? [h("label", { class: "field" }, h("span", { text: t("Local server address") }), h("input", { "data-key": "m-url", value: s.llm_url || "", placeholder: "http://127.0.0.1:11434",
       onchange: (e) => act("/api/v1/settings", { llm_url: e.target.value }) })), h("label", { class: "field" }, h("span", { text: t("Model name") }), h("input", { "data-key": "m-model", value: s.llm_model || "",
         onchange: (e) => act("/api/v1/settings", { llm_model: e.target.value }) }))] : null,
+    h("hr"),
+    editionsBlock(),                                                                 // what each edition prints
     h("hr"),
     h("button", { class: "item", type: "button", onclick: async () => { const r = await act("/api/v1/open", { what: "workspace" }); if (r && !r.opened) toast(t("This PC has no file manager to open it with."), null, "warn"); } }, icon("folder"), t("Open the workspace folder")),
     h("a", { class: "item", href: "/api/v1/workspace/backup", download: "", onclick: saveBackup }, icon("download"), t("Back up my files")),  // the browser saves it, in every way Offerowl runs
@@ -209,9 +228,12 @@ function agentPanel(sheet = false) {                                            
   const stats = a.state === "ready" || c.calls ? h("div", { class: "usage" },   // the day's requests, while it answers or once it has answered today (switched off since, they are still today's)
     h("div", { class: "usage-top" },
       h("span", { class: "stat" }, h("b", { text: String(c.calls || 0) }), h("span", { class: "k", text: t("Requests today") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Median response") })),
-      h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Time to first token") })),
-      h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Tokens per second") }))),
+      h("span", { class: "stat" }, h("b", { text: sec(c.median) }), h("span", { class: "k", text: t("Median response") }))),
+    h("details", { class: "ag-more", open: UI.agentMore || null, ontoggle: (e) => { UI.agentMore = e.target.open; } },   // a developer's figures, folded: a person needs the two above; open stays open across redraws
+      h("summary", { text: t("Details") }),
+      h("div", { class: "usage-top" },
+        h("span", { class: "stat" }, h("b", { text: sec(c.ttft_avg) }), h("span", { class: "k", text: t("Time to first token") })),
+        h("span", { class: "stat" }, h("b", { text: c.tps_avg == null ? "–" : String(c.tps_avg) }), h("span", { class: "k", text: t("Tokens per second") }))),
     (c.bars || []).length ? h("figure", { class: "ag-chart" },                       // the day's requests: waiting for the first token, then writing
       h("figcaption", { class: "ag-cap" }, h("span", { text: t("Each request today") }), h("span", { class: "ag-max", text: t("Longest {t}", { t: sec(longest) }) })),
       h("div", { class: "ag-bars", role: "img", "aria-label": t("{n} requests today, the longest {t}", { n: c.bars.length, t: sec(longest) }) },
@@ -221,7 +243,7 @@ function agentPanel(sheet = false) {                                            
       h("div", { class: "ag-key", "aria-hidden": "true" }, h("span", {}, h("i", { class: "wait" }), t("Until the first token")), h("span", {}, h("i", { class: "write" }), t("Writing")))) : null,
     h("p", { class: "usage-sub" },
       h("span", {}, t("In {i}, out {o} tokens", { i: kilo(c.tok_in), o: kilo(c.tok_out) })),
-      c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") })),
+      c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") }))),
     c.errors ? h("p", { class: "ag-err", text: t("{n} errors, last {code}", { n: c.errors, code: (c.last_error && (ERR_WORDS[c.last_error.code] ? t(ERR_WORDS[c.last_error.code]) : c.last_error.code)) || "" }) }) : null) : null;
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
     sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it
@@ -254,14 +276,16 @@ function paneKey(name) {                                                        
     S.facts.counts, S.due, task("autopilot").state, (task("autopilot").steps || []).map((s) => s.state).join()]);
   // the setup guide shows none of the workspace's history or the tasks' clocks, which change at every poll while a run goes:
   // a redraw then would close an open list and drop an address being typed
-  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked()]);
+  if (name === "setup") return JSON.stringify([...look, UI.setup, S.agent, S.settings, S.engine, S.engine_needs, S.renderer, task("setup").state, task("setup").error, task("autopilot").state, (S.materials || []).length, langPicked(),
+    !!UI.docs[examplesKey()], (S.facts && S.facts.counts && S.facts.counts.kept) || 0]);   // the people to try arrived; facts kept take the example away
   if (name === "insp") return JSON.stringify([...base, UI.view, UI.tab, UI.sel, UI.editing, UI.drawer, UI.docLang, UI.theme, S.settings, UI.maxPages, UI.cover, UI.typeset, S.job,
     UI.docsVer, S.engine, S.english, S.styles, task("regen:" + UI.sel),
     UI.doc, UI.mode, sentAway(), S.agent && S.agent.state]);                       // the cover tab showed the resume's evidence until another change came
   const framed = kitFramed();                                                       // a kit's page is in its frame
   return JSON.stringify([...base, UI.view, UI.doc, UI.mode, !!UI.docOpts, UI.view === "documents" ? "" : UI.sel, UI.editing, UI.docLang, UI.theme, S.settings && S.settings.form, S.settings && S.settings.deck_style, S.settings && S.settings.corners, S.job, UI.filter, UI.factEdit, UI.factAdd, UI.editDetails, UI.jobPhone, UI.pathOpen, UI.adding, UI.jobsMode, UI.editDays, UI.tlPage, UI.dtPage, todayMarks(), UI.nextEdit, UI.jobTab, UI.ivPart, UI.ivWide, UI.roundEdit, UI.fitFilter, UI.lineOpen, UI.factQuery, UI.factKind, UI.factPage, UI.factOpen, UI.scriptOpen, UI.mapAll,
     UI.matOpen, UI.matSending, UI.libGroup, UI.libOwner, UI.libQuery, UI.libPage, (S.jobs || []).map((j) => (j.materials || []).map((m) => m.id).join()),
-    (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
+    (S.jobs || []).map((j) => [j.id, j.stage, j.result, j.next]),
+    UI.postingSending, UI.mailKind, (S.jobs || []).map((j) => [j.closes, j.offer, j.offer_file, j.mails]),   // a posting file being read; a mail drafted or a letter checked keeps no undo step, so the revision stays the same                     // a card moved on the board, or its next step changed: drawn at once   // a job's materials: one added or taken off, one opened, an upload going
     // the form's questions: removed, a new limit, an answer edited or checked again. These writes keep no undo step, so the
     // workspace's revision stays the same and the card kept showing the old list until something else changed
     (S.jobs || []).map((j) => (j.questions || []).map((q) => [q.id, q.text, q.limit, q.unit, q.answer, q.state, (q.issues || []).join(), q.at])),
@@ -270,7 +294,8 @@ function paneKey(name) {                                                        
     framed ? kitFrameDocs() : UI.docsVer, S.materials, S.photo, S.engine, S.engine_needs, S.due, typeof Notification === "undefined" ? "" : Notification.permission, PHONE.matches,
     framed ? 0 : Math.round(($("canvas").clientWidth || 0) / 40), taskMarks(), S.runs, S.agent, S.agent_calls,
     UI.sending, UI.changesOpen, UI.depthOpen,                                       // a run's clock moves in place (make.js data-since), not by a redraw; the picture of changed pages opened or closed; the depth sheet's key says it is open
-    UI.kitBusy]);                                                                   // a long kit action began or ended: its key says so at once (views.js kitWork)
+    UI.kitBusy,                                                                     // a long kit action began or ended: its key says so at once (views.js kitWork)
+    S.settings && S.settings.langs, S.settings && S.settings.deck]);                // the editions a run makes: Make's words and the people offered follow them
 }
 function drawPane(el, name, fn) {                                                   // one pane, kept when nothing changed
   const key = paneKey(name);                                                        // what it would show
@@ -419,6 +444,12 @@ $("scenepick").addEventListener("change", async (e) => {                        
 });
 $("formpick").addEventListener("change", (e) => {                                 // a screenshot or a file of a form: its questions
   const f = e.target.files[0]; e.target.value = ""; if (f && UI.formFor) questionsFromFile(UI.formFor, f);
+});
+$("postingpick").addEventListener("change", (e) => {                              // a posting as a picture, a PDF, a Word, HWP or HWPX file
+  const f = e.target.files[0]; e.target.value = ""; if (f) postingFromFile(f);
+});
+$("letterpick").addEventListener("change", (e) => {                               // the offer letter of the application in view
+  const f = e.target.files[0]; e.target.value = ""; if (f && UI.letterFor) letterFromFile(UI.letterFor, f);
 });
 $("matpick").addEventListener("change", (e) => {                                  // decks, notes and briefs for the job whose interview is open
   const f = [...e.target.files]; e.target.value = ""; if (f.length && UI.matFor) addMaterials(UI.matFor, f);

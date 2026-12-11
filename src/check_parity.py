@@ -98,7 +98,7 @@ MSG = {  # what these checks say, in both languages with the same keys
         "parity_field": "{where}: 국문판은 '{ko}', 영문판은 '{en}'",
         "parity_words": "{where}: 국문판에 있는 말이 영문판에 없다: {words}",
         "parity_sentences": "{where}: 국문 {ko}문장, 영문 {en}문장",
-        "parity_skills": "한 판에만 있는 보유기술: 국문 {ko}; 영문 {en}",
+        "parity_skills": "한 판에만 있는 보유 역량: 국문 {ko}; 영문 {en}",
         "parity_numbers": "한 판에만 찍힌 번호(특허 등): 국문 {ko}; 영문 {en}",
         "parity_dates": "{where}: 국문판 날짜 {ko}, 영문판 {en}",
         "dates_order": "{where}: 날짜가 최근 순이 아니다({dates})",
@@ -488,7 +488,7 @@ def theme_colours(name: str) -> dict:
     extra = os.environ.get("OFFEROWL_THEME_FILE") or ""  # a person's own sets
     if extra and pathlib.Path(extra).is_file():
         themes.update(json.loads(pathlib.Path(extra).read_text(encoding="utf-8")))
-    got = themes.get(name) or themes.get("navy") or {}  # the edition's set
+    got = themes.get(name) or themes.get("mono") or {}  # the edition's set
     return {k: str(v).lstrip("#").upper() for k, v in got.items() if not str(k).startswith("_")}
 
 
@@ -625,8 +625,13 @@ def edition(view: dict, cfg: dict, raw: dict, resume_pdf, deck_pdf, pack: dict) 
     page = pathlib.Path(str(deck_pdf)[:-4] + ".html")  # the page the deck was printed from (a deck drawn or written from a source)
     if page.is_file():  # a deck the person brought in as a PDF has none: its colours are its own
         html = page.read_text(encoding="utf-8", errors="replace").upper()  # every colour it names
-        colours = theme_colours(cfg.get("theme") or "navy")  # the resume's set
-        want = {k: colours[k] for k in THEME_KEYS if colours.get(k)} | {"highlight": HILITE}  # what a reader sees on both
+        colours = theme_colours(cfg.get("theme") or "mono")  # the resume's set
+        want = {k: colours[k] for k in THEME_KEYS if colours.get(k)}  # what a reader sees on both
+        if cfg.get("highlight") in (None, "yellow"):  # the pale yellow marks phrases on both (an edition that marks in bold or not at all has none)
+            want["highlight"] = HILITE
+        dark = lambda h: sum(int(h[i:i + 2], 16) * w for i, w in zip((0, 2, 4), (0.299, 0.587, 0.114))) < 140  # noqa: E731  src/portfolio/deck.js palette's test
+        if want.get("nameFill") and not dark(want["nameFill"]):  # a light name cell (mono's): the deck's panels take the set's first dark colour instead, as palette does
+            want["nameFill"] = next((colours[k] for k in ("sec", "acc") if colours.get(k) and dark(colours[k])), "1F1F1F")
         missing = [f"{k} #{v}" for k, v in want.items() if v not in html]
         if missing:
             out.append(issue("deck_theme", missing=", ".join(missing)))

@@ -70,7 +70,7 @@ function build(profilePath, coverPath, cfg = {}) {
   if (!Array.isArray(cover.paragraphs) || !cover.paragraphs.length) throw new Error("the cover file has no paragraphs"); // nothing to print
 
   L.setFont("Pretendard");                                        // same font as the resume
-  L.setTheme(cfg.theme || "navy");                                // same colour set as the resume (OFFEROWL_THEME still wins)
+  L.setTheme(cfg.theme || "mono");                                // same colour set as the resume (OFFEROWL_THEME still wins)
   L.setLangKo(lang === "ko");                                     // Korean runs get the ko-KR language tag
   // English letters put the English name first, Korean letters the Korean name, as the resume does.
   const [N1, N2] = lang === "en" && P.name_en ? [P.name_en, P.name] : [P.name, P.name_en || ""];

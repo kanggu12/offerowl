@@ -39,6 +39,10 @@ PUBLIC = [
      "files": ["examples/cover/posting_en.md", "examples/interview/jobs/gamma-platform/posting.md", "tests/write/fixtures/posting_en.md"]},
     {"name": "kind-example-ko", "task": "line_kind", "build": "postings",
      "files": ["examples/cover/posting_ko.md", "tests/app/fixtures/posting_ko.md"]},
+    {"name": "kind-people-en", "task": "line_kind", "build": "postings",  # postings outside engineering: design, data analysis
+     "files": ["examples/people/designer-en/posting.md", "examples/people/career-change-en/posting.md"]},
+    {"name": "kind-people-ko", "task": "line_kind", "build": "postings",  # marketing for a new graduate, intensive-care nursing
+     "files": ["examples/people/newgrad-marketing-ko/posting.md", "examples/people/nurse-ko/posting.md"]},
     {"name": "coverage-kit-example", "task": "coverage", "build": "kit",
      "job": "examples/interview/jobs/gamma-platform", "key": "examples/interview/jobs/gamma-platform/expected_findings.json"},
     {"name": "coverage-plan-example-en", "task": "coverage", "build": "plan", "profile": "examples/sample_ko.json",

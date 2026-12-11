@@ -57,7 +57,9 @@ class HelpTest(unittest.TestCase):
         for form in (["init", "--help"], ["help", "init"]):  # both spellings
             r = run_launcher(*form, env=clean_env(OFFEROWL_LANG="en"))
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertIn("Usage: offerowl init <folder> [--force] [--dry-run]", r.stdout)
+            self.assertIn("Usage: offerowl init <folder> [--lang ko|en] [--blank | --example <id>] [--force] [--dry-run]", r.stdout)
+            self.assertIn("nurse-ko", r.stdout)  # the people it can copy, by name
+            self.assertNotIn("{people}", r.stdout)
 
     def test_each_command_s_help_names_the_launcher(self):
         for cmd, usage in (("ingest", "offerowl ingest"), ("draft", "offerowl draft write"), ("import", "offerowl import"),
@@ -114,15 +116,32 @@ class InitTest(unittest.TestCase):
         self.assertIn("job.json", r.stdout)
         self.assertFalse(self.dir.exists(), "a dry run must not even create the folder")
 
-    def test_init_copies_the_example_and_writes_settings(self):
+    def test_init_writes_an_empty_profile_and_settings(self):
+        # init copied the Korean engineer into every new workspace: a nurse or an English-only person started by deleting him
         r = run_launcher("init", str(self.dir), env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        # The profile is the example, byte for byte; the settings parse and name an output.
-        self.assertEqual((self.dir / "profile.json").read_bytes(), (ROOT / "examples" / "sample_ko.json").read_bytes())
+        prof = json.loads((self.dir / "profile.json").read_text(encoding="utf-8"))
+        self.assertEqual("", prof["person"]["name"])  # nobody's name
+        self.assertEqual([], prof["roles"])  # and no one's career
         job = json.loads((self.dir / "job.json").read_text(encoding="utf-8"))
         self.assertEqual(job["out"], "my_resume")
-        self.assertIn(job["lang"], ("ko", "en"))
+        self.assertEqual("en", job["lang"])  # the language of the messages (OFFEROWL_LANG=en here)
+        self.assertEqual("mono", job["theme"])  # plain black, as every build's default
         self.assertIn("offerowl build", r.stdout)  # the next step is named
+
+    def test_init_copies_the_person_asked_for_in_the_language_asked(self):
+        r = run_launcher("init", str(self.dir), "--example", "engineer", "--lang", "ko", env=self.env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.dir / "profile.json").read_bytes(), (ROOT / "examples" / "sample_full_ko.json").read_bytes())  # in full
+        self.assertEqual("ko", json.loads((self.dir / "job.json").read_text(encoding="utf-8"))["lang"])
+        r = run_launcher("init", str(self.dir / "n"), "--example", "nurse-ko", "--lang", "en", env=self.env)  # a person with no English profile
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.dir / "n" / "profile.json").read_bytes(), (ROOT / "examples" / "people" / "nurse-ko" / "profile.json").read_bytes())  # theirs as it is
+        for bad in (["--example", "nobody"], ["--lang", "fr"], ["--example", "engineer", "--blank"], ["--example"], ["--colour", "x"]):
+            r = run_launcher("init", str(self.dir / "x"), *bad, env=self.env)
+            self.assertEqual(2, r.returncode, bad)  # refused, with the usage or the people's names
+            self.assertFalse((self.dir / "x").exists(), bad)  # nothing written
+        self.assertIn("nurse-ko", run_launcher("init", str(self.dir / "x"), "--example", "nobody", env=self.env).stderr)  # who there is
 
     def test_init_keeps_existing_files_unless_forced(self):
         run_launcher("init", str(self.dir), env=self.env)
@@ -134,7 +153,7 @@ class InitTest(unittest.TestCase):
         self.assertEqual(mine.read_text(encoding="utf-8"), '{"edited": true}')  # untouched
         r = run_launcher("init", str(self.dir), "--force", env=self.env)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(mine.read_bytes(), (ROOT / "examples" / "sample_ko.json").read_bytes())  # restored on request
+        self.assertEqual("", json.loads(mine.read_text(encoding="utf-8"))["person"]["name"])  # written again on request
 
     def test_init_without_a_folder_is_a_usage_error(self):
         r = run_launcher("init", env=self.env)

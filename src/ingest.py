@@ -28,7 +28,8 @@ import pdftools  # the text and page pictures of a PDF, with poppler or PDFium
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 OUT = ROOT / "output" / "_ingest" / "candidates.json"  # where the candidates are saved (personal data, so it stays outside git)
 CHUNK = 12000  # characters per piece. Too long and facts near the end are missed, too short and the number of calls grows
-KINDS = ("role", "project", "education", "skill", "paper", "patent", "award", "certificate", "other")  # candidate kinds
+KINDS = ("role", "internship", "project", "activity", "education", "skill", "licence", "certificate", "language", "training", "award",  # candidate kinds:
+         "paper", "patent", "service", "link", "other")  # a job and an internship apart, a club or society apart from a project, a licence apart from a certificate
 
 # extraction instructions. Only one output format is asked for (adding a format made the remaining reads worse in extraction trials)
 SYSTEM = (
@@ -41,10 +42,11 @@ PROMPT = """Text from the file "{name}" (part {part} of {parts}):
 {text}
 >>>
 
-List every career fact in this text: jobs and roles, projects, education, skills, papers, patents, awards, certificates.
-One item per fact. Keep the text's own language.
+List every career fact in this text: jobs, internships, projects (at work, in a course, a club, a bootcamp or on one's own),
+activities (clubs, societies, volunteering), education, skills, licences, certificates, language tests, training courses,
+awards, papers, patents, military service, and links to the person's own pages. One item per fact. Keep the text's own language.
 
-Return JSON: {{"facts": [{{"kind": one of {kinds}, "org": company or school or "", "period": dates as written or "",
+Return JSON: {{"facts": [{{"kind": one of {kinds}, "org": the company, school, club or issuer, or "" for one's own work, "period": dates as written or "",
 "title": short name, "statement": one sentence of what was done or achieved, "quote": exact substring of the text that supports it (under 200 characters)}}]}}"""
 
 
@@ -225,6 +227,18 @@ def to_text(path: pathlib.Path) -> str:
                 xml = re.sub(r"<w:tab/>", "\t", xml)  # tabs (without them the dates in table cells ran together)
                 parts.append(html.unescape(re.sub(r"<[^>]+>", "", xml)))  # strip the tags and turn entities such as &amp; into characters
             return "\n".join(parts)
+    if suf == ".hwpx":  # Hangul's open format: a zip of OWPML sections, the text of each paragraph in its <hp:t> runs
+        with zipfile.ZipFile(path) as z:
+            names = sorted((n for n in z.namelist() if re.match(r"Contents/section\d+\.xml$", n)), key=lambda n: int(re.search(r"(\d+)\.xml$", n).group(1)))  # the sections in order
+            parts = []
+            for n in names:
+                if z.getinfo(n).file_size > MAX_PART:  # far larger than any document's: left out, never inflated
+                    continue
+                xml = z.read(n).decode("utf-8", errors="replace")
+                xml = re.sub(r"</hp:p>|<hp:lineBreak\s*/>", "\n", xml)  # paragraph ends and line breaks
+                xml = re.sub(r"<hp:tab[^>]*/>", "\t", xml)  # tabs
+                parts.append(html.unescape(re.sub(r"<[^>]+>", "", xml)))  # the text without the tags
+            return "\n".join(parts)
     return ""
 
 
@@ -271,9 +285,9 @@ def grounded(fact: dict, piece: str) -> str | None:
     if bad:
         return "; ".join(bad)
     flat = norm(piece).replace(" ", "")  # the source without spaces
-    # for roles, education and certificates the title becomes a resume field as written, so it must be in the source (an
-    # invented title such as 'CTO' would otherwise pass)
-    if fact.get("kind") in ("role", "education", "certificate") and fact.get("title") and norm(fact["title"]).replace(" ", "") not in flat:
+    # for roles, internships, education, licences and certificates the title becomes a resume field as written, so it must be
+    # in the source (an invented title such as 'CTO' would otherwise pass)
+    if fact.get("kind") in ("role", "internship", "education", "certificate", "licence") and fact.get("title") and norm(fact["title"]).replace(" ", "") not in flat:
         return t("title_missing")
     if fact.get("org") and org_key(fact["org"]) and org_key(fact["org"]) not in org_key(piece):  # the company name must be in the source too
         return t("org_missing")

@@ -26,7 +26,11 @@ UNITS = ("chars", "words")  # a limit in characters (Korean forms count them wit
 MAX_QUESTIONS = 12  # questions one job keeps: a form rarely has more
 MAX_LIMIT = 5000  # the largest limit one question may set
 ROOM = 7000  # characters of facts one answer is written from
-SHORT = 0.6  # an answer under this share of its limit is said to be short: a form wants the room used
+AIM = (0.45, 0.65)  # the share of its limit an answer aims for: a reader takes in a short answer whole, and the person adds to it
+SHORT = 0.3  # an answer under this share of its limit is said to be short, and written once more
+NEAR = 0.9  # an answer over this share of its limit is noted: no room is left for the person's own words
+NOTES = ("near_limit",)  # problems that are notes only: never written again for, never in the way of the export
+USUAL = ("지원 동기", "직무 역량", "입사 후 포부")  # the questions a Korean form asks most, offered when a Korean posting lists none
 # words left in an answer for the person to fill: a slot in angle brackets (<link>, <회사명>), a to-do mark, an ellipsis in
 # brackets, a template's double braces, a row of circles (○○ 회사), or a bracketed slot name. A form would send them as they are
 PLACEHOLDER = re.compile(r"<[^<>\s][^<>\n]{0,38}>|\b(?:TODO|TBD|FIXME)\b|\[(?:…|\.{3})\]|\{\{[^{}\n]{0,40}\}\}|[○◯]{2,}"
@@ -108,7 +112,7 @@ Question:
 <<<
 {question}
 >>>
-Limit: {limit} {unit_words}. Aim for {low} to {limit}.
+{length}
 
 The posting, for what the company asks for:
 <<<
@@ -124,7 +128,9 @@ Rules:
 - Use only these facts. Never add a number, tool, product, client, name or result they do not hold.
 - Answer what is asked, in the order it is asked when it asks several things.
 - Write the person's own part as the facts state it: helping is not leading, a proposal is not a decision.
-- Plain sentences in {language}. No headings, no lists, no quotation of the question, no greeting.
+- Choose the examples the reader knows first: work in the employer's own country and sector before work far from it.
+- Plain sentences in {language}, each leading into the next. No headings, no lists, no quotation of the question, no greeting.
+- Write as a person writes: no dash or arrow between clauses, no "not A but B" (A가 아니라 B), no sentence that opens with a connective or with 저는, no filler ending (할 수 있었습니다, 하게 되었습니다, 라고 생각합니다), no closing line for effect.
 {rules}
 Return JSON: {{"answer": "...", "cites": ["id", ...]}}"""
 
@@ -139,9 +145,10 @@ def prompt_for(q: dict, posting: str, facts: list[dict], style: dict, fix: list[
     if fix:  # the second time: what was wrong
         rules.append("- The last answer had these problems; fix every one: " + "; ".join(fix))
     listing = "\n".join(f"[{f['id']}] {f['text']}" for f in facts)  # the facts with their ids
-    return PROMPT.format(language="Korean" if lang == "ko" else "English", question=q["text"], limit=q["limit"],
-                         unit_words=unit_words, low=int(q["limit"] * 0.85), posting=(posting or "(none)")[:3000],
-                         facts=listing, rules="\n".join(rules))
+    length = ("No limit is written on the form: write two to four sentences." if q.get("assumed") else  # no limit to aim at: a short answer
+              f"Limit: {q['limit']} {unit_words}. Aim for {int(q['limit'] * AIM[0])} to {int(q['limit'] * AIM[1])}: a short answer is read whole.")  # the lower half of the room
+    return PROMPT.format(language="Korean" if lang == "ko" else "English", question=q["text"], length=length,  # the question and its length
+                         posting=(posting or "(none)")[:3000], facts=listing, rules="\n".join(rules))  # what it is written from
 
 
 LOCK = threading.Lock()  # questions.json is read, changed and written by the page and by the answering task: one at a time
@@ -158,14 +165,18 @@ def problems(q: dict, answer: str, cites: list[str], facts: dict, style: dict, p
         return ["empty"]
     if n > q["limit"]:  # over the limit
         out.append(f"too_long:{n}/{q['limit']}")
+    elif q.get("assumed"):  # no limit on the form: two to four sentences, never measured against the usual limit
+        pass  # short is what was asked
     elif n < q["limit"] * SHORT:  # far under it
         out.append(f"too_short:{n}/{q['limit']}")
+    elif n > q["limit"] * NEAR:  # close to it: a note, the person may want room of their own
+        out.append(f"near_limit:{n}/{q['limit']}")  # said, never written again for (NOTES)
     evidence = "\n".join(facts[c] for c in cites if c in facts) or "\n".join(facts.values())  # what it may say
     # a number, name or tool the facts do not hold; in an English answer every word is Latin, so its words are not each held
     # against the facts (as for a translated sentence, apps/api/services/profile/evidence.py): its numbers and organisations still are
     names = "\n".join(x for x in (q.get("text"), posting) if x)  # the question's and the posting's names: about the company, not the person
     out += [f"unsupported:{x}" for x in F.unsupported(answer, evidence, check_latin=lang_of(q["text"]) == "ko", names=names)]
-    out += [f"style:{x}" for x in draft.style_issues(answer, style)]  # banned characters and patterns
+    out += [f"style:{x}" for x in draft.style_issues(answer, style, lang_of(q["text"]))]  # banned characters, patterns and words
     if re.search(r"\*\*[^*\n]+\*\*|^#{1,6}\s", answer, re.M):  # Markdown's bold and headings: a form's box shows the marks as they are (not __init__ or a blank ____)
         out.append("markup")  # said, and a drafted answer is written once more without them; it never stops the export
     out += placeholders(answer)  # a slot left to fill: said, written once more by the agent, and the export waits for it
@@ -183,7 +194,7 @@ def write(q: dict, posting: str, facts: list[dict], style: dict, ask) -> dict:
         answer = re.sub(r"\s+\n", "\n", str(got.get("answer") or "")).strip()  # its words
         cites = [str(c) for c in (got.get("cites") or []) if str(c) in by_id]  # only facts that exist
         issues = problems(q, answer, cites, by_id, style, posting)  # what is wrong
-        if not issues:  # it passes
+        if not [i for i in issues if i.split(":")[0] not in NOTES]:  # it passes: a note is no reason to write it again
             break
         fix = issues  # tell the second try
     return {**q, "answer": answer, "cites": cites, "state": "drafted", "issues": issues, "at": time.strftime("%Y-%m-%d %H:%M")}
@@ -249,7 +260,7 @@ def parse_questions(text: str, strict: bool = False) -> list[dict]:
         asks = bool(ASKS_RE.search(body)) or numbered  # it reads as a question
         if not asks or (strict and not lim and not section):  # a duty, a sentence of the posting
             continue
-        q = {"text": body[:600], "limit": lim[0] if lim else 0, "unit": lim[1] if lim else ("words" if lang_of(body) == "en" else "chars"), "_lim": bool(lim)}
+        q = {"text": body[:600], "limit": lim[0] if lim else 0, "unit": lim[1] if lim else ("words" if lang_of(body) == "en" else "chars"), "_lim": bool(lim)}  # a limit written later on its own line still joins it
         rows.append(q)
         last = q
     out = []  # the questions, with a usual limit where none was written
@@ -292,9 +303,11 @@ def clean_questions(rows, old: list[dict]) -> list[dict]:
             qid, nxt = f"q{nxt}", nxt + 1  # a number nobody had
         taken.add(qid)
         same = prev and prev.get("limit") == limit and prev.get("unit") == unit  # the answer was checked against this very limit
+        assumed = bool(r.get("assumed") is True and not prev) or bool(prev.get("assumed") and same)  # no limit on the form, until the person picks one
         out.append({"id": qid, "text": text, "limit": limit, "unit": unit, "answer": prev.get("answer", ""),
                     "cites": prev.get("cites", []), "state": prev.get("state", "empty"),
-                    "issues": prev.get("issues", []) if same else (["recheck"] if prev.get("answer") else []), "at": prev.get("at", "")})  # a new limit asks for a new check
+                    "issues": prev.get("issues", []) if same else (["recheck"] if prev.get("answer") else []), "at": prev.get("at", ""),  # a new limit asks for a new check
+                    **({"assumed": True} if assumed else {})})  # the answer is written in two to four sentences
     return out
 
 
@@ -333,9 +346,13 @@ def set_questions(api, req: dict) -> None:
 def paste_questions(api, req: dict) -> tuple[int, int, int]:
     """The questions of a form pasted as the form shows them, read with their limits and added after the ones kept.
     Returns how many were added, how many of them had no limit written (given the usual one), and how many were kept
-    already (a paste of questions all there said "0 questions added." as a success)."""
+    already (a paste of questions all there said "0 questions added." as a success). With "usual": true and no text, the
+    questions a Korean form asks most (USUAL), with no limit written: the page offers them when a Korean posting lists none."""
     jid = api.need_job(req)  # which job
-    found = parse_questions(text_field(req, "text")[:20000])  # each question with its limit: a pasted list that is no text is refused
+    if req.get("usual") is True:  # the usual questions, as the page offers them
+        found = [{"text": q, "limit": 500, "unit": "chars", "assumed": True} for q in USUAL]  # no limit on a form not seen yet: two to four sentences
+    else:  # the form's own words
+        found = parse_questions(text_field(req, "text")[:20000])  # each question with its limit: a pasted list that is no text is refused
     if not found:  # nothing that reads as a question
         raise ValueError("no_questions")
     f = api.ws.job_dir(jid) / "questions.json"  # where they are kept
@@ -347,7 +364,7 @@ def paste_questions(api, req: dict) -> tuple[int, int, int]:
         for q in found:
             first.setdefault(q["text"], q)
         new = [q for text, q in first.items() if text not in have]  # the ones added
-        rows = [{"text": q["text"], "limit": q["limit"], "unit": q["unit"]} for q in old] + [{k: v for k, v in q.items() if k != "assumed"} for q in new]
+        rows = [{"text": q["text"], "limit": q["limit"], "unit": q["unit"]} for q in old] + new  # a new question with no limit written keeps that mark
         write_json(f, {"questions": clean_questions(rows, old)})  # ids and answers kept
     there = sum(1 for text in first if text in have)  # the ones the job held already
     return len(new), sum(1 for q in new if q.get("assumed")), there

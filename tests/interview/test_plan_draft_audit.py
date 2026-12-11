@@ -48,7 +48,14 @@ class PlanTest(unittest.TestCase):  # plan: the question map built from the post
         rows = json.loads(first)["questions"]  # the planned questions
         kinds = {r["kind"] for r in rows}  # which kinds of question appear
         # every source of questions is present
-        self.assertEqual(kinds, {"posting", "resume", "portfolio", "term", "behavioral", "company", "opening"})
+        self.assertEqual(kinds, {"posting", "resume", "portfolio", "term", "behavioral", "company", "logistics", "opening"})
+        # an experienced engineer interviewed in English by video: the standard questions of an experienced person, the
+        # practical ones of an English-speaking market, and every opening of a video call with a portfolio
+        self.assertEqual([r["section"] for r in rows if r["kind"] == "behavioral"],
+                         ["introduction", "leaving", "strength", "weakness", "failure", "conflict", "pressure", "learning", "customer", "your questions"])
+        self.assertEqual([r["section"] for r in rows if r["kind"] == "logistics"], ["salary", "start", "notice", "right to work", "place", "personal life", "other processes"])
+        self.assertEqual([r["section"] for r in rows if r["kind"] == "opening"], ["greeting", "sound check", "camera", "screen share", "small talk", "repeat"])
+        self.assertIn("Tell me about a time you worked with a difficult customer.", [r["text"] for r in rows])  # the question as it was
         posting = [r for r in rows if r["kind"] == "posting"]  # the questions taken from the posting
         self.assertEqual(len(posting), 13)  # every list item of the posting
         self.assertEqual(posting[0]["section"], "What you will do")  # each keeps the posting heading it came from

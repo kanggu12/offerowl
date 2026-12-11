@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href=".github/workflows/ci.yml"><img alt="CI: GitHub Actions" src="docs/assets/badges/ci.svg"></a>
-  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.16.8" src="docs/assets/badges/release.svg"></a>
+  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.17.0" src="docs/assets/badges/release.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="docs/assets/badges/license.svg"></a>
   <img alt="Runs on Windows, macOS and Linux" src="docs/assets/badges/runs-on.svg">
 </p>
@@ -31,10 +31,11 @@
   </picture>
 </p>
 
-Offerowl works like a retrieval system built for one person's career. Its only input is the files you already have: old
-resumes, portfolios, notes, a posting's link, a screenshot of the application form. It reads them into facts that keep
-the words of their source, retrieves the facts each part of a document needs, and has your AI agent write from those
-alone. Nothing to type, nothing to fill in: you drop the files, and the PDFs land on your Desktop.
+Offerowl makes a job application's documents from the files you already have: an old resume, a transcript, certificates
+or licences, internship and activity records, a portfolio, notes on what you did, a posting's link, a screenshot of the
+application form. It reads them into facts that keep the words of their source, and your AI agent writes each document
+from those facts alone. Little to type: your files first, then a few questions only you can answer. The PDFs land on
+your Desktop.
 
 ## Quick start
 
@@ -42,27 +43,28 @@ Paste the line for your system: it installs Offerowl and opens it in your browse
 
 ```powershell
 # Windows (PowerShell)
-irm https://github.com/kanggu12/offerowl/releases/download/v0.16.8/offerowl-0.16.8-windows-installer.ps1 | iex
+irm https://github.com/kanggu12/offerowl/releases/download/v0.17.0/offerowl-0.17.0-windows-installer.ps1 | iex
 ```
 
 ```bash
 # macOS (Apple silicon or Intel)
-curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.16.8/offerowl-0.16.8-macos-installer.sh | sh
+curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.17.0/offerowl-0.17.0-macos-installer.sh | sh
 ```
 
 ```bash
 # Linux (x86-64)
-curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.16.8/offerowl-0.16.8-linux-installer.sh | sh
+curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.17.0/offerowl-0.17.0-linux-installer.sh | sh
 ```
 
-It writes with the AI agent you are signed in to, [Claude Code](https://github.com/anthropics/claude-code) or
-[Codex](https://github.com/openai/codex), or a local model (Ollama, vLLM, LM Studio); with none, a profile file still
-becomes PDFs. Docker, Kubernetes, the source and [what it needs](docs/INSTALL.md#what-you-need): [Installing](docs/INSTALL.md).
+It writes with the AI agent you are signed in to: [Claude Code](https://code.claude.com/docs/en/setup), which needs a paid
+Claude plan or a Claude Console account, or [Codex](https://developers.openai.com/codex/cli), which needs a ChatGPT sign-in
+or an OpenAI API key. A local model (Ollama, vLLM, LM Studio) needs neither; with no agent, a profile file still becomes
+PDFs. Docker, Kubernetes, the source and [what it needs](docs/INSTALL.md#what-you-need): [Installing](docs/INSTALL.md).
 
 ## What it does
 
-- **Nothing to type.** Files and folders are the input: PDF, Word, PowerPoint, text, photos of pages, a zip, LinkedIn's
-  export, a posting's link, a screenshot of the form with its questions and limits.
+- **Little to type.** Files and folders are the input: PDF, Word, PowerPoint, text, photos of pages, a zip, LinkedIn's
+  export, a posting's link, a screenshot of the form with its questions and limits. What no file says, you add as a fact.
 - **Facts with their quotes.** A fact is kept only when its quote is found in its file, and you keep, edit or drop each one.
 - **Every sentence cites them.** Click any sentence to see the source words it was written from, and the file they came from.
 - **Tailored to a posting.** Each line of the posting is rated against your evidence, and every document is written for it
@@ -97,7 +99,7 @@ checks stopped when the AI backend drafted for the fictional example:
 
 1. **Sources.** Drop files or a folder. A posting's link or text is a source too, and so is a screenshot of the form.
 2. **Facts with their quotes.** Each file is read into facts, and a fact is kept only when its quote is found in the file.
-3. **Grounded writing.** For each part of each document, Offerowl retrieves the facts that speak to it (to the posting,
+3. **Writing from your facts.** For each part of each document, Offerowl retrieves the facts that speak to it (to the posting,
    when there is one) and the agent writes from them, citing their ids.
 4. **Checked before it leaves.** A sentence that fails is rewritten once from the same facts, and dropped if it fails again.
    Only checked PDFs are exported.
@@ -111,8 +113,8 @@ checks stopped when the AI backend drafted for the fictional example:
 
 | From your sources | Formats |
 |:---|:---|
-| Resume in Korean and English, in three forms: a detailed career description, one column for job sites, Korean application tables | PDF, DOCX with its fonts inside, plain text |
-| Portfolio deck, 16:9, with figures drawn from your facts, or from slides you wrote | PDF, PPTX |
+| Resume in Korean, English or both, in three forms: a detailed career description, one column for job sites, Korean application tables | PDF, DOCX with its fonts inside, plain text |
+| Portfolio deck, when you want one: 16:9, with figures drawn from your facts, or from slides you wrote | PDF, PPTX |
 | Cover letter, the posting's duties in the posting's order | PDF, DOCX with its fonts inside |
 | Answers to the application form's questions, within each limit | text |
 | Interview kit: the likely questions (what an earlier round asked first), scripts from your own documents, search, practice, cue cards and a deck to read before the day | a local page, PDF |
