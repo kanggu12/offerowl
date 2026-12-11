@@ -53,7 +53,7 @@ none), the gaps. A gap stays a gap: never write around it.
 
 | MCP | API | CLI |
 |---|---|---|
-| `add_job`, `job_fit` | `POST /api/v1/jobs`, `GET /api/v1/jobs/<job>/fit` | `offerowl api post /api/v1/jobs '{"posting": "..."}'` |
+| `add_job`, `job_fit` | `POST /api/v1/jobs`, `POST /api/v1/jobs/upload?name=<file>` (an image, PDF, DOCX, HWP or HWPX), `GET /api/v1/jobs/<job>/fit` | `offerowl api post /api/v1/jobs '{"posting": "..."}'` |
 
 Gate: you can name the lines the evidence answers, and the ones it does not.
 
@@ -158,3 +158,31 @@ the person says it was submitted. Never lock on your own judgment.
 
 Gate: the person said yes to what went out. The export keeps its pages and words as the copy that went out: the next
 review and the next build compare with it.
+
+## 10. Mails to the recruiter
+
+A mail goes in a mail's body as plain text: the application, a follow-up, a thank-you after an interview, or the
+answered form questions. Short and led by the posting's own terms, one name per place, nothing about how the documents
+were made. The person's facts only, as in every document; with no agent, the kind's frame for the person to fill.
+
+| MCP | API | CLI |
+|---|---|---|
+| `draft_mail`, `mails`, `edit_mail`, `export_mail` | `POST /api/v1/jobs/mail`, `POST /api/v1/jobs/mail/edit`, `POST /api/v1/jobs/mail/export` | `offerowl api post /api/v1/jobs/mail '{"job": "<job>", "kind": "thank_you"}'` |
+
+Gate: the mail has no problem left (`issues` is empty), and the person read it before it is sent. The export is a text
+file on the Desktop; nothing is sent from here.
+
+## 11. An offer and its letter
+
+Keep the terms the person was offered on the card (`offer_terms`: salary, start, place, probation, bonus, the day to
+answer by). When the letter or the contract comes, bring it in on the card's Progress tab and check it: what differs from
+the terms agreed and from the person's preferences, the clauses that bind after signing (side jobs, non-compete,
+assignment of inventions and the day to declare earlier ones, on-call duty) and what a signing needs (dates, signatures,
+the parties' names). Every finding quotes the letter; a finding the letter does not hold is dropped.
+
+| MCP | API | CLI |
+|---|---|---|
+| `offer_terms`, `check_offer`, `offer` | `POST /api/v1/jobs/offer`, `POST /api/v1/jobs/offer/letter?job=<job>&name=<file>`, `POST /api/v1/jobs/offer/check` | `offerowl api post /api/v1/jobs/offer/check '{"job": "<job>"}'` |
+
+Gate: the person has each finding in front of them before they sign, and the card's result says what they answered
+(`move_job` with `accepted` or `declined`).

@@ -144,8 +144,8 @@ DATE_FORMS = (  # (pattern, the order of its parts): each date a closing line ma
 )
 
 
-def _day_of(y, m, d, start: "datetime.date"):
-    """A date from its parts, the year taken as the nearest one ahead when the posting leaves it out; None when it is no day."""
+def _day_of(y, m, d, start):
+    """A date from its parts (start: the day the posting was read), the year taken as the nearest one ahead when the posting leaves it out; None when it is no day."""
     import datetime  # days
     try:
         if y:  # written

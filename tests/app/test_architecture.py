@@ -152,7 +152,9 @@ class OneRule(unittest.TestCase):
         from apps.api.core.workspace import STAGES  # noqa: E402  the board's columns
         from apps.api.services.applications.tracker import ROUND_KINDS  # noqa: E402  an interview round's kinds
         from apps.api.services.documents import THEMES  # noqa: E402  the colour packs
+        from apps.api.services.applications import mail, offer  # noqa: E402  a mail's kinds, an offer's terms
         self.assertEqual((tuple(STAGES), tuple(ROUND_KINDS), tuple(LANGS), tuple(THEMES)), (M.STAGES, M.ROUND_KINDS, M.LANGS, M.THEMES))
+        self.assertEqual((tuple(mail.KINDS), tuple(offer.FIELDS)), (M.MAIL_KINDS, M.OFFER_FIELDS))
 
     def test_the_pages_caps_are_the_servers(self):
         # Make took a file up to 60 MiB (62.9 MB) that the server then refused as too large (60,000,000 bytes)

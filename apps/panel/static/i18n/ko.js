@@ -1094,4 +1094,11 @@ CATALOGS.ko = {
   "That mail is not there any more. Draft it again.": "그 메일이 없습니다. 다시 써 주세요.", "That kind of mail is not offered.": "그런 메일은 쓰지 않습니다.",
   "A subject holds up to 200 characters and a mail up to 12,000, so it was not saved.": "제목은 200자, 본문은 12,000자까지라 저장하지 않았습니다.",
   "No question has an answer yet, so there is nothing to send.": "답한 문항이 아직 없어 보낼 내용이 없습니다.",
+  // 0.17.0: the areas of the other fields' word packs (src/words), as the Insights name them
+  "Patient care": "환자 간호", "Clinical safety & infection control": "환자 안전·감염 관리", "Medical records & systems": "의무기록·의료 시스템",
+  "Care & social services": "돌봄·사회복지", "Accounting & closing": "회계·결산", "Tax & compliance": "세무·준법", "Audit & risk": "감사·리스크",
+  "Financial planning & analysis": "재무 계획·분석", "Product & UX design": "제품·UX 디자인", "Visual & brand design": "시각·브랜드 디자인",
+  "Design tools": "디자인 도구", "Marketing & campaigns": "마케팅·캠페인", "Content & social": "콘텐츠·소셜", "Growth & performance": "그로스·퍼포먼스",
+  "Teaching & instruction": "수업·강의", "Curriculum & assessment": "교육과정·평가", "Students & counseling": "학생·상담",
+  "Licences & certifications": "면허·자격",
 };

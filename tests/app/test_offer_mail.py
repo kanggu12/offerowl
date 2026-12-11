@@ -70,7 +70,9 @@ class Headings(unittest.TestCase):
 
     def test_headings_of_other_fields(self):
         for head, kind in (("Job Responsibilities", "duty"), ("Licenses and Certifications", "requirement"), ("주요업무및역할", "duty"),
-                           ("면허 및 자격증", "requirement"), ("필요 역량", "requirement"), ("Key Duties:", "duty"), ("Nice to Have", "preferred")):
+                           ("면허 및 자격증", "requirement"), ("필요 역량", "requirement"), ("Key Duties:", "duty"), ("Nice to Have", "preferred"),
+                           ("## What we look for", "requirement"), ("You'll be a good fit if", "requirement"), ("Even better if", "preferred"),
+                           ("이런 분을 찾아요", "requirement"), ("이런 분이면 더 좋아요", "preferred"), ("Your impact", "duty")):
             self.assertEqual(kind, cover.heading_kind(head), head)
         for line in ("Requirements gathering with stakeholders", "- Requirements and docs"):  # a duty that starts with a heading's word
             self.assertIsNone(cover.heading_kind(line), line)
@@ -80,7 +82,15 @@ class Headings(unittest.TestCase):
         self.assertIn(("duty", "내과 병동 입원 환자 간호와 투약 관리"), got)
         self.assertIn(("requirement", "간호사 면허 소지자"), got)
         self.assertIn(("requirement", "BLS 자격 소지자"), got)  # a licence heading lists requirements
-        self.assertNotIn("3교대 근무", [t for _, t in got])  # an unread heading closes the section before it
+        self.assertFalse([t for _, t in got if "근무조건" in t or "3교대" in t])  # the terms' heading closes the list before it (its words and lines were read as requirements)
+        self.assertEqual("other", cover.heading_kind("■ 근무조건 안내"))
+
+    def test_a_line_after_the_list_joins_no_item(self):
+        """The closing day under a list was read as the wrapped words of its last line ('A portfolio of shipped work Apply by ...')."""
+        got = self.kinds("Acme Labs\nProduct Designer\n\nRequirements\n- 3+ years of product design\n- A portfolio of shipped work\n\nApply by 2027-01-05\n")
+        self.assertEqual([("requirement", "3+ years of product design"), ("requirement", "A portfolio of shipped work")], got)
+        got = self.kinds("Requirements\n- Experience with design systems and\n  component libraries\n- Figma\n")  # a wrapped line still joins
+        self.assertEqual(("requirement", "Experience with design systems and component libraries"), got[0])
 
     def test_no_lines_is_said_as_no_lines(self):
         """A posting with no line to rate gives the reason the Fit tab offers a paste for (it was said as no evidence)."""
@@ -94,6 +104,83 @@ class Headings(unittest.TestCase):
         got = F.compute(prof, "우리 팀을 소개합니다. 함께 일할 분을 찾습니다.", lines=lines)
         self.assertNotIn("reason", got)
         self.assertEqual(2, len(got["lines"]))
+
+
+# A made-up new graduate nurse's profile: a licence and a certificate in her lists, a ward placement as her one project.
+NURSE_PROFILE = {"person": {"name": "윤하늘", "name_en": "Haneul Yoon"},
+                 "roles": [{"org": "가나대학교병원", "title": "간호학과 실습생", "start": "2025-03", "end": "2025-12",
+                            "projects": [{"title": "내과 병동 실습", "bullets": ["내과 병동 입원 환자 활력징후 측정과 투약 보조",
+                                                                               "전자의무기록(EMR) 간호 기록 작성 보조"]}]}],
+                 "sections": [{"title": "면허·자격", "items": ["간호사 면허 (2026)", "BLS Provider (2025)"]}],
+                 "education": [{"school": "가나대학교", "major": "간호학", "degree": "학사"}]}
+
+
+class EveryField(unittest.TestCase):
+    """The word lists are data, one pack per family of fields, all loaded: a nurse's, an accountant's, a designer's and a
+    teacher's lines find their areas, and the engineer's stay where they were."""
+
+    def setUp(self):
+        from apps.api.services.insights import insights as I  # the Insights' areas
+        self.I = I
+        self.areas = I.Areas([])  # no line seen yet
+
+    def test_lines_of_every_field_find_their_area(self):
+        for line, area in (("내과 병동 입원 환자 간호와 투약 관리", "Patient care"), ("전자의무기록(EMR) 간호 기록 작성", "Medical records & systems"),
+                           ("BLS 자격 소지자", "Licences & certifications"), ("법인 세무 신고와 결산", "Tax & compliance"),
+                           ("Tax compliance filings for corporate clients", "Tax & compliance"), ("Security compliance (ISMS-P) audits", "Security"),
+                           ("Run usability tests and build prototypes", "Product & UX design"), ("학생 상담과 진로 지도", "Students & counseling"),
+                           ("Plan and run social media campaigns", "Marketing & campaigns"),
+                           ("Kubernetes 운영 경험", "Cloud & containers"), ("Linux 서버 운영", "Linux & systems")):  # the engineer's last
+            self.assertEqual(area, self.areas.of(line), line)
+
+    def test_compliance_is_security_only_beside_security_words(self):
+        self.assertNotEqual("Security", self.areas.of("Ensure compliance with tax law"))
+        self.assertEqual("Security", self.areas.of("access control and privacy compliance"))
+
+    def test_the_packs_are_merged_with_no_field_to_choose(self):
+        import wordpacks  # src/wordpacks.py
+        self.assertIn("병동", cover.BRIDGE["ward"])  # a healthcare pair beside the software ones
+        self.assertIn("배포", cover.BRIDGE["deployment"])
+        self.assertTrue({"figma", "emr", "douzone", "kubernetes"} <= cover.TOOLS)
+        self.assertEqual(("피그마", "리눅스"), (cover.TRANSLIT["figma"], cover.TRANSLIT["linux"]))
+        self.assertEqual(["Figma", "EMR", "Douzone"], cover.clean_terms(["Figma", "EMR", "Douzone", "Bachelor's Degree"]))  # other fields' tools stay gaps (only EMR did)
+        self.assertIn("Licences & certifications", self.I.SOFT)  # an area of any trade
+        names = [a for a, _ in wordpacks.areas()]
+        self.assertEqual(len(names), len(set(names)))  # each area once
+        ko = (ROOT / "apps" / "panel" / "static" / "i18n" / "ko.js").read_text(encoding="utf-8")
+        for name in names:  # the page names every area in Korean
+            self.assertIn(json.dumps(name) + ":", ko, name)
+
+    def test_answered_offers_and_process_lines(self):
+        for kind in ("accepted", "declined", "offer"):  # an answered offer was an offer reached
+            self.assertEqual("offer", self.I.result_kind("result", kind), kind)
+        self.assertEqual("offer", self.I.result_kind("result", "오퍼 거절"))
+        self.assertEqual("rejected", self.I.result_kind("result", "서류 탈락"))
+        self.assertIsNone(self.I.PROCESS.search("서류 관리와 보관"))  # a ward clerk's duty, not the hiring's steps
+        self.assertTrue(self.I.PROCESS.search("서류 전형 합격자 발표"))
+
+    def test_the_name_in_english_is_the_english_one(self):
+        """The Insights' card of the person names them as the page's language does (the English page showed the Korean name)."""
+        js = (ROOT / "apps" / "panel" / "static" / "insights.js").read_text(encoding="utf-8")
+        self.assertIn('LANG === "en" && (S.details || {}).name_en ? S.details.name_en : p.name', js)
+
+
+class Licences(unittest.TestCase):
+    """A line that asks for a licence is matched, by the name it asks for, against the profile's own lists."""
+
+    def test_names_of_a_licence_line(self):
+        for line, names in (("BLS 자격 소지자", ["BLS"]), ("간호사 면허 소지자", ["간호사"]), ("간호사면허를 소지한 분", ["간호사"]),
+                            ("Current RN license and ACLS certification", ["RN", "ACLS"]), ("정보처리기사 이상 자격증 우대", ["정보처리기사"])):
+            self.assertEqual(names, cover.licence_terms(line), line)
+
+    def test_a_nurses_licences_are_strong(self):
+        got = {l["text"]: l for l in cover.plan(NURSE_PROFILE, NURSE, lang="ko", backend="none")["lines"]}
+        for line in ("간호사 면허 소지자", "BLS 자격 소지자"):  # both named in her list
+            self.assertEqual(("strong", ["sections#1"]), (got[line]["strength"], got[line]["ev"]), line)
+        U = cover.units_of(NURSE_PROFILE, "ko")
+        self.assertEqual(("sections#1", "weak"), cover.licence_match(U, "BLS, ACLS 자격 소지자"))  # one of the two
+        self.assertIsNone(cover.licence_match(U, "ACLS 자격 우대"))  # none of hers
+        self.assertIsNone(cover.licence_match(U, "병동 근무 경력 2년 이상"))  # no licence asked for
 
 
 class Naming(unittest.TestCase):
@@ -276,8 +363,11 @@ class OfferBoard(PanelCase):
         jid = self.jid
         self.post("/api/v1/reminders", {"job": jid, "at": DAY(0), "text": "인사팀에 처우 문의"})  # due today
         self.assertIn(jid, [d["job"] for d in self.get("/api/v1/reminders/due")["due"]])  # an offer is no end yet
+        opened = self.get("/api/v1/insights")["kpi"]["open"]  # the Insights count it among the open ones, as the board lists it
         self.post("/api/v1/tracker/edit", {"job": jid, "result": "accepted"})
         self.assertNotIn(jid, [d["job"] for d in self.get("/api/v1/reminders/due")["due"]])  # accepted: it asks nothing more
+        self.assertEqual(opened - 1, self.get("/api/v1/insights")["kpi"]["open"])  # and no longer open there
+        self.assertEqual(1, self.get("/api/v1/insights")["results"].get("offer"))  # an offer reached all the same
         folder = self.tmp / "data" / "workspace" / "jobs" / jid
         self.assertTrue((folder / "offer" / "check.json").is_file() and (folder / "mail.json").is_file())
         self.post("/api/v1/jobs/remove", {"job": jid})

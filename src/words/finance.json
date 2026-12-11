@@ -1,0 +1,19 @@
+{
+ "name": "finance",
+ "bridge": {
+  "accounting": "회계", "accountant": "회계사 회계", "tax": "세무 세금 조세", "taxes": "세무 세금", "audit": "감사", "auditing": "감사",
+  "bookkeeping": "기장 장부", "ledger": "원장 장부", "closing": "결산 마감", "statement": "재무제표", "statements": "재무제표", "financial": "재무 금융",
+  "finance": "재무 금융", "budgeting": "예산", "forecast": "전망 예측", "forecasting": "예측", "invoice": "청구서 세금계산서", "invoices": "청구서 세금계산서",
+  "payroll": "급여", "treasury": "자금", "cash": "현금 자금", "receivable": "매출채권 채권", "payable": "매입채무 채무", "reconciliation": "대사 조정",
+  "valuation": "가치평가", "investment": "투자", "risk": "위험 리스크", "regulatory": "규제 감독", "filing": "신고", "vat": "부가가치세 부가세",
+  "ifrs": "국제회계기준"
+ },
+ "tools": ["sap", "oracle", "erp", "douzone", "quickbooks", "xero", "netsuite", "bloomberg", "tableau"],
+ "translit": {"douzone": "더존", "quickbooks": "퀵북스", "bloomberg": "블룸버그", "tableau": "태블로"},
+ "areas": [
+  {"name": "Accounting & closing", "words": ["accounting", "bookkeeping", "ledger", "closing", "financial statement", "reconcil", "ifrs", "gaap", "accounts payable", "accounts receivable", "회계", "결산", "재무제표", "기장", "전표", "원장", "채권", "채무"]},
+  {"name": "Tax & compliance", "words": ["tax", "vat", "filing", "regulatory", "compliance", "aml", "kyc", "세무", "세금", "조세", "부가세", "부가가치세", "신고", "규제", "준법"]},
+  {"name": "Audit & risk", "words": ["audit", "internal control", "risk", "assurance", "감사", "내부통제", "리스크", "위험 관리"]},
+  {"name": "Financial planning & analysis", "words": ["budget", "forecast", "fp&a", "valuation", "investment", "cash flow", "treasury", "예산", "예측", "가치평가", "투자", "자금", "현금흐름"]}
+ ]
+}

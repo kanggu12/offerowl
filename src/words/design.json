@@ -1,0 +1,17 @@
+{
+ "name": "design",
+ "bridge": {
+  "design": "디자인", "designer": "디자이너 디자인", "prototype": "프로토타입 시안", "prototyping": "프로토타입", "wireframe": "와이어프레임", "wireframes": "와이어프레임",
+  "usability": "사용성", "interface": "인터페이스 화면", "interaction": "인터랙션 상호작용", "branding": "브랜딩 브랜드", "brand": "브랜드", "typography": "타이포그래피",
+  "illustration": "일러스트", "layout": "레이아웃", "visual": "시각 비주얼", "motion": "모션", "graphic": "그래픽", "graphics": "그래픽",
+  "portfolio": "포트폴리오", "research": "리서치 조사", "accessibility": "접근성", "flow": "흐름 플로우", "flows": "흐름 플로우", "onboarding": "온보딩",
+  "mockup": "시안 목업"
+ },
+ "tools": ["figma", "photoshop", "illustrator", "indesign", "premiere", "framer", "protopie", "zeplin", "blender"],
+ "translit": {"figma": "피그마", "sketch": "스케치", "photoshop": "포토샵", "illustrator": "일러스트레이터", "framer": "프레이머", "protopie": "프로토파이", "blender": "블렌더"},
+ "areas": [
+  {"name": "Product & UX design", "words": ["ux", "ui", "user experience", "user interface", "usability", "wireframe", "prototyp", "interaction design", "user flow", "user research", "사용자 경험", "사용성", "와이어프레임", "프로토타입", "인터랙션", "화면 설계"]},
+  {"name": "Visual & brand design", "words": ["visual design", "graphic", "brand", "typography", "illustrat", "layout", "motion", "editorial", "시각 디자인", "그래픽", "브랜드", "브랜딩", "타이포", "일러스트", "편집 디자인", "모션"]},
+  {"name": "Design tools", "words": ["figma", "sketch", "photoshop", "illustrator", "indesign", "after effects", "framer", "protopie", "adobe", "피그마", "포토샵", "일러스트레이터"]}
+ ]
+}

@@ -326,8 +326,19 @@ Progress. The list of applications stands beside the one open; **Board** shows e
 every dated step.
 
 - One box takes the posting's text or its link (the page is fetched once, by `GET /api/v1/posting`, and only its text is
-  kept). The company, the role and any application questions the posting lists are read from it. A posting that cannot be
-  added is said under the box: nothing typed, too short to be one, or a link that does not open.
+  kept), or a file dropped on it or chosen with **Add from a file**: a screenshot (read by the OCR engine), a PDF, a DOCX,
+  an HWPX, or an HWP read through LibreOffice where it is installed (`POST /api/v1/jobs/upload?name=<file>`; without
+  LibreOffice the page says an HWP needs it, or a PDF of the same posting). The company, the role, the day applications
+  close and any application questions the posting lists are read from it. A posting that cannot be added is said under the
+  box: nothing typed, too short to be one, a link that does not open, or a file with no text.
+- A posting's sections are found by their headings as every field writes them (Job Responsibilities, 주요업무 및 역할,
+  Licenses and Certifications, 면허 및 자격증, 필요 역량, What we look for); the terms' and the benefits' headings (■ 근무조건
+  안내, 복리후생) end the list before them, and so does a heading Offerowl does not read when it is set as the list's own
+  heading was. A line after a blank line under a list (Apply by ..., 마감일: ...) is no part of its last item. The words a line is matched by are kept as data in `src/words/` (software, design, marketing, healthcare,
+  finance, education and the words of any trade), every pack loaded at once with no field to choose. When the posting's
+  lines cannot be read and an agent is on, the agent lists them once and the fit rates those.
+- A line that asks for a licence or a certificate (BLS 자격 소지자, Current RN license) is matched by the name it asks for
+  against the profile's own lists: strong when one list names every name it asks for, weak when it names some.
 - **Fit**, worked out on this PC by words with src/cover.py's plan: a score out of 100 beside the application's name, the
   ratings as a choice that shows one kind at a time, then each line of the posting as a row under its section, with its
   rating and how many sources cover it. A row opens on that evidence (quote, project, file) and the tools the line names
@@ -422,10 +433,26 @@ every dated step.
 ### Progress, the board and the timeline
 
 - An application's Progress tab: its stage (one of four, chosen in place), every reached stage's day in a field of its own
-  (a card added after it was sent keeps its real days), at the result how it ended (offer, rejected, withdrawn, or closed when
-  the opening ended with no decision; a result
+  (a card added after it was sent keeps its real days), at the result how it ended (offer, accepted, declined, rejected,
+  withdrawn, or closed when the opening ended with no decision; a result
   written in your own words through the API shows under them and presses the key it reads as), its next step saved as you
-  type, its interview rounds and its reminders.
+  type, its interview rounds and its reminders. While it is being prepared, the day applications close stands beside the
+  stages' days, read from the posting and kept with a reminder the day before (`POST /api/v1/tracker/edit` with `closes`).
+- An offer: a card whose result is an offer stays among the open applications until it is accepted or declined. Its
+  **Offer terms** keep the days (received, answer by, start date) and the terms in your words (salary, place, probation,
+  bonus, notes) (`POST /api/v1/jobs/offer`); the day to answer by gets a reminder. The letter or the contract is brought
+  in as a file (`POST /api/v1/jobs/offer/letter?job=<job>&name=<file>`) and **Check the offer** reads it against the terms
+  and the profile's preferences (`POST /api/v1/jobs/offer/check`, task `offer:<job>`): with the agent, the terms that
+  differ, the clauses that bind after signing (side jobs, non-compete, assignment of inventions and the day to declare
+  earlier ones, on-call duty) and what a signing needs, each quoted from the letter, a quote the letter does not hold
+  dropped; with no agent, the checklist of the terms with the letter's lines on each. The letter and the check are kept in
+  the job's `offer/` folder.
+- Mails: a mail's plain text for its body, by kind: the application, a follow-up, a thank-you, or the answered
+  application questions (`POST /api/v1/jobs/mail`, task `mail:<job>`). Short and led by the posting's terms, one name per
+  place, checked for length, a placeholder left, markup and the style pack; with no agent, the kind's frame to fill. An
+  edit is checked the same way (`POST /api/v1/jobs/mail/edit`). Copy it, or save it as a text file on the Desktop
+  (`POST /api/v1/jobs/mail/export`, 홍길동_감마_메일_20261211.txt, never while it has a problem but its length). The mails
+  are kept in the job's `mail.json`.
 - Interview rounds: after each call or interview, its kind (recruiter call, first, second, third or final interview, coding
   test, assignment, culture fit), its day and time, the questions asked (one a line) and how it went. A round ahead shows on
   Make under "Next", the nearest first; every round is on the timeline, and a recorded round counts as an interview reached
@@ -453,7 +480,8 @@ every dated step.
 - Days and times read one way across the panel: 2026-11-09, 11-09 on a card or an axis, 19:00. The day and time fields
   show them so, whatever the browser's own pattern, and the calendar or clock key beside one opens the browser's own; a day
   typed as 2026.11.9, 2026/11/09, 20261109 or 2026년 11월 9일 is read and shown back as 2026-11-09.
-- Reminders: a day (and a time) and a few words on a job. An application that reached its result has none due. Due ones
+- Reminders: a day (and a time) and a few words on a job. An application that reached its result has none due unless it is an
+  offer that waits for an answer, and the closing day rings only while it is being prepared. Due ones
   show in a band and in the navigation's count; with
   the person's permission the browser shows them as notifications on this PC; "Add them to your calendar" saves an
   iCalendar file. `GET /api/v1/reminders/due` lets the desktop app show them too.
@@ -471,7 +499,10 @@ not met, with the facts that back it; the unmet lines of the areas asked most, w
 strip; each open application's readiness (its fit, its interview map's coverage, its form answers, its next step); and
 the career's spans with the facts by kind. A requirement line is sorted into an area by its words, the same words
 that sort the facts; the profile's skill groups add their tools to the area their group's name belongs to, and a line
-about the hiring itself (how to apply, the rounds) is left out. Colour carries one meaning each: a stage's colour, or
+about the hiring itself (how to apply, the rounds) is left out. The areas are every word pack's in `src/words` (an
+engineer's, a designer's, a marketer's, a nurse's, an accountant's, a teacher's), licences and certificates among the
+areas of any trade; an offer accepted or declined counts as an offer reached, and the name shown is the one of the page's
+language. Colour carries one meaning each: a stage's colour, or
 met (teal), in part (neutral) and not met (red), checked with the dataviz palette validator in both themes; every mark
 answers a hover with its numbers. Four figures to a row on a wide screen, three on a laptop, two on a tablet, one on a
 phone, and the figures are drawn for the width they get. Each part comes with its data: with no fact and no application

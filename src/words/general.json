@@ -1,0 +1,19 @@
+{
+ "name": "general",
+ "bridge": {
+  "communication": "소통 커뮤니케이션", "communicate": "소통", "presentation": "발표", "report": "보고 보고서", "reporting": "보고", "negotiation": "협상",
+  "negotiate": "협상", "coordination": "조율 조정", "coordinate": "조율 조정", "schedule": "일정", "scheduling": "일정", "planning": "기획 계획",
+  "plan": "기획 계획", "budget": "예산", "volunteer": "봉사", "internship": "인턴", "intern": "인턴", "license": "면허 자격",
+  "licence": "면허 자격", "licensed": "면허", "certification": "자격 자격증 인증", "certified": "자격 인증", "certificate": "자격증 수료증", "language": "어학 언어",
+  "fluent": "능통", "bilingual": "이중 언어", "teamwork": "협업 팀워크", "leadership": "리더십 주도"
+ },
+ "tools": ["powerpoint", "slack", "hwp", "hangul", "sap", "erp", "crm", "salesforce", "hubspot", "zendesk"],
+ "translit": {"powerpoint": "파워포인트", "notion": "노션", "slack": "슬랙", "salesforce": "세일즈포스", "zoom": "줌", "outlook": "아웃룩"},
+ "areas": [
+  {"name": "Communication", "soft": true, "words": ["english", "communicat", "written", "verbal", "presentation", "document", "영어", "커뮤니케이션", "소통", "발표", "문서"]},
+  {"name": "Customers & business", "soft": true, "words": ["customer", "client", "stakeholder", "pre-sales", "presales", "sales", "partner", "business", "billing", "payment", "고객", "영업", "파트너", "비즈니스", "사업"]},
+  {"name": "Leadership & ownership", "soft": true, "words": ["lead", "mentor", "ownership", "result driven", "~(?<![a-z])driv(?:e|en|ing)(?![a-z])", "리드", "리더", "주도", "멘토"]},
+  {"name": "Licences & certifications", "soft": true, "words": ["licen", "certificat", "certified", "registered", "board certified", "bls", "acls", "pals", "cpa", "cfa", "pmp", "면허", "자격증", "소지", "holder", "자격을 소지", "~(?<![가-힣])(?:기사|산업기사|기능사)(?![가-힣])"]},
+  {"name": "Experience & education", "soft": true, "words": ["years", "track record", "proven", "degree", "bachelor", "master", "phd", "경력", "년 이상", "학위", "학사", "석사", "박사", "전공"]}
+ ]
+}
