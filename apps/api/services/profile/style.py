@@ -27,6 +27,7 @@ def add_style(api, req: dict, step: bool = True) -> str:
     name = re.sub(r"[^\w가-힣.-]+", "-", text_field(req, "name").strip())[:60].strip("-.") or "mine"  # a safe file name
     if name == "default":  # the shipped pack keeps its name
         name = "mine"
+    name = next((s for s in style_names(api) if s.lower() == name.lower()), name)  # Rules.json and rules.json are one file on a Mac's and on Windows' disk: the pack kept keeps its name
     pack = req.get("pack")  # the rules
     if not isinstance(pack, dict) or not pack or len(json.dumps(pack, ensure_ascii=False)) > 200_000:  # a JSON object of a sane size
         raise ValueError("style")  # the page says it is not a style pack

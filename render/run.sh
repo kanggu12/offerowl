@@ -31,8 +31,9 @@ setting() {
 }
 
 # Tag the image by the content of the Dockerfile, so an edited Dockerfile builds a new image instead of silently
-# reusing a stale one.
-TAG="$(md5sum "$ROOT/render/Dockerfile" | cut -c1-12)"
+# reusing a stale one. macOS may have md5 alone, which prints the same digest.
+if command -v md5sum >/dev/null 2>&1; then MD5=(md5sum); else MD5=(md5 -q); fi
+TAG="$("${MD5[@]}" "$ROOT/render/Dockerfile" | cut -c1-12)"
 IMAGE="offerowl-render:$TAG"
 
 # Build the image when it is missing. A dry run never touches Docker.

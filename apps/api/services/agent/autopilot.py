@@ -19,11 +19,14 @@ import os  # the home folder
 import re  # paths written the Windows way
 import sys  # the platform
 import time  # the clock of each step
+import urllib.parse  # a path written as a file:// address
+import urllib.request  # and back as this system writes it
 from collections import Counter  # the address a person's files write most
 from pathlib import Path  # paths
 
 from .. import applications, documents, profile  # a job added, a build's record, the facts kept and the details filled in, as the panel's keys do
 from ...core.routing import text_field  # a request's text, or refused
+import intake  # noqa: E402  src/intake.py: a Mac's folders that are one document
 import market  # noqa: E402  src/market.py (on the path the services set): the editions a run makes, their defaults and colour
 import record  # noqa: E402  src/record.py: a role, a school, a project or an activity make a record
 
@@ -37,6 +40,7 @@ SKIP_DIRS = {"node_modules", "__pycache__", "venv", "site-packages", "dist", "bu
              # and the folders a system keeps for its programs: a home folder pasted whole must not send their settings to the agent
              "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)",
              "windows", "$recycle.bin", "system volume information"}
+ICLOUD = re.compile(r"\.(.+)\.icloud")  # what macOS up to 13 leaves in place of a file it moved to iCloud: .<name>.icloud
 MAX_FILES = 80  # files one run reads: a career's documents fit, a whole drive does not
 MAX_SEEN = 4000  # files looked at under the paths of one run: a career's folders hold far fewer, and a whole drive stops here
 RANK = {".pdf": 0, ".docx": 0, ".pptx": 0, ".md": 1, ".txt": 1, ".json": 1, ".yaml": 2, ".yml": 2, ".csv": 2}  # documents first, then notes; pictures last
@@ -64,29 +68,41 @@ def local_path(text: str) -> Path:
     """A path as the person pasted it, in this machine's form. Under WSL a Windows path (C:\\Users\\...) and a path into
     the Linux side (\\\\wsl.localhost\\<distro>\\root\\...) are turned into the paths this server sees."""
     s = text.strip().strip('"').strip("'")  # quotes from a copied path
+    if re.match(r"^file://(?:localhost)?/", s, re.I):  # a file's address, as a Mac's browser and some editors copy it
+        return Path(urllib.request.url2pathname(urllib.parse.urlsplit(s).path))  # its path, spaces and Hangul decoded
     m = re.match(r"^\\\\(?:wsl\$|wsl\.localhost)\\[^\\]+\\(.*)$", s, re.I)  # \\wsl.localhost\Ubuntu\root\x
     if m:  # a path into this Linux system, seen from Windows
         return Path("/" + m.group(1).replace("\\", "/"))  # /root/x
     m = re.match(r"^([A-Za-z]):[\\/](.*)$", s)  # C:\Users\x or C:/Users/x
     if m and sys.platform != "win32" and Path("/mnt", m.group(1).lower()).is_dir():  # a Windows drive, seen from WSL
         return Path("/mnt", m.group(1).lower(), m.group(2).replace("\\", "/"))  # /mnt/c/Users/x
-    return Path(os.path.expanduser(s))  # a path of this machine; ~ is the home folder
+    p = Path(os.path.expanduser(s))  # a path of this machine; ~ is the home folder
+    if os.sep == "/" and "\\" in s and not p.exists():  # a path a terminal wrote, with a backslash before each space (a file dragged into it)
+        p = Path(os.path.expanduser(re.sub(r"\\(.)", r"\1", s)))
+    return p
 
 
 def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
     """The readable files under the paths the person gave, in a stable order, and what was left out and why. A folder
-    is walked with its subfolders, past hidden folders and the folders that hold code or caches."""
+    is walked with its subfolders, past hidden folders, the folders that hold code or caches, and the ones that are one document
+    on a Mac (a Pages file, a photo library). What the system would not open and what is still in iCloud alone is said."""
     files, skipped, seen = [], [], set()  # results, notes, files already taken
-    looked = [0]  # files looked at: the walk stops at MAX_SEEN
 
-    def take(p: Path) -> None:  # one file, if it is readable and not too large
+    looked = [0]  # files looked at: the walk stops at MAX_SEEN
+    kinds = READABLE | set(intake.HEIC if intake.heic_here() else ())  # an iPhone's pictures too, where this computer can turn them into JPEGs
+
+    def take(p: Path, named: bool = False) -> None:  # one file, if it is readable and not too large; named: the person pointed at it itself
         looked[0] += 1  # one more looked at
-        if p.suffix.lower() not in READABLE:  # not a kind the readers know
+        if p.suffix.lower() not in kinds:  # not a kind the readers know
+            if named and p.suffix.lower() in intake.HEIC:  # a picture that could be read after all: what to do is said
+                skipped.append({"path": str(p), "why": "heic"})
             return
         try:
             size = p.stat().st_size  # its size
-        except OSError:  # gone or not readable
-            skipped.append({"path": str(p), "why": "unreadable"})
+            with p.open("rb"):  # macOS shows a folder's names and sizes before it lets a program open what is in it
+                pass
+        except OSError as exc:  # gone, or not to be opened
+            skipped.append({"path": str(p), "why": "refused" if isinstance(exc, PermissionError) else "unreadable"})
             return
         if size == 0 or size > MAX_FILE_BYTES:  # empty, or larger than an upload may be
             skipped.append({"path": str(p), "why": "empty" if size == 0 else "too_large"})
@@ -96,20 +112,25 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
             seen.add(key)
             files.append(p)
 
+    def shut(exc: OSError) -> None:  # a folder the system keeps shut: macOS after "Don't Allow" (it asks once), or its own rights
+        skipped.append({"path": str(exc.filename or ""), "why": "refused" if isinstance(exc, PermissionError) else "unreadable"})
+
     for text in texts:  # each path the person gave
         if not str(text).strip():  # an empty line
             continue
         p = local_path(str(text))  # in this machine's form
-        if p.is_file():  # one file
-            take(p)
+        if p.is_file() or (p.is_dir() and intake.packaged(p.name)):  # one file, or a folder that is one document to the person (a Pages file)
+            take(p, named=True)
         elif p.is_dir():  # a folder: everything under it
-            for root, dirs, names in os.walk(p):  # top down, so folders can be pruned
-                dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS)  # past hidden, code and system folders
+            for root, dirs, names in os.walk(p, onerror=shut):  # top down, so folders can be pruned
+                dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS and not intake.packaged(d))  # past hidden, code and system folders, and a Mac's documents that are folders
                 for n in sorted(names):  # files in name order
                     if looked[0] >= MAX_SEEN:  # a whole drive: what was found so far is enough
                         break
                     if not n.startswith(("~$", ".")):  # Office lock files and hidden files
                         take(Path(root) / n)
+                    elif (m := ICLOUD.fullmatch(n)) and Path(m.group(1)).suffix.lower() in kinds:  # a file that is in iCloud and not on this Mac
+                        skipped.append({"path": str(Path(root) / m.group(1)), "why": "in_icloud"})
                 if looked[0] >= MAX_SEEN:  # and no other folder either
                     dirs[:] = []  # no deeper
                     break  # and no further
@@ -253,17 +274,25 @@ def merge_requests(old: tuple | None, new: tuple) -> tuple:
     return (mids, paths, posting, url, new[4] or old[4], new[5], new[6], new[7] or old[7])  # the newer choices
 
 
+def nothing_there(skipped: list[dict]) -> str:
+    """Why the paths gave no file, as the refusal says it: the system would not open what is there, it is in iCloud alone, it is
+    an iPhone's picture on a computer that cannot turn it, or nothing readable is there."""
+    why = {s["why"] for s in skipped}  # every reason met
+    return "paths_refused" if "refused" in why else "paths_in_icloud" if "in_icloud" in why else "heic" if "heic" in why else "no_files_at_paths"
+
+
 def paths_check(api, paths: list[str]) -> dict:
     """What a run would find at the paths a person typed, read and started nothing (GET /api/v1/paths): how many files it
     would read, what it would leave out and why, and the refusal POST /api/v1/autopilot answers for these paths alone
-    ("no_files_at_paths": nothing readable there; "needs_agent_files": files only the agent reads, with none chosen; ""
+    ("no_files_at_paths": nothing readable there, "paths_refused": the system would not open it, "paths_in_icloud": it is in
+    iCloud and not on this Mac, "heic": an iPhone's picture this computer cannot turn into a JPEG; "needs_agent_files": files only the agent reads, with none chosen; ""
     when a run would start). The panel asks it first, so a path that holds nothing is said under its box in words, never a
     refused request (the 400 was a console error on a first try)."""
     paths = [x for x in paths if x.strip()][:50]  # as start() takes them
     files, skipped = collect(paths)  # what is there (the walk stops at MAX_SEEN files, as a run's does)
     why = ""  # a run would start
     if paths and not files:  # nothing readable where the person pointed
-        why = "no_files_at_paths"
+        why = nothing_there(skipped)
     elif (api.card.chosen() or "none") == "none" and any(not Path(str(f)).name.lower().endswith(".json") for f in files):  # only a profile file reads with no agent
         why = "needs_agent_files"
     return {"files": len(files), "skipped": skipped[:20], "why": why}  # the count, the first of what is left out, and the refusal
@@ -290,7 +319,7 @@ def start(api, req: dict) -> dict:
         raise ValueError("no_files")
     files, skipped = collect(paths)  # what the paths hold (walked once: the run reads this list)
     if paths and not files and not mids and not again and not job and not (with_job and record.has_record(api.facts.profile())):
-        raise ValueError("no_files_at_paths")  # nothing readable where the person pointed: said now, not by a run that stops at once
+        raise ValueError(nothing_there(skipped))  # nothing readable where the person pointed: said now, not by a run that stops at once
     if (api.card.chosen() or "none") == "none":  # no agent: only Offerowl's own profile files can be read
         names = [Path(str(f)).name for f in files] + [m.get("name") or "" for m in api.ws.materials() if m["id"] in mids]
         if any(not n.lower().endswith(".json") for n in names):
@@ -422,8 +451,8 @@ class Run:
         for f in files:  # each into the workspace's sources, as an upload would be
             try:
                 mids.extend(m["id"] for m in api.ws.add_materials(f.name, f.read_bytes()))  # its id; a zip gives one per file in it
-            except OSError as exc:  # unreadable after all
-                skipped.append({"path": str(f), "why": "unreadable"})
+            except (OSError, ValueError) as exc:  # unreadable after all, or not what its name says (a Word file with a password): the others are read
+                skipped.append({"path": str(f), "why": str(exc) if isinstance(exc, ValueError) else "unreadable"})
                 log.info("autopilot: %s unreadable: %s", f, exc)
         if not mids:  # nothing to read
             self.step("collect", "failed", "no_files")
@@ -575,12 +604,18 @@ class Run:
                 self.problems.append({"step": "export", "why": str(exc), "lang": lang})
             except Exception as exc:  # noqa: BLE001  an edition that was not made has nothing to copy
                 log.info("autopilot export %s: %s", lang, exc)
+                if documents.desktop_refused(exc):  # it was made, and the system keeps the Desktop shut: said on the result
+                    self.problems.append({"step": "export", "why": "desktop_refused", "lang": lang})
             self.problems += [{"step": "export", "why": r["why"], "lang": lang} for r in refused]  # said on the result too, with why
         if jid != GENERAL_EDITION:  # a job's answers, as one text file beside its documents
             try:
                 written += self.t.export_answers(jid)  # none when there are no questions
             except ValueError as exc:  # an answer still to fix: said on the result
                 self.problems.append({"step": "export", "why": str(exc)})
+            except PermissionError as exc:  # the Desktop again: the run still ends with what it made
+                if not documents.desktop_refused(exc):
+                    raise
+                self.problems.append({"step": "export", "why": "desktop_refused"})
         self.step("export", "done" if written else "failed", str(len(written)))
         return written
 

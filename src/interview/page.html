@@ -425,7 +425,10 @@ main.practicing #rank, main.practicing #cards { display: none; }
 .pr-chip.pr-kind { color: var(--k0); background: color-mix(in srgb, var(--k0) 14%, transparent); }
 .pr-topic { margin: 0 0 6px; font-size: 12.5px; color: var(--graphite); }
 .pr-question { margin: 0 0 6px; font-size: 19px; line-height: 1.45; font-weight: 650; letter-spacing: -0.01em; }
-.pr-ko summary { cursor: pointer; font-size: 12.5px; color: var(--graphite); }
+.pr-ko summary { cursor: pointer; font-size: 12.5px; color: var(--graphite); list-style: none; }   /* the mark is ours, the same in every browser */
+.pr-ko summary::-webkit-details-marker { display: none; }   /* a Safari that still draws its own apart */
+.pr-ko summary::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }   /* folded */
+.pr-ko[open] summary::before { margin-bottom: 3px; transform: rotate(45deg); }   /* open */
 .pr-ko p { margin: 4px 0 0; color: var(--ink-2); }
 .pr-ask textarea { display: block; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 2px; border: 1px solid var(--rule-2); background: var(--ask-fill); color: var(--ink);
   font: 400 14.5px/1.55 var(--sans); resize: vertical; }
@@ -542,6 +545,14 @@ const API = location.protocol.startsWith("http") ? "" : "http://127.0.0.1:" + ((
 
 // ---------- small helpers ----------
 const $ = (s) => document.querySelector(s);  // one element by selector
+// A key an input method is using (Korean, Japanese, Chinese): the Enter that ends a syllable, never the page's. Chrome and
+// Firefox send it inside the composition (isComposing); Safari ends the composition first and sends the key after it, with
+// the key code every browser gives a key its input method used (229): both are asked, as the panel does (core.js)
+const imeKey = (e) => e.isComposing || e.keyCode === 229;
+// The Latin letter of a shortcut (Ctrl+K), lower case: the letter the layout types, else the one printed where the key stands,
+// since a Korean layout names its own letter in e.key
+const letterKey = (e) => (/^[a-z]$/i.test(e.key) ? e.key : (/^Key([A-Z])$/.exec(e.code || "") || ["", e.key])[1]).toLowerCase();
+const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");  // an Apple keyboard: its Alt is ⌥
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));  // HTML-safe text
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));  // keep x within [a, b]
 const cat = (id) => (/^[A-Z]/.test(id || "") ? id[0] : "");  // the section letter an id starts with, for its hue
@@ -758,7 +769,7 @@ function inline(s) {  // highlight, bold, italic, inline code on escaped text, w
   h = h.replace(/`([^`]+)`/g, "<code>$1</code>");  // inline code
   h = h.replace(/==(.+?)==/g, '<mark class="hl">$1</mark>');  // the phrase to say, in yellow
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");  // bold
-  h = h.replace(/(^|[\s(“"'])\*(?!\s)(.+?)(?<!\s)\*(?=$|[\s).,!?;:”"'])/g, "$1<i>$2</i>");  // italic
+  h = h.replace(/(^|[\s(“"'])\*(?!\s)(.*?\S)\*(?=$|[\s).,!?;:”"'])/g, "$1<i>$2</i>");  // italic
   return h;
 }
 function joinLines(lines) {  // source lines are wrapped for the editor: run them on, except a quoted line, which keeps its own line
@@ -936,7 +947,7 @@ function scriptHtml(html) {  // script lines: ' // ' ends a thought (a new line)
   const whole = (t) => ["b", "i", "mark", "code", "span"].every((k) => (t.match(new RegExp(`<${k}[ >]`, "g")) || []).length === (t.match(new RegExp(`</${k}>`, "g")) || []).length);  // no tag left open
   let parts = /\s\/\/\s/.test(html) ? html.split(/\s+\/\/\s+/) : [html];  // the writer's own breaks between thoughts
   if (parts.length === 1 && html.replace(/<[^>]+>/g, "").length >= 80) {  // a long line without them: one sentence a line, as a script reads
-    const said = html.split(/(?<=[.?!](?:<\/[a-z]+>)*)\s+(?=\S)/);
+    const said = html.replace(/([.?!](?:<\/[a-z]+>)*)\s+(?=\S)/g, "$1\u0000").split("\u0000");  // cut after a sentence's end (a pattern that looks behind stops the whole script in Safari before 16.4)
     if (said.length > 1 && said.every(whole)) parts = said;  // never inside a highlight or a stressed run
   }
   if (parts.length === 1 && !/\s\/\s/.test(html)) return dir(html);  // a short line without marks stays prose
@@ -1242,6 +1253,7 @@ let lastEsc = 0;  // time of the previous Escape
 document.addEventListener("keydown", (e) => {
   const q = $("#q");
   if (mode === "practice" && document.activeElement !== q) {  // practice keeps its keys: typing goes into the answer box, not the search box
+    if (imeKey(e)) return;  // a syllable being put together in the answer
     if (e.key === "Escape" && !$("#engineAsk").hidden) { askEngine(false); e.preventDefault(); }  // Escape answers the switch's question: keep it
     else if (e.key === "Escape" && !$("#prefsPanel").hidden) { togglePrefs(false); e.preventDefault(); }  // Escape still closes the settings
     return;
@@ -1250,6 +1262,7 @@ document.addEventListener("keydown", (e) => {
     const v = { "1": "both", "2": "ko", "3": "en" }[e.code.replace("Digit", "")] || null;
     if (v) { setLang(v); e.preventDefault(); } return;
   }
+  if (document.activeElement === q && imeKey(e)) return;  // a syllable being put together in the box: its Enter, arrows and Escape are the input method's
   if (e.key === "Enter" && document.activeElement === q && current) {  // Enter: search now (after pasting a question)
     clearTimeout(tKey); clearTimeout(tDense); if (engine === "on") fetchDense(current); else show(); e.preventDefault(); return;
   }
@@ -1261,8 +1274,8 @@ document.addEventListener("keydown", (e) => {
     if (now - lastEsc < 600 || (!q.value && mode !== "group")) { goHome(); lastEsc = 0; } else { q.focus(); q.select(); lastEsc = now; }
     e.preventDefault(); return;
   }
-  if ((e.key === "/" && document.activeElement !== q) || (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) { q.focus(); q.select(); e.preventDefault(); return; }
-  const typed = e.key.length === 1 || e.key === "Process" || e.isComposing || e.keyCode === 229;  // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
+  if ((e.key === "/" && document.activeElement !== q) || (letterKey(e) === "k" && (e.ctrlKey || e.metaKey))) { q.focus(); q.select(); e.preventDefault(); return; }
+  const typed = e.key.length === 1 || e.key === "Process" || imeKey(e);  // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
   if (document.activeElement !== q && typed && e.key !== " " && !e.ctrlKey && !e.metaKey) { q.focus({ preventScroll: true }); q.select(); }  // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
 });
 $("#theme").addEventListener("click", () => {  // light, dark, then back to the OS setting
@@ -1282,7 +1295,10 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { me
   const th = ["light", "dark"].includes(q.get("theme")) ? q.get("theme") : store.get("theme", "");   // the panel's theme, else the one remembered
   if (th) document.documentElement.dataset.theme = th;
   if (history.state && history.state.view) history.replaceState(null, "");  // a reload starts at the contents
-  document.querySelectorAll(".seg button[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));  // remembered language
+  document.querySelectorAll(".seg button[data-lang]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.lang === lang);  // remembered language
+    if (MAC) b.title = b.title.replace("Alt+", "\u2325");  // its shortcut as a Mac's keyboard names it: ⌥1
+  });
   applyPrefs();  // remembered type size and column width
   show();  // table of contents
   if (DATA && DATA.model) health();  // check the similarity server, only when it has a model (keyword search needs no server)

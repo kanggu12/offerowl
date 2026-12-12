@@ -31,13 +31,11 @@ WINDOWS = [
     r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe",
     r"%LOCALAPPDATA%\Chromium\Application\chrome.exe",
 ]
-MACOS = [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "~/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-]
+# Both folders a Mac keeps apps in, the everyday releases before the early ones (the same browser, under a name of its own)
+MACOS = [f"{folder}/{name}.app/Contents/MacOS/{name}"
+         for names in (("Google Chrome", "Microsoft Edge", "Chromium"),
+                       ("Google Chrome Beta", "Google Chrome Dev", "Google Chrome Canary", "Microsoft Edge Beta", "Microsoft Edge Dev", "Microsoft Edge Canary"))
+         for folder in ("/Applications", "~/Applications") for name in names]
 LINUX_NAMES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable"]
 # Playwright keeps its browsers here unless PLAYWRIGHT_BROWSERS_PATH says otherwise.
 PLAYWRIGHT_DIRS = {"win32": r"%LOCALAPPDATA%\ms-playwright", "darwin": "~/Library/Caches/ms-playwright", "linux": "~/.cache/ms-playwright"}
@@ -50,6 +48,8 @@ PLAYWRIGHT_EXES = {
     "darwin": ["chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell",
                "chromium_headless_shell-*/chrome-headless-shell-mac-x64/chrome-headless-shell",
                "chromium_headless_shell-*/chrome-mac/headless_shell",
+               "chromium-*/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",  # today's full build (Playwright 1.60)
+               "chromium-*/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
                "chromium-*/chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
                "chromium-*/chrome-mac/Chromium.app/Contents/MacOS/Chromium"],
     "linux": ["chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell",

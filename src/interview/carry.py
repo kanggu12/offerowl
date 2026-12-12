@@ -24,6 +24,7 @@ import re  # scenes, ids and names
 from collections import Counter  # the lines each Korean spelling of a name stands on
 from pathlib import Path  # paths
 
+import intake  # src/intake.py: a kit's notes without macOS's own files
 from interview import corpus  # the reader that turns a file into items, as the kit reads it
 from interview.job import write_whole  # each file of the target kit written whole or not at all
 from interview.text import stem_ko  # a Korean word without its particle, as the search reads it
@@ -289,7 +290,7 @@ def kit_sources(iv: Path) -> list:
     kit = read_json(iv / "kit.json")
     if kit.get("sources") is not None:
         return [dict(s) for s in kit["sources"] if isinstance(s, dict) and s.get("file")]
-    return [{"file": f.name, "role": next((r for start, r in SCENE_ROLES if f.stem.lower().startswith(start)), "scenes")} for f in sorted(iv.glob("*.md"))]
+    return [{"file": f.name, "role": next((r for start, r in SCENE_ROLES if f.stem.lower().startswith(start)), "scenes")} for f in intake.notes(iv)]
 
 
 def read_json(path: Path, default=None):
@@ -502,12 +503,12 @@ def carry(src_iv: Path, dst_iv: Path, korean: bool = False, names=(), job_from: 
     if any(c.get("from") == source for c in dst_kit.get("carried") or []):  # carried from there already: a second run would only double it
         raise ValueError("already_carried")
     taken = ids_of(dst_iv)  # the target's own ids are never taken
-    own_letters = {m.group(1) for f in dst_iv.glob("*.md") for m in re.finditer(r"^## ([A-Z])\.", f.read_text(encoding="utf-8"), re.M)}   # the sections the target names itself
-    have = {title_key(x) for f in dst_iv.glob("*.md") for x in re.findall(r"^### [A-Z]\d+b?\.(.*)$", f.read_text(encoding="utf-8"), re.M)}   # the target's scene titles: one it holds is never carried again
+    own_letters = {m.group(1) for f in intake.notes(dst_iv) for m in re.finditer(r"^## ([A-Z])\.", f.read_text(encoding="utf-8"), re.M)}   # the sections the target names itself
+    have = {title_key(x) for f in intake.notes(dst_iv) for x in re.findall(r"^### [A-Z]\d+b?\.(.*)$", f.read_text(encoding="utf-8"), re.M)}   # the target's scene titles: one it holds is never carried again
     before = set(have)  # the titles it held before this carry: the report's "here already" counts each of these once
     if dst_kit.get("sources") is None:  # a kit that reads every file as scenes: its files named once, with their roles
         dst_kit["sources"] = [{"file": f.name, "role": next((r for s, r in SCENE_ROLES if f.stem.lower().startswith(s)), "scenes")}
-                              for f in sorted(dst_iv.glob("*.md"))] + [{"file": "@stories", "role": "reference"}]
+                              for f in intake.notes(dst_iv)] + [{"file": "@stories", "role": "reference"}]
     report = {"files": [], "moved": {}, "alts": 0, "left": [], "same": 0, "kept_aside": []}
     files = []  # the files to carry: their kit.json entry, their path, their text
     for s in kit_sources(src_iv):

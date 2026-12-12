@@ -58,7 +58,7 @@ def career_folder(root: pathlib.Path) -> pathlib.Path:
     (f / ".git" / "config.txt").write_text("not a career", encoding="utf-8")  # skipped with its folder
     (f / "node_modules" / "x" / "readme.md").write_text("a package", encoding="utf-8")  # skipped with its folder
     (f / "~$draft.docx").write_bytes(b"lock")  # an Office lock file: skipped
-    (f / "photo.heic").write_bytes(b"x")  # not a kind the readers know: skipped
+    (f / "photo.psd").write_bytes(b"x")  # not a kind the readers know: skipped
     return f
 
 
@@ -74,6 +74,18 @@ class Collect(unittest.TestCase):
         files, skipped = AP.collect([str(f), str(self.tmp / "nowhere")])  # it and a path that is not there
         self.assertEqual(["notes.md", "summary.txt"], sorted(p.name for p in files))  # the documents
         self.assertEqual([{"path": str(self.tmp / "nowhere"), "why": "not_found"}], skipped)  # the missing path is said
+
+    def test_a_folder_the_system_keeps_shut_is_told_from_an_empty_one(self):
+        d = self.tmp / "Documents"  # there, and not to be listed: macOS after "Don't Allow"
+        d.mkdir()
+        (d / "resume.txt").write_text("x", encoding="utf-8")
+        with mock.patch("os.scandir", side_effect=PermissionError(1, "Operation not permitted", str(d))):
+            files, skipped = AP.collect([str(d)])
+        self.assertEqual(([], [{"path": str(d), "why": "refused"}]), (files, skipped))
+        self.assertEqual("paths_refused", AP.nothing_there(skipped))  # what the panel's path box says
+        with mock.patch.object(pathlib.Path, "open", side_effect=PermissionError(1, "Operation not permitted", str(d / "resume.txt"))):
+            self.assertEqual([{"path": str(d / "resume.txt"), "why": "refused"}], AP.collect([str(d / "resume.txt")])[1])  # one file named
+        self.assertEqual("no_files_at_paths", AP.nothing_there(AP.collect([str(self.tmp / "nowhere")])[1]))
 
     def test_one_file_once_under_two_paths(self):
         f = career_folder(self.tmp)  # the folder
@@ -683,6 +695,27 @@ class Deliver(unittest.TestCase):
                 self.c.api.tasks.export("-general", "ko")
         self.assertEqual("copy_unreadable", str(cm.exception))
         self.assertEqual([], self.desk())  # the resume's copy, made first, went with it
+
+    def test_a_desktop_the_system_keeps_shut_is_said_in_words(self):
+        """macOS asks before an app uses the Desktop, and after a no every write there fails: "something went wrong, it is in the
+        log" left the person with nothing to do, and a run's result did not name it at all."""
+        from apps.api.routes import Router  # what the panel calls
+
+        copy = shutil.copyfile
+
+        def shut(src, dst, **kw):  # as the system answers then, there alone
+            if pathlib.Path(dst).parent.name != "Desktop":
+                return copy(src, dst, **kw)
+            raise PermissionError(1, "Operation not permitted", str(dst))
+        with mock.patch("shutil.copyfile", side_effect=shut), self.assertLogs("offerowl.api", "ERROR"):
+            status, said, _ = Router(self.c.api).handle("POST", "/api/v1/jobs/export", None, {"job": "-general", "lang": "ko"})
+            self.assertEqual((400, {"error": "bad_request", "what": "desktop_refused"}), (status, said))  # never the folder's path
+            run = AP.Run(self.c.api)
+            self.assertEqual([], run.export("-general", ["ko"]))  # the run goes on to its end
+        self.assertEqual([{"step": "export", "why": "desktop_refused", "lang": "ko"}, {"step": "export", "why": "0"}], run.problems)  # and no file written
+        kept = PermissionError(13, "Permission denied", str(self.tmp / "data" / "out" / "x.json"))  # Offerowl's own folder is another matter
+        self.assertFalse(AP.documents.desktop_refused(kept))
+        self.assertFalse(AP.documents.desktop_refused(PermissionError("origin")))  # and so is a rule of its own
 
     def test_a_pdf_changed_after_its_check_never_goes(self):
         write_pdf(self.ed / "resume.pdf", [[(72, 72, 12, "Someone else")]])  # replaced after the check

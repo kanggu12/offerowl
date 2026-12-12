@@ -181,13 +181,14 @@ function drawDepth() {                                                          
   const key = JSON.stringify([open, LANG, docLang(), rec && rec.at, rec && rec.none, rec && rec.stale, depthBusy(), agentOn(), sentAway(), tk.state, tk.error || null,   // what it shows: a typed answer never draws it again
     rec && (rec.units || []).map((u) => [u.id, u.changed, (u.findings || []).map((f) => [f.id, f.state])])]);
   if (host._key === key) return;                                                    // nothing new: the words being typed stay
+  if (open && composingIn(host)) return;                                            // a Korean syllable is being put together in an answer: drawn once it is done (app.js)
   host._key = key;
   if (!open) { fill(host); return; }                                                // closed: nothing at the edge
   const ed = edition(), name = job() ? [job().company, job().role].filter(Boolean).join(", ") : named() ? named().name : t("General edition");
   const inside = !!(document.activeElement && host.contains(document.activeElement));   // the keyboard in the sheet
   const keep = inside ? document.activeElement.dataset.key : null;                 // and on which key
   const panel = h("section", { id: "depthpanel", class: "depth-panel" + (host.querySelector("#depthpanel") ? " stay" : ""), role: "dialog", "aria-modal": "true",
-    "aria-label": t("Depth of each project"), onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); depthClose(); } else trapTab(e, e.currentTarget); } },
+    "aria-label": t("Depth of each project"), onkeydown: (e) => { if (imeKey(e)) return; if (e.key === "Escape") { e.stopPropagation(); depthClose(); } else trapTab(e, e.currentTarget); } },
     h("header", { class: "depth-head" }, icon("search"), h("b", { text: t("Depth of each project") }),
       h("span", { class: "depth-sub", text: `${name} · ${t(docLang() === "en" ? "English" : "Korean")}` }), h("span", { class: "grow" }),
       h("button", { class: "btn icon small", type: "button", "data-key": "depth-close", "aria-label": t("Close"), onclick: () => depthClose() }, icon("close"))),   // named, so a redraw finds it again

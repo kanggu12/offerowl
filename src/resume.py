@@ -22,9 +22,11 @@ import re  # make output names safe
 import shutil  # copy the example, look for docker
 import subprocess  # the container and the other scripts
 import sys  # arguments, and the module search path
+import tempfile  # LibreOffice's own profile, for one conversion
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 sys.path.insert(0, str(ROOT / "src"))  # sibling modules import the same way however this file was started
+import intake  # noqa: E402  src/intake.py: an output's name in one spelling
 import llm  # noqa: E402  settings and the language of messages (needs the line above)
 
 EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the example profile (a fictional person)
@@ -270,18 +272,22 @@ def rel(p: str) -> str:
     """The container mounts the repository at /work, so paths go over as repository-relative, written with / on every system
     (a staged profile names its logos with them, and Windows would write \\). A file outside the repository is copied into
     output/_inputs/ first: init creates a starter in any folder, and build must not refuse it for being outside the
-    repository. Moving files is not left to the user"""
+    repository. Moving files is not left to the user. A picture a phone stored on its side (the photo, a project's screen) is
+    copied upright: Word and LibreOffice do not read the note that says how to turn it, and printed a portrait lying down"""
     path = pathlib.Path(p).resolve()
-    try:
-        return path.relative_to(ROOT).as_posix()  # already inside the repository
-    except ValueError:
-        # A short hash of the full path keeps two files with the same name apart.
-        dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(path).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", path.name))
-        dst.parent.mkdir(parents=True, exist_ok=True)
+    upright = intake.upright(path.read_bytes()) if path.suffix.lower() in (".jpg", ".jpeg", ".png") and path.is_file() else None  # the picture turned; None when it stands already
+    if path.is_relative_to(ROOT) and not upright:  # already inside the repository
+        return path.relative_to(ROOT).as_posix()
+    # A short hash of the full path keeps two files with the same name apart.
+    dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(path).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", path.name))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if upright:  # the person's own file stays as it is
+        dst.write_bytes(upright)
+    else:
         shutil.copy(path, dst)
-        if path.suffix == ".json":  # a profile names its logo pictures by path: they go where the container sees them too
-            stage_logos(path, dst)
-        return dst.relative_to(ROOT).as_posix()
+    if path.suffix == ".json":  # a profile names its logo pictures by path: they go where the container sees them too
+        stage_logos(path, dst)
+    return dst.relative_to(ROOT).as_posix()
 
 
 def figure_pictures(v, fn=None) -> list:
@@ -353,7 +359,7 @@ def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
 def out_name(profile: str, cfg: dict, suffix: str = "") -> str:
     """Name of the outputs: letters, digits, Hangul, - and _ only. Path and shell characters are replaced so that nothing is
     written outside output/ and no command can slip in (the server applies the same rule)"""
-    return re.sub(r"[^\w가-힣-]", "_", cfg.get("out") or pathlib.Path(profile).stem)[:60] + suffix
+    return re.sub(r"[^\w가-힣-]", "_", intake.nfc(cfg.get("out") or pathlib.Path(profile).stem))[:60] + suffix  # composed: a PDF named on a Mac is sent to people on Windows, which shows 이력서 letter by letter otherwise
 
 
 def load_cfg(cfg: str | None) -> dict:
@@ -422,6 +428,56 @@ def build(profile: str, cfg: str | None = None, env: dict | None = None) -> path
     return pdf
 
 
+def soffice_path() -> str | None:
+    """This PC's own LibreOffice: on PATH, else where its installer puts it on Windows and macOS (neither adds it to PATH)."""
+    found = shutil.which("soffice") or shutil.which("libreoffice")  # Linux packages, or a PATH the person set
+    if found:  # on PATH
+        return found
+    for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):  # Windows: both program folders
+        if base and (pathlib.Path(base) / "LibreOffice" / "program" / "soffice.exe").is_file():  # its installer's place
+            return str(pathlib.Path(base) / "LibreOffice" / "program" / "soffice.exe")
+    for base in (pathlib.Path("/"), pathlib.Path.home()):  # macOS: dragged into Applications, or into the person's own where they may not write to the first
+        mac = base / "Applications" / "LibreOffice.app" / "Contents" / "MacOS" / "soffice"
+        if mac.is_file():
+            return str(mac)
+    return None  # none here
+
+
+# Where a Mac keeps its fonts: the system's, the ones added for everyone and for the person, the ones macOS fetched when a
+# document asked for them, and those Microsoft's programs carry inside (a Word file made on Windows names 맑은 고딕)
+MAC_FONTS = ("/System/Library/Fonts", "/Library/Fonts", "~/Library/Fonts", "/System/Library/AssetsV2/com_apple_MobileAsset_Font7",
+             "/System/Library/AssetsV2/com_apple_MobileAsset_Font8", "/Applications/Microsoft Word.app/Contents/Resources/DFonts",
+             "/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts")
+
+MAC_SERIF = ("바탕", "Batang", "바탕체", "BatangChe", "궁서", "Gungsuh", "함초롬바탕", "HCR Batang", "Noto Serif KR")  # Korean faces with serifs, which a Mac stands in for with its own
+
+def office_env(work: pathlib.Path) -> dict | None:
+    """The environment this PC's LibreOffice runs in without a window; None for this process's own. On a Mac, LibreOffice 26.8
+    looks for fonts through a fontconfig of its own there, which knows none of the Mac's folders: every Korean letter of a
+    Word file was left out of its PDF, and nothing said so. The folders are named to it here, in a file beside its profile.
+    An older LibreOffice asks macOS itself and never reads the file."""
+    if sys.platform != "darwin":
+        return None
+    from xml.sax.saxutils import escape  # a home folder's name may hold an ampersand
+    dirs = [ROOT / "fonts", *(pathlib.Path(d).expanduser() for d in MAC_FONTS)]  # Pretendard first: a Word file Offerowl made names it
+    cache = pathlib.Path(tempfile.gettempdir()) / "offerowl-fontcache"  # kept between conversions: reading a Mac's fonts takes a while
+    conf = work / "fonts.conf"
+    work.mkdir(parents=True, exist_ok=True)
+    conf.write_text('<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n'
+                    + "".join(f"  <dir>{escape(str(d))}</dir>\n" for d in dirs if d.is_dir())
+                    + f"  <cachedir>{escape(str(cache))}</cachedir>\n"
+                    # a face this Mac does not have, or one with no Korean: the Mac's own Korean faces, or each letter came in
+                    # whichever of its fonts was found first (a Japanese one, a Chinese one) in the same line
+                    + "".join(f'  <match target="pattern"><test name="family"><string>{f}</string></test><edit name="family" mode="assign" binding="strong">'
+                              '<string>AppleMyungjo</string></edit></match>\n' for f in MAC_SERIF)
+                    + '  <match target="pattern"><edit name="family" mode="append" binding="strong"><string>Apple SD Gothic Neo</string></edit></match>\n'
+                    + "</fontconfig>\n", encoding="utf-8")
+    return {**os.environ, "FONTCONFIG_FILE": str(conf)}
+
+
+OWN_DOCX_S = 180  # seconds LibreOffice may take for a person's Word file before it is stopped
+
+
 def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
     """A Word file the person made, as a PDF: LibreOffice in the renderer's toolchain (the container, or this PC's). The
     output goes to output/ under the staged file's name; the old one is removed first."""
@@ -429,11 +485,15 @@ def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
     out = ROOT / "output" / (pathlib.Path(src).stem + ".pdf")  # where LibreOffice writes it
     out.unlink(missing_ok=True)  # an old file must not pass for a new one
     if local():  # the PC's own LibreOffice
-        soffice = shutil.which("soffice") or shutil.which("libreoffice")  # its command
+        soffice = soffice_path()  # its command, on PATH or where its installer put it
         if not soffice:
-            raise SystemExit(t("build_failed") + "\nLibreOffice")
-        r = subprocess.run([soffice, "--headless", "--convert-to", PDF_EXPORT, "--outdir", str(ROOT / "output"), str(ROOT / src)], cwd=ROOT,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+            raise SystemExit(t("build_failed") + "\nError: no LibreOffice")  # the panel says what to do
+        with tempfile.TemporaryDirectory(prefix="offerowl-lo-", ignore_cleanup_errors=True) as lo:  # a profile of its own: one that is open on the desktop takes the file over and nothing is written
+            try:
+                r = subprocess.run([soffice, f"-env:UserInstallation={pathlib.Path(lo).as_uri()}", "--headless", "--convert-to", PDF_EXPORT, "--outdir", str(ROOT / "output"), str(ROOT / src)],
+                                   cwd=ROOT, env=office_env(pathlib.Path(lo)), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=OWN_DOCX_S)
+            except subprocess.TimeoutExpired as exc:  # hung on the file: the build ends, and says so
+                raise SystemExit(t("build_failed") + "\nError: Timeout, LibreOffice") from exc
     else:
         r = sh(["bash", "-c", FONTS + 'soffice --headless --convert-to "$2" --outdir output "$1" >/dev/null', "_", src, PDF_EXPORT])  # in the container
     if r.returncode != 0 or not out.exists():

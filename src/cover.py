@@ -41,6 +41,7 @@ import sys  # exit codes
 
 import draft as D  # pick() for {ko, en} fields
 import factcheck as F  # number, name and organisation primitives
+import intake  # src/intake.py: a posting's words in one spelling
 import llm  # the one backend
 import wordpacks  # src/wordpacks.py: the word lists of every field, kept as data in src/words
 import pdftools  # the text, size and line boxes of a finished PDF, with poppler or PDFium
@@ -1542,7 +1543,7 @@ def resume_source(spec: str | None, profile: dict, lang: str) -> tuple[list[str]
             return [ln.strip() for ln in out.splitlines() if ln.strip()], str(p)  # blank lines go; the path says where the lines came from
         if p.suffix.lower() == ".json":  # a profile file stands for its own resume text
             return resume_lines(read_json(p, "profile"), lang), str(p)  # read_json stops with a message when the file is not JSON
-        return [ln.strip() for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()], str(p)  # any other file is read as plain text
+        return [ln.strip() for ln in intake.nfc(p.read_text(encoding="utf-8")).splitlines() if ln.strip()], str(p)  # any other file is read as plain text
     return resume_lines(profile, lang), t("r_repeat_src")  # no file given: the profile's resume-bound text stands in
 
 
@@ -2229,7 +2230,7 @@ def default_dir(posting: pathlib.Path) -> pathlib.Path:
 
 def cmd_plan(a) -> int:  # the plan command: posting to plan.json
     prof, post = read_json(a.profile, "profile"), pathlib.Path(a.posting)  # the profile is loaded now; the posting is read as text below
-    pl = plan(prof, post.read_text(encoding="utf-8"), lang=a.lang, company=a.company, role=a.role, backend=a.backend,  # options pass through as given; None lets plan() decide
+    pl = plan(prof, intake.nfc(post.read_text(encoding="utf-8")), lang=a.lang, company=a.company, role=a.role, backend=a.backend,  # options pass through as given; None lets plan() decide
               allow=a.allow, motivation=not a.no_motivation)  # the flag is negative on the command line and positive in plan()
     out = pathlib.Path(a.out) if a.out else default_dir(post) / "plan.json"  # without -o the plan goes next to the posting's cover files
     pl["style"] = a.style or "default"  # remember the style, so draft and check use the same rules without being told again

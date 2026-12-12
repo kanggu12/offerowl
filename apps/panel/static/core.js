@@ -27,6 +27,32 @@ function fill(el, ...kids) {                                                    
   el.replaceChildren(...kids.flat(3).filter((k) => k !== null && k !== undefined && k !== false && k !== ""));  // null would become the text "null"
   return el;                                                                        // lets callers return fill() in one expression
 }
+// A key an input method is using (Korean, Japanese, Chinese): the Enter that ends a syllable, the Escape that takes a word
+// back. It is never the page's: an Enter acted on here sends or closes with the last syllable half typed. Chrome and Firefox
+// send such a key inside the composition (isComposing). Safari ends the composition first and sends the key after it, no
+// longer composing, with the key code every browser gives a key its input method used (229): both are asked
+const imeKey = (e) => e.isComposing || e.keyCode === 229;
+// The Latin letter of a shortcut (Ctrl+K, Cmd+Z), lower case: the letter the layout types, else the one printed where the key
+// stands, since a Korean or Cyrillic layout names its own letter in e.key
+const letterKey = (e) => (/^[a-z]$/i.test(e.key) ? e.key : (/^Key([A-Z])$/.exec(e.code || "") || ["", e.key])[1]).toLowerCase();
+// The digit of a shortcut (Alt+1): what the key types, else the one printed on it, since a Mac's Option types another
+// character with it ("¡" for Option+1). Not with Ctrl down: that pair is how Windows sends AltGr, which types characters
+const digitKey = (e) => (/^\d$/.test(e.key) ? e.key : e.ctrlKey ? "" : (/^Digit(\d)$/.exec(e.code || "") || ["", ""])[1]);
+const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");   // an Apple keyboard
+const GROWS = window.CSS && CSS.supports("field-sizing", "content");                // the browser itself keeps a box as tall as its words (Safari from 26.2)
+function growBoxes(root) {                                                          // the same where it does not: a long request was typed into a box two lines high, with no handle to pull
+  if (GROWS || !root) return;
+  const y = window.scrollY;                                                         // a page read at its foot moves while a box is measured
+  for (const b of root.querySelectorAll(".ask-input textarea, .field textarea.short")) {   // the boxes skin.css gives field-sizing
+    b.style.height = "0";                                                           // measured from its least height, so it shrinks again too
+    const tall = b.scrollHeight + b.offsetHeight - b.clientHeight;                  // its words and its borders
+    b.style.height = b.offsetHeight ? `${tall}px` : "";                             // the stylesheet's least and most still hold; a box not shown keeps its own
+  }
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });   // back where it was
+}
+addEventListener("input", (e) => { if (e.target.matches && e.target.matches("textarea")) growBoxes(e.target.parentElement); });   // as it is typed
+addEventListener("resize", () => growBoxes(document));                              // the words wrap anew
+const keyName = (mod, key) => (MAC ? { Ctrl: "\u2318", Alt: "\u2325" }[mod] + key : `${mod}+${key}`);   // a shortcut as this keyboard names it: ⌘K and ⌥1 on a Mac, Ctrl+K and Alt+1 elsewhere
 const SVGNS = "http://www.w3.org/2000/svg";                                         // icons are SVG
 function icon(name, w) {                                                            // a line icon in Sidenote's hand: a 24 grid, round ends, the text's colour
   const s = document.createElementNS(SVGNS, "svg");                                 // the svg
@@ -230,6 +256,7 @@ async function saveNext(el, jid) {
 // panel's other windows keep theirs, and the server's choice stays the plain panel's. It lasts until an application is
 // chosen in this window (api above) or that one is gone
 function ownJob(st) {                                                               // a state with this window's own application in view
+  if (st && st.system) ON_MAC = st.system === "mac";                               // the computer Offerowl runs on: its words say "this Mac" there
   if (!st || !UI.ownJob) return st;                                                 // a plain window: the server's choice
   if (!(st.jobs || []).some((j) => j.id === UI.ownJob)) { UI.ownJob = null; return st; }   // removed meanwhile: the server's choice again (the note says it went)
   if (st.job !== UI.ownJob && S && S.job === UI.ownJob) st.english = S.english;    // a write's state is the server's view: its translation flag as the last poll gave it for this one
@@ -241,12 +268,15 @@ async function refresh() {                                                      
   // the tag is sent only while S is still the state it came with: a write, or another read, that put a newer S in place
   // asks for the whole state again, or a 304 could keep that S beside a server that went back to the tagged one
   const tag = stateTag.of === S && S ? stateTag.tag : "";                           // "" asks for the whole state
+  const asked = S;                                                                  // the state this question goes out from
   try {
     const r = await fetch("/api/v1/state" + (UI.ownJob ? "?job=" + enc(UI.ownJob) : ""), { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {} });  // no-store: the tag is ours, not the browser cache's; a window on its own application asks for the state as it sees it
     setOffline(false);                                                              // any answer at all means the server is back
     if (r.ok) {                                                                     // a new state (a 304 is not ok: nothing changed, nothing to draw)
+      const came = await r.json();                                                  // unpacked by the browser when it came compressed
+      if (S !== asked) return refresh();                                            // a write was answered meanwhile, and this may be the state from before it (the guide just closed opened again): asked anew
       const before = S;                                                             // the state drawn until now
-      S = ownJob(await r.json());                                                   // unpacked by the browser when it came compressed
+      S = ownJob(came);
       stateTag = { tag: r.headers.get("ETag") || "", of: S };                       // for the next poll
       render();                                                                     // drawn
       noteEnded(before, S);                                                         // long work that ended out of sight says so
@@ -391,7 +421,8 @@ function errorInfo(code, ctx = {}) {                                            
     engine_not_ready: { msg: t("The typesetting tools are not installed yet."), fix: t("Install them"), go: () => act("/api/v1/engine/setup", {}) },
     renderer_missing: { msg: (S.engine_needs || []).length ? t("Making PDFs needs Docker on this PC. Without it they need: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) })
       : t("Making PDFs needs Docker on this PC for now. The live canvas shows the same document."), fix: t("Get Docker"), href: "https://docs.docker.com/get-docker/" },
-    browser_missing: { msg: t("Making PDFs on this PC needs: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) }), fix: t("Check again"), go: () => refresh() },   // Windows: no Docker path
+    browser_missing: { msg: t("Making PDFs on this PC needs: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) }),   // Windows and the desktop app: no Docker path
+      ...((S.engine_needs || []).includes("browser") ? { fix: t("Get Chrome"), href: "https://www.google.com/chrome/" } : { fix: t("Check again"), go: () => refresh() }) },   // a Mac comes with Safari alone
     locked: { msg: t("This sentence is locked. Unlock it to change it."), fix: null },
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },
@@ -406,7 +437,8 @@ function errorInfo(code, ctx = {}) {                                            
 }
 // A failed build's reason in the person's words, for the causes a PC is known to give; the engine's own line stays on the
 // band's hover (the band read "서류를 만들지 못했습니다. Cannot find module 'docx'", English after the Korean sentence)
-const BUILD_CAUSES = [[/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
+const BUILD_CAUSES = [[/no LibreOffice/, "A Word file of your own needs LibreOffice on this PC. Install it, or bring the file in as a PDF."],
+  [/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
   [/Failed to launch|browser process|Target closed|Protocol error|Navigation failed/i, "The browser that typesets the PDFs stopped."],
   [/timed? ?out|Timeout|ETIMEDOUT/i, "Typesetting took too long and was stopped."],
   [/heap out of memory|ENOMEM|Allocation failed/i, "This PC ran out of memory while typesetting."],
@@ -424,6 +456,13 @@ function refusedWords(why) {                                                    
     ppt_unopened: t("PowerPoint file not exported: PowerPoint did not open it."), pptx_unmade: t("PowerPoint file not exported: it could not be made from the PDF.") };
   return W[code] || "";                                                             // another code: nothing to add
 }
+function shutWords(code) {                                                          // a folder this PC's system did not let Offerowl use: which, and where to allow it
+  const read = code === "paths_refused";                                            // what the person pointed at, else the Desktop
+  if (MAC) return read ? t("macOS did not let Offerowl read what is there. Allow it in System Settings, Privacy & Security, Files & Folders, or drop the files here.")
+    : t("macOS did not let Offerowl use the Desktop, so nothing was saved there. Allow it in System Settings, Privacy & Security, Files & Folders, then try again.");
+  return read ? t("This PC did not let Offerowl read what is there. Allow reading it, or drop the files here.")
+    : t("This PC did not let Offerowl use the Desktop, so nothing was saved there. Allow writing to that folder, then try again.");
+}
 function errorText(e) {                                                             // a refused request as one sentence
   const what = (e.info && e.info.what) || e.message || "";                          // the server's own word
   if (/^unsupported:(\d+)/.test(what)) return tn(what.split(":")[1], "{n} sentence has no evidence. Fix it before exporting.", "{n} sentences have no evidence. Fix them before exporting.");
@@ -434,6 +473,7 @@ function errorText(e) {                                                         
   if (what === "parity_unchecked") return t("The two languages' editions could not be compared, so nothing was exported. Make the PDFs again.");   // a check that did not run is never taken for passed
   if (/^blind_pattern:\w+:\d+$/.test(what)) { const [, list, n] = what.split(":"); return t("Pattern {n} of {list} in that table cannot be used. Fix it and pick the file again.", { n, list }); }   // the first pattern Python or JavaScript would read otherwise
   if (what === "busy" && e.status === 503) return t("Offerowl is answering many requests at once. Try again in a moment.");   // every slot still taken after two tries (src/ownport.py)
+  if (what === "desktop_refused" || what === "paths_refused") return shutWords(what);   // the system's own refusal
   const words = {
     posting: t("Paste the whole posting: it is too short to read."), bad_link: t("That link cannot be read. Paste the posting's text instead."),
     unreachable: t("The page did not answer. Paste the posting's text instead."), not_text: t("That link is not a web page. Paste the posting's text instead."),
@@ -486,6 +526,7 @@ function errorText(e) {                                                         
     scenes_kind: t("That file is not .md or .txt."),   // 0.16.2: scenes come as the kit's markdown or plain text
     scenes_many: t("That file holds more than 1,000 scenes."), scene_long: t("That file has a scene longer than 50,000 characters."),   // 0.16.5: what one file of scenes holds
     no_files_at_paths: t("Nothing readable was found at those paths."),
+    paths_in_icloud: t("Those files are in iCloud and not on this Mac yet. Download them in the Finder, then try again."),
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing
     agent_off: t("Requests need an AI agent, switched on and signed in."),          // the command bar's refusals (ask.js askNeed): no agent's name stands for all of them
@@ -505,6 +546,8 @@ function errorText(e) {                                                         
     // 0.17.0: a posting or an offer letter brought in as a file, the offer's terms and the mails (apps/api/services/applications)
     file_kind: t("Use a picture, a PDF, or a Word, HWP or HWPX file."),
     file_empty: t("That file has no text Offerowl can read. Paste its text instead."),
+    heic: t("Only a Mac reads a HEIC picture. Save it as JPEG or PNG, then add that."),   // an iPhone's picture, where the system has no converter of its own (src/intake.py)
+    heic_unreadable: t("This Mac could not read that HEIC picture. Save it as JPEG or PNG, then add that."),
     hwp_office: t("Reading an HWP file needs LibreOffice on this PC. Save it as HWPX or PDF, or paste its text."),
     hwp_unreadable: t("LibreOffice could not read that HWP file. Save it as HWPX or PDF, or paste its text."),
     offer: t("Those terms could not be kept. Open the application again."),
@@ -756,14 +799,20 @@ function flashSaved() {                                                         
   flashSaved.tm = setTimeout(() => el.classList.remove("show"), 1600);              // faded
 }
 function pill(cls, text) { return h("span", { class: "pill " + cls, text }); }      // a lamp and a word
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 function sheetKeys(box) {                                                           // the keys of an open sheet a keyboard can reach, in order
-  return box ? [...box.querySelectorAll(FOCUSABLE)].filter((k) => k.getClientRects().length && getComputedStyle(k).visibility !== "hidden") : [];
+  return box ? [...box.querySelectorAll(FOCUSABLE)].filter((k) => k.tabIndex >= 0 && k.getClientRects().length && getComputedStyle(k).visibility !== "hidden"
+    && !(k.matches("summary") ? k.parentElement.parentElement : k).closest("details:not([open])")) : [];   // what is folded away takes no key, its line does
 }
 function trapTab(e, box) {                                                          // Tab and Shift+Tab go round inside an open sheet: the page behind it is dimmed and out of reach
-  if (e.key !== "Tab" || !box) return;
+  if (e.key !== "Tab" || !box || e.ctrlKey || e.metaKey) return;                    // Ctrl+Tab is the browser's own
   const ks = sheetKeys(box); if (!ks.length) return;                                // nothing to go round
   const i = ks.indexOf(document.activeElement);                                     // where the keyboard is (-1: outside the sheet)
+  if (MAC) {                                                                        // a Mac's browsers may give Tab to the text boxes alone (Safari as it comes): from a sheet's key the next box was one behind the sheet. Each key in turn, here
+    const k = ks[(i + (e.shiftKey ? ks.length - (i < 0 ? 0 : 1) : 1)) % ks.length];
+    e.preventDefault(); k.focus(); if (k.matches("input") && k.select) k.select();  // a box is entered with its words selected, as Tab does
+    return;
+  }
   if (e.shiftKey && i <= 0) { e.preventDefault(); ks[ks.length - 1].focus(); }      // back from the first: the last
   else if (!e.shiftKey && (i === -1 || i === ks.length - 1)) { e.preventDefault(); ks[0].focus(); }   // on from the last, or from outside: the first
 }
@@ -890,7 +939,7 @@ function jobName(j) {
 const jobNameOf = (id, fallback = "") => jobName((S.jobs || []).find((j) => j.id === id)) || fallback;   // by its id, as a row from the server carries it
 // a file name that may wrap at its own joins (Resume_Alex_Doe.pdf breaks after an underscore, never before its last letter):
 // the text with a break chance after each _ - and before the extension's dot; a part longer than a line still wraps anywhere
-const fileWords = (name) => String(name || "").split(/(?<=[_-])|(?=\.[^.]+$)/).flatMap((part, i) => (i ? [h("wbr"), part] : [part]));
+const fileWords = (name) => String(name || "").replace(/[_-]|\.(?=[^.]+$)/g, (c) => (c === "." ? "\u0000." : c + "\u0000")).split(/\u0000+/).filter(Boolean).flatMap((part, i) => (i ? [h("wbr"), part] : [part]));
 // a row that slides sideways says which way more of it lies: its edge fades on that side, so a word cut at the edge reads
 // as the row going on, not as a word cut short
 function fadeRow(row) { requestAnimationFrame(() => edgeFade(row)); return row; }   // a row made now that may slide sideways: its fades follow it from the start (edgeFade watches its size)

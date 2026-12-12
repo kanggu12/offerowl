@@ -21,6 +21,7 @@ import json  # style packs
 import pathlib  # paths
 import re  # the rules
 
+import intake  # src/intake.py: a kit's notes without macOS's own files
 from interview import corpus, i18n, lang  # items; messages; the kit's languages and labels
 from interview.job import Job, read_text  # base folders; material text
 
@@ -240,7 +241,7 @@ class Pool:  # one per run
                 continue  # the current text of this file is not used
             parts.append(read_text(f))  # other materials as they are now
         if base:  # files that exist only in the earlier copy still ground facts
-            for old in sorted(base.glob("*.md")):  # sorted so the pool text is the same on every run
+            for old in intake.notes(base):  # sorted so the pool text is the same on every run
                 if not (job.interview / old.name).is_file():  # files already read above are skipped
                     parts.append(read_text(old))  # a file removed or renamed since then
         self.text = "\n".join(parts)  # everything that grounds facts

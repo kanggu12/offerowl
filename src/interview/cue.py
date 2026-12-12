@@ -124,6 +124,10 @@ body { margin: 0; padding: 18px; color: var(--ink); font: 400 10.5pt/1.5 "Preten
 .bar button:hover { background: #f5f5f5; border-color: rgba(0, 0, 0, .32); }
 .sheet { max-width: 210mm; margin: 0 auto; column-count: 2; column-gap: 6mm; }
 .cue { break-inside: avoid; margin: 0 0 6mm; padding: 4mm 4.5mm 3.5mm; background: #fff; border: 1px dashed var(--rule); border-radius: 2px; }
+.slot { break-inside: avoid; }   /* a card with the room under it */
+/* Safari (the one engine that knows this property) gives what is left of a margin at the foot of a column to the head of the
+   next, and its first card stood lower than the first column's: the room is the slot's own there, and goes with its card */
+@supports (hanging-punctuation: first) { .slot { padding-bottom: 6mm; } .cue { margin-bottom: 0; } }
 .cue h2 { display: flex; gap: 6px; align-items: baseline; margin: 0 0 1.5mm; padding-bottom: 1.5mm; border-bottom: 1.5px solid var(--rule); font-size: 10.5pt; line-height: 1.35; font-weight: 720; }
 .cue h2 .id { flex: none; padding: 0 5px; border-radius: 2px; font-size: 9pt; color: var(--chip); background: rgba(24, 24, 27, .07); }
 .cue h2 .ko { display: block; font-size: 8pt; font-weight: 500; color: var(--off); }
@@ -170,8 +174,8 @@ def page(job, ids=None, sections=None, roles=("scenes",), lang=None):
                 rows.append(f'<p class="q" data-who="{html.escape(labels.get("면접관", "면접관"))}">{line_html(unref(en))}</p>')
             else:  # my line: the main text, with the translation small under it
                 rows.append(f'<p class="a">{line_html(unref(en))}</p>' + (f'<p class="tr">{line_html(unref(ko))}</p>' if ko else ""))
-        body.append(f'<article class="cue" data-id="{html.escape(it["id"])}"><h2><span class="id">{html.escape(it["id"])}</span>'
-                    f'<span>{title}{f"<span class=ko>{sub}</span>" if sub else ""}</span></h2>{"".join(rows)}</article>')
+        body.append(f'<div class="slot"><article class="cue" data-id="{html.escape(it["id"])}"><h2><span class="id">{html.escape(it["id"])}</span>'
+                    f'<span>{title}{f"<span class=ko>{sub}</span>" if sub else ""}</span></h2>{"".join(rows)}</article></div>')
     count = strings["cue_count"].format(n=len(cards))  # how many cards the page holds
     sheet = f'<main class="sheet">{"".join(body)}</main>' if body else f'<p class="empty">{html.escape(strings["cue_empty"])}</p>'  # the cards, or why there are none
     return (f'<!doctype html><html lang="{strings["lang"]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'

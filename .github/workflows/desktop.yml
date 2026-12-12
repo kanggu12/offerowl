@@ -95,6 +95,13 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y poppler-utils
           python tests/desktop/e2e.py --app dist/offerowl --out e2e-out
+      # The same on both Macs, from the app as its zip unpacks; its signature still holds after, so nothing was written into it.
+      - name: The macOS app, end to end
+        if: runner.os == 'macOS'
+        run: |
+          mkdir unpacked && ditto -x -k dist/offerowl-*-macos-*.zip unpacked
+          python tests/desktop/e2e.py --app unpacked/Offerowl.app --out e2e-out
+          codesign --verify --deep --strict unpacked/Offerowl.app
       - uses: actions/upload-artifact@v7
         with:
           name: offerowl-app-${{ runner.os }}-${{ runner.arch }}

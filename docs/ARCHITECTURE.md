@@ -49,9 +49,12 @@ git's two settings (`.gitignore`, `.gitattributes`).
   <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="assets/diagram-sentence-light.svg">
 </picture>
 
-1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through Windows' own OCR or Tesseract; `apps/api/core/workspace.py` opens zip files and LinkedIn's data export into them) and asks the backend for fact
+1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through the OCR of Windows (`apps/api/winocr.ps1`) or of macOS (`apps/api/macocr.js`), or Tesseract; `apps/api/core/workspace.py` opens zip files and LinkedIn's data export into them) and asks the backend for fact
    candidates, each with a quote. A candidate whose quote is not in the source is dropped. A person keeps, edits or drops
    the rest, and only kept facts reach the profile.
+   Every word and file name that comes in is first put in one spelling (`src/intake.py`): macOS writes a Korean syllable as
+   its letters, one after the other, and no pattern or quote would match it. The gateway does it for every request, the
+   readers for the text inside a file; a path that is opened stays as the disk gave it.
 2. **Draft.** `src/write_resume.py`, `src/cover.py`, `src/interview/draft.py` and `src/figure_draft.py` ask for typed JSON
    whose sentences cite evidence ids. A model never sees more than a step needs, and every call goes through `src/llm.py`.
    The panel keeps a resume draft with its job (`apps/api/services/documents/drafts.py`): the draft owns the sentences it wrote, and names, dates and skills
@@ -258,6 +261,9 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
   (`/api/v1/jobs/<id>`, `/fit`, `/materials/<m>`) refuses it with 400 and `what` `job`, as every write does, while a
   page or a file (`/kit/<id>/...`, a material's file) answers 404, as a browser expects of an address that is not there.
   A person opening `/kit` or `/kit/` (no application named) lands in the panel itself.
+- A folder of the person's own that the system keeps shut (macOS asks before an app uses the Desktop, Documents or
+  Downloads, and remembers a no) is a 400 with `what`: `desktop_refused` when a file could not go to the Desktop,
+  `paths_refused` when nothing could be read at the paths typed.
 - A bug answers 500 `{"error": "unexpected"}`. Its trace goes to the log, never to the answer.
 - Long work runs as a task. The write answers at once with `"started"`, and `state.tasks[<key>]` follows it:
   `{state: running | done | error, step, result, error: {code}}`.
@@ -296,6 +302,9 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
   address for the check and another for the connection; through a proxy of the person's settings (`HTTP_PROXY`,
   `HTTPS_PROXY`) the name is checked first and the proxy resolves it. Every redirect is checked the same way. One time
   limit covers the whole fetch, the size is capped, and only the page's text is kept.
+- An https connection that leaves this PC is checked against Python's certificates, and against the system's own where Python
+  finds none (`src/tls.py`): the desktop app carries a Python whose certificates' place is absent on most Macs. There the
+  authorities of macOS's own keychain are added, since its certificate file leaves some of them out.
 - The panel's page loads nothing from elsewhere and frames no address at all: its policy allows its own scripts and
   styles, pictures from itself or written into the page (`data:`), media from itself and from `blob:` (a practice answer
   played back from its recording, which never leaves the page except to the kit's transcriber), no frame source
@@ -350,7 +359,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 
 | Path | Answer |
 |---|---|
-| `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
+| `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1, "version": "<the release>"}`, and `app_pid`, the desktop app's process, when the app started this server |
 | `/api/v1/state` | Everything the panel draws: Offerowl's `version`, settings, the agent card and the day's calls (`agent_calls`), materials, the facts' counts and a stamp of their rows (`facts: {counts, rev}`; the rows themselves are `/api/v1/facts`), details, problems, jobs with their fit summary (`fit: {score, counts, gaps}`, `null` while a start or a change of the profile still makes it) and editions (and `own_info`: the day of the job's own edition, the edition it was started from, the facts rewritten and sentences locked in it, the files brought in for it; null when it has none), the job in view, tasks, the finished runs (`runs`), undo (`undo`: the next step's label, `undo_id`: its name, `history`: how many steps), what the Trash holds by kind (`removed: {sources, photo, jobs, editions, materials, all}`), due reminders, where the first run stands (`onboarding: {done, step, started}`, see `/api/v1/onboarding`), whether PDFs can be made here (`engine`, with what the browser lacks in `engine_needs`) and the renderer in use (`renderer`: `html` or `container`), and the names of the portfolio copies kept on the Desktop (`desk: {kept}`). It carries an `ETag`: a request with that tag in `If-None-Match` gets `304` with no body while nothing changed, and a client that sends `Accept-Encoding: gzip` gets it compressed. Polls that come while one state is made share it, and a poll within a second of the last state made gets that state while nothing was written and no task runs or changed |
 | `/api/v1/agent?refresh=1` | The agent card, read again |
 | `/api/v1/blind` | `{table, own, counts, stamp}`: the blind edition's table as kept (your own, else the shipped one), whether it is yours, how many patterns `mask`, `mask_whole` and `leak` hold, and a short hash of yours (an edition made with another table is stale). The state carries the same summary as `blind` |
@@ -391,7 +400,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 | `/api/v1/examples?lang=ko` | `{people: [{id, name, name_en, lang, langs, about}], closest}`: the fictional people "Try an example" offers ([examples/people.json](../examples/people.json)), the closest to the editions the person makes first (the setting `langs`, else the page's `lang`): those who write in one of those languages, then those with a profile in each of them. `lang` is the language they write in, `langs` the languages they have a profile in, `about` one line on who they are in the page's language; `closest` is the first |
 | `/api/v1/removed` | The Trash (apps/api/services/library/removed.py): `{rows, asides}`. `rows` is everything removed, newest first: `{id, kind, name, at, size, note, owner, restore, delete}`, with `kind` `source`, `photo`, `job`, `edition` or `material`, `at` the day it went (empty for one removed by an older Offerowl), and the routes that put it back and delete it for good. `asides` are the folders a restore kept beside the workspace, to delete only |
 | `/api/v1/ask` | `{history, running}`: the command bar's asks and answers, oldest first, and whether one runs now |
-| `/api/v1/paths?paths=` | What a run would find at the paths typed (one a line), reading and starting nothing: `{files, skipped, why}`, `why` the refusal `POST /api/v1/autopilot` would answer for these paths alone (`no_files_at_paths`, `needs_agent_files`), or empty when a run would start. Always 200. A query holds about 64 KB: `POST /api/v1/paths` takes as many as a run does, and Make's path box asks that one first |
+| `/api/v1/paths?paths=` | What a run would find at the paths typed (one a line), reading and starting nothing: `{files, skipped, why}`, `why` the refusal `POST /api/v1/autopilot` would answer for these paths alone (`no_files_at_paths`, `paths_refused` when the system would not open what is there, `paths_in_icloud` when it is in iCloud and not on this Mac, `needs_agent_files`), or empty when a run would start. Always 200. A query holds about 64 KB: `POST /api/v1/paths` takes as many as a run does, and Make's path box asks that one first |
 | `/api/v1/schema/<name>` | A schema: `profile`, `job`, `plan`, `fit`, `resume`, `cover`, `interview`, `edition` |
 
 ### The agent card and the day's calls
@@ -420,6 +429,9 @@ sizes, times, tokens and error codes, never text. `calls`, `median` (seconds, p5
 | `bars` | The last 24 answered calls as `{sec, ttft?}`: `ttft` is there only when the CLI reported it, and is never more than `sec` |
 
 ### Writes (POST)
+
+A file sent to any of these routes that is a HEIC picture (an iPhone's, by its bytes) goes on as a JPEG on a Mac, by the
+system's own converter (`src/intake.py`). Elsewhere it is refused with `heic`, and a broken one with `heic_unreadable`.
 
 | Path | Body | What it does |
 |---|---|---|
@@ -471,7 +483,7 @@ sizes, times, tokens and error codes, never text. `calls`, `median` (seconds, p5
 | `/api/v1/jobs/build` | `{job, lang, theme, maxPages, cover, blind}` | `maxPages` is 1 to 7. The typeset PDFs and their page pictures (task `build:<job>`; typeset with the renderer in use, [below](#the-renderer)). `blind: true` makes a blind edition ([docs/USAGE.md](USAGE.md#a-blind-edition)), `false` an ordinary one; without it the edition stays what it was last made as, or what a resume brought in as its own edition was made as (`form.blind`). A blind build gets its own environment ([Settings](#settings)), never the server's; its `build.json` says `blind` and which table, and its notes say what it left out (`blind_own_file`, `blind_no_deck`, `blind_no_cover`). A blind edition is typeset a second time without its bars, and held to that twin; every build is held to the edition in the other language and to its own deck, and says what it changed since the edition's baseline (`changes`) ([Checks across documents](DOCUMENTS.md#checks-across-documents)) |
 | `/api/v1/jobs/export` | `{job, lang}` | Copies the PDFs to the Desktop (the Word and text files too with settings `export_extras`, the deck as a PowerPoint file with `export_pptx`), each read back: its pages, and a title and an author of its own. Answers `{exported, refused}`: the names on the Desktop, and each Word or PowerPoint file kept home by its own check, `{file, why}` with `why` one of `word_pages:<word>:<pdf>`, `word_unopened`, `docx_unready`, `ppt_slides:<slides>:<pages>`, `ppt_unopened` or `pptx_unmade` ([docs/APP.md](APP.md#documents-the-live-canvas)). While `desk_portfolio` is on, the general edition's deck it keeps on the Desktop is named, not copied again. Refused with `unsupported:<n>` while a sentence has no evidence, `checks_failed` when the build's checks found problems, `changed` when a PDF differs from the one checked, `copy_unreadable` when a copy does not read back, `parity:<n>` when the edition in the language the facts are not written in differs from the source's in n places as both are now, `parity_unchecked` when that comparison could not run ([Checks across documents](DOCUMENTS.md#checks-across-documents)). The pages that went out become the edition's baseline. A blind edition's PDFs are read first, with the table as it is now: `blind_leak:<n>` when n of its `leak` and `mask` patterns match their text, a title or author of any revision, an outline entry or a link's address, `blind_unread` when their text cannot be read. Its files are named with "블라인드" or "Blind", without a name the table covers |
 | `/api/v1/jobs/write` | `{job, lang}` | Starts task `write:<job>`: the agent writes the resume's sentences from the evidence, for the job's posting, or for no job with `-general`. Every sentence cites its evidence, and locked sentences keep their words |
-| `/api/v1/workspace/restore` | the backup as the raw body, sent like a material | A backup in the workspace's place, refused while a task runs. The workspace as it was stays in a folder beside it, named in `kept`. Refused with `disk_full` before a byte is written when the disk has no room for the file and then for the workspace it unpacks to (64 MB kept free beside them) |
+| `/api/v1/workspace/restore` | the backup as the raw body, sent like a material | A backup in the workspace's place, refused while a task runs. Its files may lie one folder down (unpacked by a browser and zipped again by the Finder). The workspace as it was stays in a folder beside it, named in `kept`. Refused with `disk_full` before a byte is written when the disk has no room for the file and then for the workspace it unpacks to (64 MB kept free beside them) |
 | `/api/v1/jobs/figures` | `{job, lang}` | Starts task `figures:<job>`: the agent draws figures for each printed project from its evidence. Every number and name is checked, and a figure that fails twice is left out. Before the resume is written, the task ends with the error `needs_draft` |
 | `/api/v1/jobs/lock` | `{job, lang}` | Freezes what was submitted: exact copies and their hashes. Refused like the export. Its pages become the edition's baseline |
 | `/api/v1/jobs/baseline` | `{job, lang}` | Keeps the edition's last build as its baseline: the pages later builds are compared with ([The pages that went out](DOCUMENTS.md#the-pages-that-went-out)), as an export keeps them. The build's `changes` go. Refused with `not_built` when the edition has no pages. Answers `{baseline: {at, why, pages}}`; no undo step, as an export has none |
@@ -623,7 +635,7 @@ number of pixels. Line heights are written as numbers, never `normal`, which the
 
 1. `OFFEROWL_BROWSER`, a path the person chose;
 2. Edge and Chrome where their installers put them on Windows (`Program Files`, `Program Files (x86)`, `LOCALAPPDATA`),
-   Chrome, Edge and Chromium in `/Applications` and `~/Applications` on macOS, and `google-chrome`, `chromium`,
+   Chrome, Edge and Chromium in `/Applications` and `~/Applications` on macOS (then their Beta, Dev and Canary), and `google-chrome`, `chromium`,
    `microsoft-edge` on PATH elsewhere;
 3. the Chromium that Playwright keeps (`PLAYWRIGHT_BROWSERS_PATH`, else its cache folder of each system): its headless
    shell first, then the full build, the newest of each first. `python -m playwright install chromium` puts both there.

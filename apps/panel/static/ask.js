@@ -5,8 +5,6 @@
 // comes back there with the tools that ran. Ctrl+K or Cmd+K opens and closes it; Enter sends, Shift+Enter starts a new line.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
-const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");   // the key's name on this keyboard
-
 const ASK_WORDS = {                                                                // the answers that are the panel's own words, not the agent's
   needs_tool_agent: "A local model cannot act through Offerowl's tools, so it cannot answer here.",   // the agent chosen named, no other agent stood in for it
   ask_timeout: "The agent took more than 15 minutes and was stopped. Nothing it had not finished was kept.",
@@ -96,7 +94,7 @@ function askToggle(open) {                                                      
 function askKey() {                                                                 // the closed prompt: words that say what it is for, the agent's lamp, its key
   const working = task("ask").state === "running", lamp = agentLamp();              // a request on its way, and the agent's lamp
   return h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "data-lamp": working ? "busy" : lamp[0], "aria-haspopup": "dialog", "aria-controls": "askpanel",
-    title: t("Ask the AI ({key})", { key: MAC ? "\u2318K" : "Ctrl+K" }), onclick: () => askToggle(true) },   // its key on this keyboard, said on the hover
+    title: t("Ask the AI ({key})", { key: keyName("Ctrl", "K") }), onclick: () => askToggle(true) },   // its key on this keyboard, said on the hover
     h("span", { class: "ask-fab-i", "aria-hidden": "true" }, icon("agent")),        // the AI's mark; a dot says when the agent is not ready
     h("span", { class: "ask-fab-w", text: t("Ask the AI") }),                      // what it does, in words: a floating button, never a box to type in
     h("kbd", { class: "ask-fab-k", "aria-hidden": "true", text: MAC ? "\u2318K" : "Ctrl K" }));   // its key on this keyboard, small beside the words (hidden on a touch screen)
@@ -126,6 +124,7 @@ function drawAsk() {                                                            
   const last = hist.length ? hist[hist.length - 1] : {};                            // the newest ask: a new answer changes its time, words or outcome
   const key = JSON.stringify([UI.askOpen, working, tk.t, hist.length, last.at, last.text, last.seconds, last.ok, String(last.answer || "").length, LANG, lamp, name]);
   if (host._key === key) return;                                                    // nothing new: the words being typed stay
+  if (UI.askOpen && composingIn(host)) return;                                      // a Korean syllable is being put together in the box: drawn once it is done (app.js)
   host._key = key;
   if (!UI.askOpen) return fill(host, askKey());                                     // closed: the prompt at the bottom right (a phone: the bar along the foot)
   const items = hist.slice(-12);                                                    // the last asks, oldest first
@@ -140,7 +139,7 @@ function drawAsk() {                                                            
     working && hist.length <= (UI.askHistLen ?? hist.length) ? h("div", { class: "ask-item" }, h("p", { class: "ask-me", text: UI.askLast || "" }), h("div", { class: "ask-ans" }, pill("busy", t("Working with Offerowl's tools…")))) : null);   // until the history holds it: then it is there once
   const box = h("textarea", { id: "askbox", "data-key": "ask-text", rows: 2, placeholder: t("Write what the AI should do, or what to ask it"), value: UI.askDraft || "", "aria-label": t("Ask the AI"),
     oninput: (e) => { UI.askDraft = e.target.value; },
-    onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); UI.askLast = e.target.value.trim(); askSend(e.target); } else if (e.key === "Escape") { e.stopPropagation(); askToggle(false); } } });   // Escape closes the top layer only: the drawer or selection under the bar stays
+    onkeydown: (e) => { if (imeKey(e)) return; if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); UI.askLast = e.target.value.trim(); askSend(e.target); } else if (e.key === "Escape") { e.stopPropagation(); askToggle(false); } } });   // Escape closes the top layer only: the drawer or selection under the bar stays
   const able = ["claude-code", "codex"].includes(S.agent.backend) && S.agent.state === "ready";   // an agent that can act through Offerowl's tools, on and signed in
   const panel = h("section", { id: "askpanel", class: "ask-panel", role: "dialog", "aria-modal": "true", "aria-label": t("Ask the AI"), onkeydown: (e) => trapTab(e, e.currentTarget) },   // the page behind is dimmed: Tab goes round in here
     h("header", { class: "ask-head" }, icon("agent"), h("b", { text: t("Ask the AI") }),   // what the sheet is for, as its key says
@@ -157,12 +156,15 @@ function drawAsk() {                                                            
       h("button", { class: "btn primary", type: "button", disabled: working || !able || null, "aria-label": t("Send"), title: able ? null : askNeed(), onclick: () => { UI.askLast = box.value.trim(); askSend(box); } }, icon("send"))),   // no agent that can act: the key waits
     h("p", { class: "ask-hint" }, h("kbd", { text: "Enter" }), t("send"), h("kbd", { text: "Shift+Enter" }), t("new line")));   // the two keys, as a prompt shows them: no sentence
   if (document.getElementById("askpanel")) panel.classList.add("stay");            // drawn again while open: it slides in once, on opening, never at each answer
+  const f = host.contains(document.activeElement) ? keyOf(document.activeElement) : null;   // where the keyboard was, and the caret in the box
   fill(host, panel);                                                                // open: a sheet at the window's right edge, under the top bar (a phone: from the foot)
+  growBoxes(host);                                                                  // the request kept from before, whole
+  if (f) restoreFocus(host, f);                                                     // an answer that came while the next request was being typed took the keyboard away
   requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });             // the newest in view
 }
 
 addEventListener("keydown", (e) => {                                               // Ctrl+K or Cmd+K: the bar, from anywhere
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && UI.confirm == null) {   // never from behind the panel's question
+  if ((e.ctrlKey || e.metaKey) && letterKey(e) === "k" && UI.confirm == null) {   // never from behind the panel's question
     e.preventDefault(); askToggle(!UI.askOpen);
   }
 });

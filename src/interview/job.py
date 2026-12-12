@@ -18,6 +18,8 @@ import json  # kit.json and the other JSON files
 import pathlib  # paths
 import re  # the number of a drafts file
 
+import intake  # src/intake.py: a material's words in one spelling
+
 # Roles a source file can have. They decide how the search page groups and ranks its items.
 ROLES = ("scenes", "deep", "terms", "reference")  # scenes: question scripts; deep: resume deep dives; terms: "what is X"; reference: notes
 
@@ -145,7 +147,7 @@ class Job:
         """[(path, label, prefix, role)] for every scene file that exists, in the kit's order."""
         spec = self.kit["sources"]  # the kit's list, or None for the default
         if spec is None:  # default: every markdown file in the folder, then the stories
-            spec = [{"file": p.name} for p in sorted(self.interview.glob("*.md"))]  # scene files in name order
+            spec = [{"file": p.name} for p in intake.notes(self.interview)]  # scene files in name order
             if self.stories_path:  # the workspace's stories are notes to search too
                 spec.append({"file": "@stories", "role": "reference"})  # the marker is resolved in the loop below
         out = []  # resolved sources
@@ -207,7 +209,7 @@ class Job:
             for f in sorted(glob.glob(str(self.dir / pat))):  # glob keeps plain names working too
                 if self.kept(pathlib.Path(f)) is not None:  # a pattern of a confined kit never reaches out of the workspace ("../..")
                     files.append(pathlib.Path(f).resolve())  # absolute, so repeats compare equal
-        for f in sorted(self.interview.glob("*.md")):  # every markdown file in the interview folder (notes, research, scenes)
+        for f in intake.notes(self.interview):  # every markdown file in the interview folder (notes, research, scenes)
             files.append(f.resolve())  # absolute like the others
         # the facts outside the job's patterns: profile, stories, submitted documents
         for extra in (self.profile_path, self.stories_path, self.submitted("resume"), self.submitted("portfolio")):
@@ -271,6 +273,11 @@ def write_whole(path, text: str) -> None:
 
 
 def read_text(path, layout=True):
+    """_read_text, the words in one spelling (src/intake.py): a posting and a script are compared word by word."""
+    return intake.nfc(_read_text(path, layout))
+
+
+def _read_text(path, layout):
     """Text of a material file; PDFs are read when a PDF reader is here. layout=True keeps the columns side by
     side (the page shape the plan reads); layout=False gives reading order, where a sentence stays whole (the audit)."""
     p = pathlib.Path(path)  # accept str or Path

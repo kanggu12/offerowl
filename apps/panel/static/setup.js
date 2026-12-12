@@ -121,7 +121,7 @@ function setupTypeset() {                                                       
       : t("These tools make the PDFs: in Docker where it is installed, otherwise with this PC's Chrome or Edge.") }),
     setupCard(t("Typesetting"), lamp, words,
       h("p", { class: "setup-note", text: busy ? t("Installing once, with the network. It takes a few minutes.") : info ? info.msg : t("The PDFs are made on this PC.") }),
-      fix ? h("div", { class: "setup-act" }, fix, S.engine === "renderer_missing" ? h("button", { class: "btn", type: "button", "data-key": "setup-check", onclick: () => refresh() }, icon("refresh"), t("Check again")) : null) : null),
+      fix ? h("div", { class: "setup-act" }, fix, info.href ? h("button", { class: "btn", type: "button", "data-key": "setup-check", onclick: () => refresh() }, icon("refresh"), t("Check again")) : null) : null),
   ];
 }
 function setupLook() {                                                              // step 3: the language and the theme, as the menu sets them

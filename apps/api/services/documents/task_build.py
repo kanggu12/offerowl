@@ -168,16 +168,19 @@ class Builds:
 
     def engine_ready(self) -> str:
         """'' when the typesetting can run here, else why not: 'engine_not_ready' (its libraries are not installed),
-        'renderer_missing' (no container runtime, not inside the container, and no browser that can typeset), or on Windows
-        'browser_missing' (the browser is the only way there; engine_needs says what it lacks)."""
+        'renderer_missing' (no container runtime, not inside the container, and no browser that can typeset), or
+        'browser_missing' (the browser is the only way here: on Windows, and where OFFEROWL_RENDERER is html, as in the
+        desktop app, which carries no container's recipe; engine_needs says what it lacks)."""
         needs = []  # what the browser renderer lacks, worked out here and set once below: the state is read by several request
         #             threads at once, and one emptying the list while another reads it gave "renderer_missing" with no reason
         if not (ROOT / "node_modules" / "docx").is_dir():  # the resume writer's library
             self.engine_needs = needs  # nothing the browser lacks: the libraries come first
             return "engine_not_ready"  # the fix button installs them
         # not inside one of Offerowl's images, and no container runtime on this PC, or Windows, where the container's starter
-        # (render/run.sh, a shell script) cannot run
-        if not in_image() and (sys.platform == "win32" or not shutil.which("docker")):
+        # (render/run.sh, a shell script) cannot run, or the browser chosen: the desktop app on a Mac with Docker and Safari alone
+        # said Ready and every build stopped, and with no Docker it said to get Docker, which could not help it
+        browser_only = sys.platform == "win32" or os.environ.get("OFFEROWL_RENDERER", "").strip().lower() == "html"
+        if not in_image() and (browser_only or not shutil.which("docker")):
             try:  # the browser renderer may still typeset here (docs/ARCHITECTURE.md)
                 import resume  # the renderer switch lives in src/resume.py
                 rep = resume.renderers()  # which renderers this PC can run
@@ -190,7 +193,7 @@ class Builds:
             except Exception as exc:  # a broken probe must not hide the real reason below
                 log.warning("renderer probe failed: %s", exc)  # for the log
             self.engine_needs = needs  # one assignment: a reader sees the old list or the new one, never an emptied one
-            if sys.platform == "win32":  # Docker cannot help here: the page names what the browser lacks
+            if browser_only:  # Docker cannot help here: the page names what the browser lacks
                 return "browser_missing"
             return "renderer_missing"  # neither Docker nor a usable browser: the fix button links to the guide
         self.engine_needs = needs  # ready: nothing lacking

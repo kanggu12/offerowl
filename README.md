@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href=".github/workflows/ci.yml"><img alt="CI: GitHub Actions" src="docs/assets/badges/ci.svg"></a>
-  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.17.0" src="docs/assets/badges/release.svg"></a>
+  <a href="https://github.com/kanggu12/offerowl/releases"><img alt="Release v0.17.1" src="docs/assets/badges/release.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="docs/assets/badges/license.svg"></a>
   <img alt="Runs on Windows, macOS and Linux" src="docs/assets/badges/runs-on.svg">
 </p>
@@ -43,17 +43,17 @@ Paste the line for your system: it installs Offerowl and opens it in your browse
 
 ```powershell
 # Windows (PowerShell)
-irm https://github.com/kanggu12/offerowl/releases/download/v0.17.0/offerowl-0.17.0-windows-installer.ps1 | iex
+irm https://github.com/kanggu12/offerowl/releases/download/v0.17.1/offerowl-0.17.1-windows-installer.ps1 | iex
 ```
 
 ```bash
 # macOS (Apple silicon or Intel)
-curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.17.0/offerowl-0.17.0-macos-installer.sh | sh
+curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.17.1/offerowl-0.17.1-macos-installer.sh | sh
 ```
 
 ```bash
 # Linux (x86-64)
-curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.17.0/offerowl-0.17.0-linux-installer.sh | sh
+curl -fsSL https://github.com/kanggu12/offerowl/releases/download/v0.17.1/offerowl-0.17.1-linux-installer.sh | sh
 ```
 
 It writes with the AI agent you are signed in to: [Claude Code](https://code.claude.com/docs/en/setup), which needs a paid
@@ -79,8 +79,8 @@ PDFs. Docker, Kubernetes, the source and [what it needs](docs/INSTALL.md#what-yo
 - **Blind editions.** The names you choose under bars of their own width, and an export that refuses a PDF where one still shows.
 - **Ready for Word and PowerPoint.** Word files with their fonts inside and the PDF's line heights, the deck as slides; where
   this PC has Office, each is opened there first and must come out with the same pages.
-- **Ask in your own words.** **Ask the AI** at the window's bottom right (Ctrl+K) takes a request as Claude Code or Codex would, "the
-  first call is done, write it down" or "a resume for this posting", and the agent carries it out through Offerowl's own tools only.
+- **Ask in your own words.** **Ask the AI** at the window's bottom right (Ctrl+K, Cmd+K on a Mac) takes a request as Claude Code or Codex
+  would, "the first call is done, write it down" or "a resume for this posting", and the agent carries it out through Offerowl's own tools only.
 - **On your PC.** Your files, facts and documents stay in one folder; the agent sees only what the step in progress needs.
 
 ### Every sentence is checked

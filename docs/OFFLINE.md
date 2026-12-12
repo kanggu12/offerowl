@@ -10,7 +10,7 @@ maker's server cannot work there, and this page says which parts those are.
 | Panel, canvas, deck, plain resume, typesetting, every check, tracker, backup | Works, with nothing else to set up |
 | Reading your files, writing the resume, letter and scripts, drawing figures | Works with [a model server inside the network](#a-model-inside-the-network). With none, you fill in the facts yourself, and an Offerowl profile file is still read |
 | Search and practice in the interview kit | Works. A spoken answer needs faster-whisper and its model folder on that PC; without them you type the answer |
-| OCR for scanned files and screenshots | In the container, and on Windows with its own OCR. On macOS and Linux it needs Tesseract installed |
+| OCR for scanned files and screenshots | In the container, and on Windows and macOS with the system's own OCR. On Linux it needs Tesseract installed |
 | **Claude Code and Codex** | **Not possible.** They answer from their makers' servers. Use a model server, or no AI |
 | **A posting's link** | **Not possible.** Paste the posting's text instead |
 | **Building the image, `npm ci`, downloading a release** | **Not possible on the closed side.** Do them on a connected PC and carry the result |
@@ -38,15 +38,15 @@ Copy the file and start it ([installing](INSTALL.md#1-the-desktop-app)). Turn th
 On a connected PC:
 
 ```bash
-docker pull ghcr.io/kanggu12/offerowl-app:0.17.0
-docker save ghcr.io/kanggu12/offerowl-app:0.17.0 | gzip > offerowl-app-0.17.0.tar.gz
+docker pull ghcr.io/kanggu12/offerowl-app:0.17.1
+docker save ghcr.io/kanggu12/offerowl-app:0.17.1 | gzip > offerowl-app-0.17.1.tar.gz
 ```
 
 Carry that file and `deploy/docker/compose.yaml`. On the closed side:
 
 ```bash
-docker load -i offerowl-app-0.17.0.tar.gz
-OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.17.0 \
+docker load -i offerowl-app-0.17.1.tar.gz
+OFFEROWL_APP_IMAGE=ghcr.io/kanggu12/offerowl-app OFFEROWL_APP_TAG=0.17.1 \
   docker compose -f compose.yaml up -d --no-build --pull never
 ```
 
@@ -57,18 +57,18 @@ Then open http://127.0.0.1:8797 in a browser on that PC.
 On a connected PC, save the image as above and fetch the chart:
 
 ```bash
-helm pull oci://ghcr.io/kanggu12/charts/offerowl --version 0.17.0
+helm pull oci://ghcr.io/kanggu12/charts/offerowl --version 0.17.1
 ```
 
 On the closed side, push the image to your registry and install from the file:
 
 ```bash
-docker load -i offerowl-app-0.17.0.tar.gz
-docker tag ghcr.io/kanggu12/offerowl-app:0.17.0 registry.internal/offerowl-app:0.17.0
-docker push registry.internal/offerowl-app:0.17.0
+docker load -i offerowl-app-0.17.1.tar.gz
+docker tag ghcr.io/kanggu12/offerowl-app:0.17.1 registry.internal/offerowl-app:0.17.1
+docker push registry.internal/offerowl-app:0.17.1
 
-helm install offerowl ./offerowl-0.17.0-helm-chart.tgz --namespace offerowl --create-namespace \
-  --set image.repository=registry.internal/offerowl-app --set image.tag=0.17.0 \
+helm install offerowl ./offerowl-0.17.1-helm-chart.tgz --namespace offerowl --create-namespace \
+  --set image.repository=registry.internal/offerowl-app --set image.tag=0.17.1 \
   --set ai.backend=openai-compat --set ai.url=http://models.internal:11434 --set ai.model=<model name>
 ```
 
@@ -77,7 +77,7 @@ A registry that asks for a login takes `--set 'imagePullSecrets[0].name=<secret>
 ## The source
 
 On a connected PC with the same system, machine and Python version (Pillow's wheels are made for one Python version), in a
-checkout of the release's tag (`git clone --branch v0.17.0 https://github.com/kanggu12/offerowl`):
+checkout of the release's tag (`git clone --branch v0.17.1 https://github.com/kanggu12/offerowl`):
 
 ```bash
 mkdir carry

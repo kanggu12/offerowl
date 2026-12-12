@@ -31,6 +31,8 @@ import pathlib  # paths
 import re  # dates and marks
 import sys  # exit codes
 
+import intake  # src/intake.py: a file's words in one spelling
+
 SCHEMA = "resume-profile/0.1"  # the Offerowl profile schema
 JR_VERSION = "v1.0.0"  # the JSON Resume schema version written on export
 KNOWN = {"basics", "work", "volunteer", "projects", "education", "skills", "awards", "certificates", "publications", "languages"}  # parts this module maps
@@ -365,7 +367,7 @@ def export_profile(prof: dict, lang: str = "en") -> dict:
 def read_json(path) -> dict:
     """A JSON file, or a clear stop."""
     try:
-        return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        return intake.nfc_all(json.loads(pathlib.Path(path).read_text(encoding="utf-8")))  # its words in one spelling
     except (OSError, ValueError):  # missing or not JSON
         raise SystemExit(f"not a readable JSON file: {path}")  # say which file
 

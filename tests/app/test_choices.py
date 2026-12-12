@@ -5,6 +5,7 @@ import importlib.util  # the desktop app's module, by its file
 import os  # the environment Tasks.backend writes
 import pathlib  # paths
 import shutil  # temporary folders
+import subprocess  # what a stand-in program answers
 import sys  # the import path
 import tempfile  # a data folder per test
 import threading  # the page in the background
@@ -79,6 +80,21 @@ class EngineReadyTests(Base):
                 self.assertEqual(["node"], a.tasks.engine_needs)  # and the page names what the browser lacks
                 self.assertEqual(["node"], a.state()["engine_needs"])
                 self.assertEqual("html", a.state()["renderer"])  # and the guide says the browser makes them, not Docker
+
+    @unittest.skipUnless((ROOT / "node_modules" / "docx").is_dir(), "the typesetting libraries are not installed (npm ci)")
+    def test_the_desktop_app_names_the_browser_it_lacks_docker_or_not(self):
+        """The app carries no container's recipe, so it typesets with the PC's browser alone (OFFEROWL_RENDERER=html): on a Mac
+        with Safari alone it said Ready where Docker was installed, and every build stopped; elsewhere it said to get Docker."""
+        a = self.make()
+        import resume  # src/resume.py: the renderer's own report
+        for docker in ("/usr/local/bin/docker", None):
+            with self.subTest(docker=docker), mock.patch.object(sys, "platform", "darwin"), mock.patch("shutil.which", return_value=docker), \
+                    mock.patch.dict(os.environ, {"OFFEROWL_RENDERER": "html"}), mock.patch.object(resume, "in_container", return_value=False):
+                with mock.patch.object(resume, "renderers", return_value={"html": {"ok": False, "needs": ["browser"]}}):
+                    self.assertEqual("browser_missing", a.tasks.engine_ready())
+                    self.assertEqual(["browser"], a.tasks.engine_needs)  # the page says Chrome or Edge, with where to get one
+                with mock.patch.object(resume, "renderers", return_value={"html": {"ok": True}}):
+                    self.assertEqual("", a.tasks.engine_ready())  # ready once it is there, with no new start
 
     def test_on_windows_the_install_starts_npm_by_its_path_and_never_run_sh(self):
         # npm is npm.cmd on Windows: a command list without a shell never finds "npm", and run.sh (a shell script) cannot start
@@ -827,6 +843,56 @@ class OwnFileTests(Base):
         self.assertTrue(got.is_file() and (out_dir / "own_resume.docx").is_file())  # the edition has its own copies
         self.assertEqual([], [str(f) for f in left if f.exists()])  # and the engine's folder has none
 
+    def test_this_pcs_libreoffice_prints_it(self):
+        """The browser renderer's own LibreOffice: found where its installer put it, and never taken over by one that is open."""
+        import resume  # src/resume.py: the conversion
+        home = pathlib.Path(tempfile.mkdtemp())  # a person who keeps their programs in their own Applications folder
+        self.addCleanup(shutil.rmtree, home, True)
+        app = home / "Applications" / "LibreOffice.app" / "Contents" / "MacOS" / "soffice"
+        f = home / "내 이력서.docx"
+        f.write_bytes(b"PK\x03\x04 a fictional zip")
+        ran = []  # LibreOffice's command lines
+
+        def run(cmd, **kw):  # it writes the PDF beside the outputs, under the file's name
+            ran.append((cmd, kw))
+            (pathlib.Path(cmd[cmd.index("--outdir") + 1]) / (pathlib.Path(cmd[-1]).stem + ".pdf")).write_bytes(b"%PDF-1.4 fictional")
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(resume, "local", return_value=True), mock.patch.object(resume.shutil, "which", return_value=None), \
+                mock.patch.object(resume.pathlib.Path, "home", return_value=home), mock.patch.object(resume.subprocess, "run", side_effect=run), \
+                mock.patch.dict(os.environ, {"ProgramFiles": "", "ProgramFiles(x86)": ""}):
+            if resume.soffice_path() is None:  # none on this PC
+                with self.assertRaisesRegex(SystemExit, "Error: no LibreOffice"):  # the reason the page has words for
+                    resume.docx_to_pdf(f)
+                app.parent.mkdir(parents=True)
+                app.write_bytes(b"")
+                self.assertEqual(str(app), resume.soffice_path())
+            made = resume.docx_to_pdf(f)
+        staged = ROOT / resume.rel(str(f))
+        self.addCleanup(lambda: [x.unlink(missing_ok=True) for x in (made, staged)])
+        self.assertTrue(made.is_file())
+        self.assertTrue(any(a.startswith("-env:UserInstallation=file:") for a in ran[0][0]))  # a profile of its own
+        self.assertGreater(ran[0][1]["timeout"], 0)  # and never left hanging
+        self.assertIn("env", ran[0][1])  # with a Mac's fonts named to it (the next test)
+
+    def test_a_macs_libreoffice_is_told_where_the_fonts_are(self):
+        """LibreOffice 26.8 on a Mac, with no window, finds no font of the system's: a Korean Word file printed with its letters left out."""
+        import resume  # src/resume.py: the environment it runs in
+        import xml.etree.ElementTree as ET  # the file it reads
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp) / "R&D"  # a home folder with a letter XML would read as its own
+            (home / "Library" / "Fonts").mkdir(parents=True)
+            with mock.patch.object(resume.sys, "platform", "darwin"), mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}):
+                env = resume.office_env(home / "lo")
+            conf = pathlib.Path(env["FONTCONFIG_FILE"])
+            said = ET.fromstring(conf.read_text(encoding="utf-8").split("?>", 1)[1].split(">", 1)[1])  # past the declaration and the document type
+            dirs = [d.text for d in said.findall("dir")]
+            self.assertIn(str(home / "Library" / "Fonts"), dirs)  # the person's own
+            self.assertEqual(str(ROOT / "fonts"), dirs[0])  # Pretendard, which a Word file Offerowl made names
+            self.assertEqual([], [d for d in dirs if not pathlib.Path(d).is_dir()])  # none that is not there
+            self.assertTrue(said.findtext("cachedir"))
+        with mock.patch.object(resume.sys, "platform", "linux"):
+            self.assertIsNone(resume.office_env(pathlib.Path("unused")))  # nothing changes elsewhere
+
     def test_own_files_and_sent_copies(self):
         import hashlib  # byte for byte
         a = self.make()  # the PC
@@ -1088,6 +1154,23 @@ class DesktopServerLifeTests(unittest.TestCase):
         self.assertIsNone(server.poll())  # still running, an orphan
 
 
+class DesktopUnpackedTests(unittest.TestCase):
+    """The folder the one-file app unpacked itself into outlives the system's own cleaning of temporary files."""
+
+    def test_every_unpacked_file_counts_as_read_lately_for_as_long_as_the_app_runs(self):
+        app = desktop_app("offerowl_desktop_app_unpacked")  # the app's module, not started
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp) / "apps" / "panel" / "index.html"  # a file read once at the start and not again for days
+            page.parent.mkdir(parents=True)
+            page.write_text("page", encoding="utf-8")
+            os.utime(page, (time.time() - 10 * 86400,) * 2)  # ten days since anyone read it
+            written = page.stat().st_mtime  # its writing
+            self.assertEqual(4, app.keep_unpacked(pathlib.Path(tmp)))  # the folder, its two inner ones, and the page
+            self.assertGreater(page.stat().st_atime, time.time() + 30 * 86400)  # a month from now it still counts as read
+            self.assertEqual(written, page.stat().st_mtime)  # and as written when it was
+            self.assertGreater(page.parent.stat().st_atime, time.time() + 30 * 86400)  # the folder as well
+
+
 class DesktopTrayTests(unittest.TestCase):
     """The tray's stop is never lost, and on macOS what touches the icon goes through AppKit's queue."""
 
@@ -1132,6 +1215,85 @@ class DesktopTrayTests(unittest.TestCase):
             app.on_icon_loop(called.append, "stop")
         self.assertEqual([], called)  # never from this thread
         self.assertEqual([(called.append, ("stop",))], queued)  # queued for the main thread instead
+
+    def mac_tray(self, app, thickness: float = 24.0):
+        """The icon made on a Mac whose AppKit is a stand-in that keeps what it is given: the icon, its pictures, the app's delegate."""
+        import types  # modules made in place
+
+        class NSObject:  # as PyObjC makes one
+            @classmethod
+            def alloc(cls):
+                return cls()
+
+            def init(self):
+                return self
+
+        class NSImage(NSObject):
+            def initWithData_(self, data):
+                self.png = data
+                return self
+
+            def __getattr__(self, name):  # setSize_, setTemplate_ and the like: kept by name
+                return lambda value: self.__dict__.__setitem__(name, value)
+        pictures, delegates = [], []
+        pystray = self.fake_pystray()
+        plain = pystray.Icon
+
+        class Icon(plain):  # what pystray's macOS icon has and dress_for_macos uses
+            def __init__(self, *args):
+                super().__init__(*args)
+                self._status_bar = types.SimpleNamespace(thickness=lambda: thickness)
+                button = types.SimpleNamespace(setImage_=pictures.append)
+                self._status_item = types.SimpleNamespace(button=lambda: button)
+        pystray.Icon = Icon
+        nsapp = types.SimpleNamespace(setDelegate_=delegates.append)
+        fakes = {"pystray": pystray, "objc": types.SimpleNamespace(typedSelector=lambda _types: lambda fn: fn),
+                 "AppKit": types.SimpleNamespace(NSImage=NSImage, NSApplication=types.SimpleNamespace(sharedApplication=lambda: nsapp)),
+                 "Foundation": types.SimpleNamespace(NSObject=NSObject, NSData=types.SimpleNamespace(dataWithBytes_length_=lambda data, n: data[:n]))}
+        with mock.patch.dict(sys.modules, fakes), mock.patch.object(app.sys, "platform", "darwin"), mock.patch.object(app, "mac_language", return_value="en-US"):
+            icon, _ready = app.make_tray("http://127.0.0.1:1/", pathlib.Path("."), threading.Event(), None)
+            if "_assert_image" in vars(icon):  # what pystray calls to draw its picture
+                icon._assert_image()
+        return pictures, delegates
+
+    def test_on_macos_the_mark_is_one_shape_the_menu_bar_colours(self):
+        """The navy owl cannot be seen on a dark menu bar: the system draws a template in the bar's own colour, sharp on a
+        Retina screen when it has twice the points' pixels."""
+        import io  # the picture as it was handed over
+        from PIL import Image
+        pictures, _ = self.mac_tray(desktop_app("offerowl_desktop_mark"))
+        self.assertEqual(1, len(pictures))
+        self.assertIs(True, pictures[0].setTemplate_)
+        self.assertEqual((22, 22), pictures[0].setSize_)  # points
+        mark = Image.open(io.BytesIO(pictures[0].png))
+        self.assertEqual((44, 44), mark.size)  # pixels
+        seen = [a for *_rgb, a in mark.getdata()]
+        self.assertGreater(sum(a > 200 for a in seen), 600)  # the owl's body
+        self.assertLess(mark.getpixel((10, 25))[3], 60)  # its left eye is cut out, or it would be a plain block
+        self.assertEqual({(0, 0, 0)}, {(r, g, b) for r, g, b, a in mark.getdata() if a == 255})  # the shape alone counts
+
+    def test_on_macos_a_double_click_on_the_running_app_opens_the_panel(self):
+        """Finder starts no second copy of an app that runs: it asks that one to show itself, and it has no window."""
+        app = desktop_app("offerowl_desktop_reopen")
+        _, delegates = self.mac_tray(app)
+        self.assertEqual(1, len(delegates))
+        with mock.patch.object(app.webbrowser, "open") as opened:
+            self.assertFalse(delegates[0].applicationShouldHandleReopen_hasVisibleWindows_(None, False))
+        opened.assert_called_once_with("http://127.0.0.1:1/")
+
+    def test_on_macos_the_apps_words_are_in_the_macs_language(self):
+        """Finder starts an app with no locale variable, so a Korean Mac had an English menu and English messages."""
+        said = {"(\n    \"ko-KR\",\n    \"en-KR\"\n)\n": "ko", "(\n    \"en-KR\",\n    \"ko-KR\"\n)\n": "en", "(\n    ko\n)\n": "ko", "": "en"}  # what `defaults read` prints
+        bare = {k: v for k, v in os.environ.items() if k not in ("OFFEROWL_LANG", "LC_ALL", "LC_MESSAGES", "LC_CTYPE", "LANG")}
+        for out, want in said.items():
+            with self.subTest(out=out), mock.patch.dict(os.environ, bare, clear=True):
+                app = desktop_app("offerowl_desktop_words")  # a fresh one: the answer is kept
+                with mock.patch.object(app.sys, "platform", "darwin"), \
+                        mock.patch.object(app.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, out, "")) as asked:
+                    self.assertEqual(want, app.ui_lang())
+                    self.assertEqual(["defaults", "read", "-g", "AppleLanguages"], asked.call_args.args[0])
+                    with mock.patch.dict(os.environ, {"OFFEROWL_LANG": "ko"}):  # what the person set goes first
+                        self.assertEqual("ko", app.ui_lang())
 
 
 class DesktopDataFolderTests(unittest.TestCase):
@@ -1205,7 +1367,7 @@ class DesktopDataFolderTests(unittest.TestCase):
             (home / ".local" / "bin").mkdir(parents=True)  # where an agent's installer writes
             (home / "tools").mkdir()  # a folder only the person's shell knows
             shell = home / "shell"  # a stand-in for the login shell, chatty as real ones are
-            shell.write_text(f'#!/bin/sh\necho "welcome back"\nexport PATH="{home}/tools:$PATH"\nshift\nexec /bin/sh -c "$@"\n', encoding="utf-8")  # it adds a folder
+            shell.write_text(f'#!/bin/sh\necho "welcome back"\nexport PATH="{home}/tools:{home}/gone:$PATH"\nshift\nexec /bin/sh -c "$@"\n', encoding="utf-8")  # it adds a folder
             shell.chmod(0o755)  # a program
             env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "SHELL": str(shell)}  # what Finder hands over
             with mock.patch.object(app.sys, "stdin", None):  # no terminal, as from Finder
@@ -1213,7 +1375,15 @@ class DesktopDataFolderTests(unittest.TestCase):
             self.assertEqual(["/usr/bin", "/bin"], path[:2])  # what this start was given stays first
             self.assertIn(str(home / "tools"), path)  # the login shell's folder, past its greeting
             self.assertIn(str(home / ".local" / "bin"), path)  # the installer's folder
-            self.assertNotIn(str(home / ".bun" / "bin"), path)  # a folder that is not there is not added
+            self.assertNotIn(str(home / "gone"), path)  # a folder the shell names and that is not there is not added
+            claude = home / ".claude" / "local" / "claude"  # Claude Code installed while Offerowl runs, its folder made by its installer
+            self.assertIsNone(shutil.which("claude", path=os.pathsep.join(path)))
+            claude.parent.mkdir(parents=True)
+            claude.write_text("#!/bin/sh\n", encoding="utf-8")
+            claude.chmod(0o755)
+            self.assertEqual(str(claude), shutil.which("claude", path=os.pathsep.join(path)))  # the card's next look finds it, with no new start
+            with mock.patch.object(app.sys, "platform", "darwin"), mock.patch.object(app, "login_path", return_value=""):  # a Mac Homebrew comes to later
+                self.assertIn("/opt/homebrew/bin", app.widen_path({"HOME": str(home), "PATH": "/usr/bin:/bin"}).split(os.pathsep))
             quiet = {"HOME": str(home), "PATH": "/usr/bin", "SHELL": str(home / "no-such-shell")}  # a shell that cannot start
             with mock.patch.object(app.sys, "stdin", None):  # no terminal, as from Finder
                 self.assertIn(str(home / ".local" / "bin"), app.widen_path(quiet).split(os.pathsep))  # the usual folders still count

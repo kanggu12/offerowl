@@ -21,6 +21,7 @@ from pathlib import Path  # paths
 
 from ...core.routing import text_field  # a request's text, or refused
 from ...core.workspace import read_json, read_words, write_json  # the questions file
+from intake import nfc  # src/intake.py: a form's words in one spelling
 
 UNITS = ("chars", "words")  # a limit in characters (Korean forms count them with spaces) or in words
 MAX_QUESTIONS = 12  # questions one job keeps: a form rarely has more
@@ -393,7 +394,7 @@ def form_text(api, jid: str, name: str, data: bytes) -> str:
             text = postings.page_text(data.decode("utf-8", "replace"))
         else:
             text = ingest.ocr(f, block=True) if suffix in ingest.IMAGES else ingest.to_text(f)  # a screenshot read line by line; a PDF's text layer
-    return text  # the questions are read from it by paste_questions
+    return nfc(text)  # the questions are read from it by paste_questions
 
 
 def edit_answer(api, req: dict) -> None:

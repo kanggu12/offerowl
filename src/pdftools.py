@@ -19,6 +19,8 @@ import re  # the size line of pdfinfo
 import shutil  # is poppler there
 import subprocess  # poppler's programs
 
+import intake  # src/intake.py: the words in one spelling
+
 LINE_GAP = 1.0  # a space wider than this many line heights starts a new line box, as pdftotext splits a line at a wide gap
 ROW_SHARE = 0.5  # two boxes are on one printed row when they overlap by this share of the lower one's height
 
@@ -110,7 +112,13 @@ def _rows(page) -> list:
 
 
 def text(pdf, layout: bool = False, first: int | None = None, last: int | None = None) -> str:
-    """The text of a PDF. Each page ends with a form feed. layout=True keeps columns side by side."""
+    """The text of a PDF. Each page ends with a form feed. layout=True keeps columns side by side. The words are in one
+    spelling: some PDFs made on a Mac hold each Korean syllable as its letters, which no pattern or quote matches."""
+    return intake.nfc(_text(pdf, layout, first, last))
+
+
+def _text(pdf, layout: bool, first: int | None, last: int | None) -> str:
+    """text(), the words as the PDF spells them."""
     if have_poppler():  # the reader the checks were written against
         cmd = ["pdftotext"] + (["-layout"] if layout else [])  # the program and its one mode switch
         cmd += (["-f", str(first)] if first else []) + (["-l", str(last)] if last else [])  # the page range

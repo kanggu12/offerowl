@@ -288,8 +288,8 @@ def _kill_tree(p: subprocess.Popen) -> None:
         return
     try:
         os.killpg(p.pid, signal.SIGKILL)  # the group of its own session
-    except ProcessLookupError:  # it ended between the timeout and the kill
-        pass
+    except (ProcessLookupError, PermissionError):  # it ended between the timeout and the kill: macOS answers "not permitted" then, not "no such process"
+        p.kill()  # nothing to a process that is gone
 
 
 def _run(cmd: list, text_in: str | None, timeout: int, cwd: str | None = None) -> subprocess.CompletedProcess:
@@ -438,7 +438,9 @@ def _openai_compat(prompt: str, system: str | None, timeout: int, json_mode: boo
         headers["Authorization"] = "Bearer " + setting("LLM_KEY")
     # a server on this PC or the local network is asked directly: a proxy set for the web (http_proxy, HTTPS_PROXY) would
     # otherwise receive the prompts, the person's files among them, on their way to a model that never leaves the PC
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if is_local(url) else urllib.request.build_opener()
+    import tls  # src/tls.py, only here: the one request this module makes itself
+    trust = urllib.request.HTTPSHandler(context=tls.context())  # the desktop app's own Python knows no certificates on another Mac
+    opener = urllib.request.build_opener(trust, *([urllib.request.ProxyHandler({})] if is_local(url) else []))
     for with_effort in ([True, False] if effort else [False]):  # with the option first, then without
         body = dict(req, **({"reasoning_effort": effort} if with_effort else {}))
         r = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers)

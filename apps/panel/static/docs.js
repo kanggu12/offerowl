@@ -1115,7 +1115,7 @@ function editInPlace(sid, tries = 12) {                                         
   };
   el.addEventListener("keydown", (e) => {                                           // the keys that end the typing
     e.stopPropagation();                                                            // the page's own keys wait
-    if (e.isComposing) return;                                                      // a Korean syllable being put together: its Enter ends the syllable, not the edit
+    if (imeKey(e)) return;                                                          // a Korean syllable being put together: its Enter ends the syllable, not the edit
     if (e.key === "Enter") { e.preventDefault(); el.blur(); }                       // saved through blur, once
     if (e.key === "Escape") { e.preventDefault(); finish(false).then(() => {}); }   // put back
   });

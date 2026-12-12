@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Extracts fact candidates from a folder of source material.
 
-Turns the files in a folder (md, txt, pdf, docx, pptx, images; scanned PDFs and images go through tesseract OCR) into
+Turns the files in a folder (md, txt, pdf, docx, pptx, images; scanned PDFs and images go through OCR) into
 text and asks the LLM (src/llm.py) for fact candidates piece by piece. Every candidate comes with a verbatim quote, which
 is checked against the real source text, and a candidate whose quote is not there is dropped (the first guard against
 invented facts). A person confirms the remaining candidates before they move into the profile (docs/DOCUMENTS.md).
@@ -15,6 +15,7 @@ It runs on the host (the LLM CLI is on the host). Without an LLM (OFFEROWL_LLM=n
 """
 import html  # entities in docx and pptx
 import json  # saving the candidates
+import os  # walking a folder
 import pathlib  # file paths
 import re  # pulling text out of XML, tidying whitespace
 import subprocess  # tesseract, and the typesetting image
@@ -22,6 +23,7 @@ import sys  # command-line arguments
 import zipfile  # docx and pptx are zip files of XML
 
 import factcheck as F  # the fact-checking rules, kept in one place
+import intake  # words in one spelling, a Mac's folders that are one document
 import llm  # the LLM connection
 import pdftools  # the text and page pictures of a PDF, with poppler or PDFium
 
@@ -134,21 +136,58 @@ def win_ocr(picture) -> str:
     return ""
 
 
+def mac_ocr(pictures: list, rows: bool = False) -> str:
+    """Pictures read by the recognition macOS ships (Vision, through apps/api/macocr.js), one after the other with a blank line
+    between: one start of the engine for all the pages of a scan, since the start is most of the time one takes. rows reads a
+    form's lines from the top down instead of block by block. Empty when this Mac could not read them."""
+    script = ROOT / "apps" / "api" / "macocr.js"  # beside the API, in the repository and in the app alike
+    addresses = [pathlib.Path(p).resolve().as_uri() for p in pictures]  # plain ASCII, whatever the file is named
+    try:
+        r = subprocess.run(["osascript", "-l", "JavaScript", str(script), "rows" if rows else "text", *addresses],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=60 + 20 * len(addresses))  # 3 s a page where it was timed; never left waiting
+        texts = json.loads(r.stdout) if r.returncode == 0 else []  # a list of texts, in the pictures' order
+    except (OSError, subprocess.TimeoutExpired, ValueError):  # no osascript, it hung, or it printed something else
+        return ""
+    if not isinstance(texts, list) or not any(isinstance(t, str) and t.strip() for t in texts):  # something else, or blank pages alone: no text
+        return ""
+    return "\n\n".join(str(t) for t in texts)
+
+
 def ocr(path: pathlib.Path, block: bool = False) -> str:
-    """Reads a scanned PDF or an image with tesseract (Korean and English): the one on this PC when there is one, else the
-    one in the typesetting image. A PDF is turned into a 300 dpi image per page and then read, an image is read directly.
+    """Reads a scanned PDF or an image (Korean and English) with what this PC has: on a Mac the system's own recognition, then
+    tesseract, then on Windows the system's own, else the tesseract in the typesetting image. A PDF is turned into a 300 dpi image per page and then read, an image is read directly.
     Pages are separated by two blank lines. Empty text when neither is here: the caller reports a file it could not read.
     block reads a screenshot of a form as one block of lines in order (tesseract's --psm 6), from a copy twice the size,
     since a screen's small letters read badly at their own size"""
     import tempfile  # a folder for this reading's copies, removed with it
     with tempfile.TemporaryDirectory(prefix="offerowl-ocr-") as scratch:  # the enlarged copy of a person's screenshot never stays behind
-        return _ocr(path, block, pathlib.Path(scratch))
+        if path.suffix.lower() in intake.HEIC:  # an iPhone's picture: read from a JPEG of it
+            try:
+                name, data = intake.picture("picture" + path.suffix, path.read_bytes())  # turned where this computer can (a Mac)
+            except ValueError:  # it cannot, or the file is broken: no text
+                return ""
+            path = pathlib.Path(scratch) / name
+            path.write_bytes(data)
+        elif path.suffix.lower() in (".jpg", ".jpeg", ".png") and path.is_file() and (data := intake.upright(path.read_bytes())):  # a certificate photographed with the phone held upright: read as it is seen
+            path = pathlib.Path(scratch) / ("upright" + path.suffix.lower())
+            path.write_bytes(data)
+        return intake.nfc(_ocr(path, block, pathlib.Path(scratch)))  # whatever spelling the engine writes
 
 
 def _ocr(path: pathlib.Path, block: bool, scratch: pathlib.Path) -> str:
     """ocr(), with a folder for its copies."""
     import shutil  # is tesseract here?
     import tempfile  # the page pictures
+    if sys.platform == "darwin":  # every Mac reads pictures itself, and reads Korean; a tesseract from Homebrew has no Korean until it is added
+        if path.suffix.lower() != ".pdf":  # an image is read directly, at its own size
+            text = mac_ocr([path], block)
+        elif pdftools.reader():  # a scanned PDF: its pages as pictures first
+            with tempfile.TemporaryDirectory() as tmp:
+                text = mac_ocr(pdftools.render_png(path, pathlib.Path(tmp) / "pg", dpi=300))
+        else:
+            text = ""
+        if text:  # else tesseract below, where it is installed
+            return text
     psm = ["--psm", "6"] if block else []  # a form's lines in order, never split into columns
     if block and path.suffix.lower() != ".pdf":  # a screenshot: twice the size, when Pillow is here
         try:
@@ -203,9 +242,15 @@ FACTS_SCHEMA = {
 
 
 def to_text(path: pathlib.Path) -> str:
-    """One file as text. An unknown format gives empty text. A PDF without a text layer (a scan) and images go through OCR"""
+    """One file as text, its words in one spelling (intake.nfc): a quote is looked for in this text, and a fact's words go from it
+    into the documents. An unknown format gives empty text. A PDF without a text layer (a scan) and images go through OCR"""
+    return intake.nfc(_to_text(path))
+
+
+def _to_text(path: pathlib.Path) -> str:
+    """to_text(), the words as the file spells them"""
     suf = path.suffix.lower()  # extension
-    if suf in IMAGES:  # image: OCR
+    if suf in IMAGES + intake.HEIC:  # image: OCR
         return ocr(path)
     if suf in (".md", ".txt", ".csv", ".json", ".yaml", ".yml"):  # already text
         return path.read_text(encoding="utf-8", errors="replace")
@@ -243,11 +288,19 @@ def to_text(path: pathlib.Path) -> str:
 
 
 def files_in(args) -> list[pathlib.Path]:
-    """The files to read from the folders and files given as arguments"""
+    """The files to read from the folders and files given as arguments: everything below a folder but hidden files, Office
+    lock files, and the inside of a hidden folder or of one that is a document on a Mac (a Pages file's preview picture)"""
     out = []
     for a in args:
         p = pathlib.Path(a)
-        out += sorted(x for x in p.rglob("*") if x.is_file()) if p.is_dir() else [p]  # a folder gives everything below it
+        if not p.is_dir() or intake.packaged(p.name):  # a file named itself, or a folder that is one document (a Pages file: reported as having no text)
+            out.append(p)
+            continue
+        found = []  # this folder's
+        for root, dirs, names in os.walk(p):  # top down, so folders can be pruned
+            dirs[:] = [d for d in dirs if not d.startswith(".") and not intake.packaged(d)]  # never into these
+            found += [pathlib.Path(root) / n for n in names]
+        out += sorted(found)  # in the order of their paths
     return [p for p in out if not p.name.startswith((".", "~$"))]  # skip hidden files and Office lock files
 
 

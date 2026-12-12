@@ -24,6 +24,8 @@ import urllib.error  # HTTP errors
 import urllib.parse  # the host name for the notice
 import urllib.request  # the request
 
+import tls  # src/tls.py: the certificates the gateway is checked against
+
 LEAVES_PC = True  # the one fact the panel must show next to this backend
 DEFAULT_URL = "https://openrouter.ai/api"  # a gateway that serves Jev
 DEFAULT_MODEL = "typesafe/jev-1.14"  # the gateway's name for the current release
@@ -76,7 +78,7 @@ def systemone(state, questions: dict, timeout: int = 60) -> dict:
         req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json",
                                                               "Authorization": "Bearer " + setting("JEV_KEY")})  # the key as a bearer token
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:  # send and wait
+            with urllib.request.urlopen(req, timeout=timeout, context=tls.context()) as r:  # send and wait
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:  # the gateway answered with an error
             said = e.read()[:200]  # its message, short

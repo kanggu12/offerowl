@@ -119,11 +119,15 @@ class SetupGuide(unittest.TestCase):
             ctx.add_init_script(init)
         if state:  # the state as the server would answer it in another situation
             def stood_in(route):
-                r = route.fetch()  # the real answer
-                st = r.json()
-                state(st)  # changed in place
-                route.fulfill(response=r, json=st)
-            ctx.route("**/api/v1/state*", stood_in)
+                # the whole answer each time: an unchanged state is a 304 with no body, and a route that could not read it never answered
+                r = route.fetch(headers={k: v for k, v in route.request.headers.items() if k != "if-none-match"})
+                body = r.json()
+                st = body if "/api/v1/state" in route.request.url else body.get("state")  # a write's answer carries the state too
+                if st:
+                    state(st)  # changed in place
+                route.fulfill(response=r, json=body)
+            for path_of in ("state", "onboarding"):  # the poll, and the guide's closing, whose own answer could land after a poll's
+                ctx.route(f"**/api/v1/{path_of}*", stood_in)
         p = ctx.new_page()
         p.on("pageerror", lambda e: self.errors.append("page: " + str(e)))
         p.on("console", lambda m: self.errors.append("console: " + m.text) if m.type == "error" and "net::ERR_NETWORK_CHANGED" not in m.text else None)   # but the browser's own word that the PC's network changed under a request (another program's network came or went): the next poll asks again
@@ -166,6 +170,31 @@ class SetupGuide(unittest.TestCase):
         self.assertEqual("", p.evaluate("location.search"))  # the earlier workspace's address is gone
         self.assertFalse(p.evaluate("document.getElementById('toast').classList.contains('show')"))  # with no note about it
         self.assertFalse([u for u in asked if "/api/v1/insights" in u])  # the remembered view was never drawn under the guide
+
+    def test_a_state_from_before_the_closing_does_not_open_it_again(self):
+        # a poll that went out before the guide was closed, answered after: "done, and now not" read as a new first run
+        p = self.page()
+        self.assertTrue(p.evaluate(OPEN))
+        held = []  # the one poll whose answer waits: its route and the real answer, read before the closing
+
+        def hold(route):
+            if held:  # every other one goes through
+                route.continue_()
+                return
+            held.append((route, route.fetch(headers={k: v for k, v in route.request.headers.items() if k != "if-none-match"})))
+        p.route("**/api/v1/state*", hold)
+        p.evaluate("void refresh()")  # the poll
+        for _ in range(100):
+            if held:
+                break
+            p.wait_for_timeout(50)
+        self.assertIs(False, held[0][1].json()["onboarding"]["done"])  # its answer is from before
+        self.closed_by(p, "esc")
+        p.wait_for_function("S.onboarding.done === true")  # the closing was answered
+        held[0][0].fulfill(response=held[0][1])  # now the late one lands
+        p.wait_for_timeout(700)
+        self.assertFalse(p.evaluate(OPEN))  # still closed
+        self.assertIs(True, p.evaluate("S.onboarding.done"))  # and the page holds the newer state
 
     def test_closing_it_records_the_first_run_for_every_browser(self):
         # closing the guide changed only this browser's flag: another browser, and this one with its storage cleared,
@@ -313,7 +342,7 @@ class SetupGuide(unittest.TestCase):
         self.assertIn(sum(n in said for n in NAMES), (0, len(NAMES)), said)  # the agents named together or not at all, never one alone
         self.assertFalse([n for n in NAMES if n in p.evaluate("document.querySelector('.barchip').getAttribute('aria-label')")])  # the bar's chip names none
         self.closed_by(p, "esc")  # the guide closed: the agent's sheet from the bar, and Make's agent card, offer the same keys
-        p.evaluate("refresh()")  # a poll: the stood-in card again (closing answered with the real one)
+        p.evaluate("refresh()")  # a poll: the stood-in card again
         p.click(".barchip")
         for where in (".barpop .pop", "#canvas .agentcard"):
             links = p.evaluate(f"[...document.querySelectorAll('{where} .ag-get a.btn')].map((e) => [e.textContent, e.href])")
@@ -409,6 +438,42 @@ class SetupGuide(unittest.TestCase):
         self.assertTrue(p.get_by_text("Time to first token", exact=True).first.is_visible())  # one key away
         p.evaluate("render()")  # the next state's redraw
         self.assertTrue(p.evaluate(f"document.querySelector('{card} .ag-more').open"))  # stays open
+
+
+@unittest.skipIf(shutil.which("node") is None, "the page's words are read with Node.js")
+class ComputerWords(unittest.TestCase):
+    """The page calls the computer what its person calls it: this PC, and on a Mac this Mac."""
+
+    def words(self, platform: str, system: str, lang: str, texts: list) -> list:
+        """Each text as the page shows it: the browser's platform first, then the state's word for where Offerowl runs."""
+        js = r"""
+const fs = require("fs"), vm = require("vm"), [dir, platform, system, lang, texts] = process.argv.slice(1);
+const page = { navigator: { platform, language: lang, languages: [lang] }, localStorage: { getItem: () => null }, location: { search: "" }, URLSearchParams,
+  document: { documentElement: {} }, UI: {} };
+vm.createContext(page);
+for (const f of ["i18n.js", "i18n/ko.js"]) vm.runInContext(fs.readFileSync(dir + "/" + f, "utf8"), page);
+const core = fs.readFileSync(dir + "/core.js", "utf8"), at = core.indexOf("function ownJob(");
+vm.runInContext(core.slice(at, core.indexOf("\n}", at) + 2), page);
+if (system) vm.runInContext("ownJob({ system: " + JSON.stringify(system) + ", jobs: [] })", page);
+process.stdout.write(JSON.stringify(JSON.parse(texts).map((x) => vm.runInContext("t", page)(...x))));
+"""
+        static = ROOT / "apps" / "panel" / "static"
+        out = subprocess.run(["node", "-e", js, str(static), platform, system, lang, json.dumps(texts)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual("", out.stderr)
+        return json.loads(out.stdout)
+
+    def test_a_mac_is_called_a_mac_in_both_languages(self):
+        texts = [["Stays on this PC"], ["This PC ran out of memory while typesetting."], ["This PC did not let a file of the documents be written."], ["GPU & HPC"],
+                 ["The PDFs are made on this PC."]]
+        self.assertEqual(["이 Mac에만 둠", "조판하는 동안 이 Mac의 메모리가 모자랐습니다.", "이 Mac이 서류 파일을 쓰지 못하게 막았습니다.", "GPU·HPC", "PDF를 이 Mac에서 만듭니다."],
+                         self.words("MacIntel", "mac", "ko", texts))
+        self.assertEqual(["Stays on this Mac", "This Mac ran out of memory while typesetting.", "This Mac did not let a file of the documents be written.", "GPU & HPC",
+                          "The PDFs are made on this Mac."], self.words("MacIntel", "mac", "en", texts))
+
+    def test_the_word_follows_where_offerowl_runs_and_never_a_persons_own_words(self):
+        self.assertEqual(["이 PC에만 둠"], self.words("MacIntel", "linux", "ko", [["Stays on this PC"]]))  # a Mac's browser on a panel in a container
+        self.assertEqual(["Stays on this PC"], self.words("Win32", "win", "en", [["Stays on this PC"]]))
+        self.assertEqual(["예: PC는 이 PC"], self.words("MacIntel", "mac", "ko", [["e.g. {x}", {"x": "PC는 이 PC"}]]))  # what goes into a sentence stays as written
 
 
 if __name__ == "__main__":

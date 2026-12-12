@@ -19,7 +19,7 @@ claude mcp add offerowl -- "$PWD/offerowl" mcp
 
 On Windows, from the checkout: `claude mcp add offerowl -- python C:\path\to\offerowl mcp`. The desktop app starts them
 too, with no checkout: `claude mcp add offerowl -- <the app> mcp`, where `<the app>` is the program's full path
-(`C:\path\to\offerowl.exe`, `/path/to/offerowl` on Linux, `/path/to/Offerowl.app/Contents/MacOS/Offerowl` on macOS).
+(`C:\path\to\offerowl.exe`, `/path/to/offerowl` on Linux, `/Applications/Offerowl.app/Contents/MacOS/Offerowl` on macOS).
 `claude mcp add --scope user offerowl -- ...` has it in every project; the option goes before `--`.
 
 | Option | What it does |

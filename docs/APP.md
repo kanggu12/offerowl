@@ -30,7 +30,7 @@ Options of `apps/panel/server.py`:
 - `--open`: open the panel in the browser.
 
 The panel serves each job's interview kit at its own address, `/kit/<job>/` (the kit's own search page), `/kit/<job>/deck`, `/kit/<job>/cue` and `/kit/<job>/talk` (the talk's script and its two PDFs), and its similarity and practice API under `/kit/<job>/api/`, so one address holds everything: the interview tab draws its parts itself and reads the kit there, the print keys open its printable pages, and each job's kit runs on a free port of its own inside the panel (the last four kept), so two tabs on two jobs never swap one kit under the other. The desktop app takes `--no-browser`,
-`--no-tray`, `--port N` and `--check`.
+`--no-tray`, `--port N`, `--stop` and `--check`.
 
 ## The data folder
 
@@ -72,7 +72,8 @@ The panel serves each job's interview kit at its own address, `/kit/<job>/` (the
     lists these folders and deletes them.
 - `logs/`. Each log is capped with one older file kept: `panel.log` (2 MB), `app.log` (2 MB) and
   `server-console.log` (2 MB).
-- `app.lock`: one copy of the app at a time.
+- `app.lock`: one copy of the app at a time. A second start opens the panel of the copy that runs, or, when that copy is an
+  older version, quits it and takes its place. `--stop` quits the copy that runs, as the installers do before they replace it.
 
 ## Make
 
@@ -182,7 +183,7 @@ scaled down to the width (a pinch enlarges them).
   language), phone, location, links (one a line), the headline and the introduction, and what you want from an offer (the
   salary's range, currency and basis, when you can start, the notice period, work authorization, places and way of
   working), saved as you type (one
-  undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, kept as
+  undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, or on a Mac an iPhone's HEIC, which goes on as a JPEG; kept as
   `profile/photo.*`, a PNG's transparency kept, so the theme's header colour shows behind a cut-out photo; "On the resume" takes it off without removing it, and "Remove" puts it in the Trash, its note holding
   Undo). They stay on this PC.
 - **Your files**: drop them or choose them, or try the example person. Each file shows its reading state and how many
@@ -392,8 +393,8 @@ every dated step.
   is so on the best card (with the kit's own `weak_hint`), its best three cards, and one row that opens the rest; a question
   no script matches says so where the answers stand, with the key back to the contents (or the kit's script for questions
   without one, when it names one). Typing anywhere in the view, a Korean letter too, goes to the box. Both, KO
-  and EN choose the scripts' language (Alt+1 to Alt+3 while the keyboard is in the view, where
-  they take the place of the panel's own Alt+1 and on); the settings key sets the type size and
+  and EN choose the scripts' language (Alt+1 to Alt+3, Option on a Mac, while the keyboard is in the view,
+  where they take the place of the panel's own Alt+1 and on); the settings key sets the type size and
   the column width. The ranking is the kit's own (the same lines of code as its page, `tests/packaging/test_kit_engine.py`):
   keywords with Korean stemming and synonym groups, and with `OFFEROWL_SEARCH_MODEL` set a similarity switch for bge-m3
   ([INTERVIEW.md](INTERVIEW.md#the-search-view-serve)), which asks before it turns off. The view stays as it is while you
@@ -441,7 +442,7 @@ every dated step.
 - The kit's printable pages (the talk, the deck and the cue cards at `/kit/<job>/...`) answer a page of the panel's own while
   there is nothing on them yet (no talk made, no script), with the key back to the Interview tab.
 - **Your materials** (`apps/api/services/applications/materials.py`), under the scripts: files prepared for the job with other tools, kept byte for
-  byte with their SHA-256: PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG and JPG, 50 MB each at most; any other kind is
+  byte with their SHA-256: PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG and JPG (a HEIC picture on a Mac is kept as a JPEG), 50 MB each at most; any other kind is
   refused with `material_kind`, and a file whose bytes are not the kind its name says (a PDF that is no PDF) with `not_that_kind`.
   Drop them on the part (a folder is walked) or choose them. A name loses the characters a disk
   refuses, and a name already there gets a number. A row (name, kind, size, the day it came) opens on its preview: the page
@@ -606,8 +607,8 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 ### Everywhere
 
 - Korean and English, light and dark: in Settings; the browser keeps the choice.
-- Autosave and undo: every change is saved at once, and "Saved" says so. Undo (the bar, Ctrl+Z outside a field, or the
-  History tab) takes back the last change; a removal's note holds an Undo key of its own for that change alone.
+- Autosave and undo: every change is saved at once, and "Saved" says so. Undo (the bar, Ctrl+Z or Cmd+Z outside a field, or
+  the History tab) takes back the last change; a removal's note holds an Undo key of its own for that change alone.
 - Questions before what cannot be taken back (deleting for good, emptying the Trash, restoring a backup, undoing from the
   History tab, emptying the command bar's history) come on the panel's own sheet, never the browser's: its title says what happens, its lines what stays,
   and the safe key holds the keyboard, so Enter, Esc or a click beside it says no.
@@ -680,8 +681,9 @@ and talk script with these same parts.
   request for less. It is the person's setting, as the theme and the language are: kept by the server, followed by every
   browser of the panel once picked.
 - Everything works with the keyboard: Tab order follows the page, arrows move between the inspector's tabs, Enter or
-  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+6 open the views, Ctrl+K (Cmd+K) opens the
-  command bar, Ctrl+Z undoes.
+  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+6 (Option on a Mac) open the views,
+  Ctrl+K (Cmd+K) opens the command bar, Ctrl+Z (Cmd+Z) undoes. The keys work on a Korean layout too, and a key an input
+  method is using (the Enter that ends a Korean syllable) is left to it in every box.
 - Screen readers get names for the panes, the tabs, every key with an icon, the lamps and the state of each sentence;
   a skip link leads to the document.
 - Contrast is measured in both looks (tests/app/audit.js): 4.5:1 for text, 3:1 for large text.
@@ -720,6 +722,19 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   after the removal stays), copied to the Desktop and read back, left out of a backup's pictures, and previewed by kind; a deck
   and a Word file are printed in the render container where its image is built (skipped elsewhere), and the converter's command
   is checked without Docker.
+- `test_app_update.py`: the desktop app beside a copy of itself that runs, as real processes: a newer one takes an older one's
+  place, the same version opens the panel that is there, `--stop` ends the running copy with its server, and a kill is heard
+  while the icon's loop runs.
+- `test_tls.py`: an https address reached with the system's certificates where Python finds none, against a server with a
+  made-up certificate on this PC.
+- `test_intake.py`: what a Mac hands over, at every door it comes in by (`src/intake.py`): names and words with each Korean
+  syllable as its letters, a posting pasted or sent as a file that still names its application and its closing day, a zip the
+  Finder made, a workspace brought over from a Mac's disk, and a path opened as the disk gave it; folders a Mac shows as one
+  document (a Pages file, a photo library) never walked, a folder the system keeps shut and a file in iCloud alone said; a
+  screenshot and a scan read by the Mac's own recognition (`apps/api/macocr.js`, run by Node with the Mac's parts stood in for); an
+  iPhone's HEIC at every door that takes a picture, upright, and the words it is refused with away from a Mac; a
+  photo a phone stored on its side, staged upright for Word and LibreOffice; a
+  backup Safari unpacked by itself and the Finder zipped again, restored.
 - `test_mcp.py`: the MCP server of `offerowl mcp` against a real panel on the fictional example: the protocol over stdio through
   the launcher, every reading tool, tailoring, the kit and its search, board moves and reminders, the procedure, the depth
   review's tools and a rule kept, read-only mode, the address check, and the error a missing panel gives ([MCP.md](MCP.md)).

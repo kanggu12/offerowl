@@ -16,13 +16,16 @@ import http.client  # the connection to the address that was checked
 import ipaddress  # private addresses
 import re  # the closing day's words
 import socket  # the name's addresses
-import ssl  # TLS to that address, checked against the link's name
+import ssl  # a refused certificate
 import time  # the fetch's deadline
 import urllib.parse  # the link's parts
 import urllib.request  # the fetch through a proxy
 from pathlib import Path  # paths
 
+import tls  # src/tls.py: the certificates a page's address is checked against
+
 from ...core.stamps import _cached  # a posting's length and first line, worked out once per version of its file
+from intake import nfc  # src/intake.py: a posting's words in one spelling, however they came
 
 MAX_BYTES = 2_000_000  # a posting page is never larger than this
 CODES = ("bad_link", "unreachable", "too_large", "not_text", "empty")  # the refusals fetch() says; any other ValueError is the link's own fault
@@ -217,7 +220,7 @@ def file_text(name: str, data: bytes) -> str:
             text = ingest.ocr(f, block=True)
         else:  # a PDF's text layer (a scan by OCR), a Word or HWPX file's paragraphs, plain text
             text = ingest.to_text(f)
-    text = "\n".join(line.rstrip() for line in str(text or "").replace("\r\n", "\n").splitlines()).strip()  # one kind of line end
+    text = "\n".join(line.rstrip() for line in nfc(str(text or "")).replace("\r\n", "\n").splitlines()).strip()  # one spelling, one kind of line end
     if not text:
         raise ValueError("file_empty")
     return text
@@ -305,7 +308,7 @@ class PinnedTLS(http.client.HTTPSConnection):
     """The same over TLS: the certificate is checked against the name, the connection goes to a checked address."""
 
     def __init__(self, host: str, port, addrs: list, deadline: float):
-        super().__init__(host, port, timeout=TIMEOUT, context=ssl.create_default_context())  # the system's trust and hostname check
+        super().__init__(host, port, timeout=TIMEOUT, context=tls.context())  # the system's trust and hostname check
         self.addrs, self.deadline = addrs, deadline
 
     def connect(self):
@@ -381,6 +384,7 @@ def _fetch(url: str, allow_local: bool = False) -> dict:
         body = data.decode(charset, errors="replace")  # text
     except LookupError:  # a charset Python does not know (a made-up or mistyped name): read as UTF-8, the web's usual one
         body = data.decode("utf-8", errors="replace")
+    body = nfc(body)  # a page written on a Mac may spell its Korean letter by letter
     if ctype.startswith("text/plain"):  # already text
         text, title = body.strip(), ""  # as it is
     else:  # HTML
@@ -427,6 +431,8 @@ def fetch_direct(u, allow_local: bool, deadline: float) -> tuple:
                 raise ValueError("unreachable")
             ctype, charset = page_kind(r.headers)
             return r.status, ctype, charset, read_capped(r, deadline, conn.sock)
+        except ssl.SSLError as exc:  # a certificate nobody here vouches for: Python counts that one a ValueError too, and it read as a fault of the link
+            raise ValueError("unreachable") from exc
         except ValueError:  # our own refusals
             raise
         except Exception as exc:  # unreachable, timed out, refused, a TLS problem
@@ -439,7 +445,7 @@ def fetch_direct(u, allow_local: bool, deadline: float) -> tuple:
 def fetch_through_proxy(u, deadline: float) -> tuple:
     """(status, type, charset, bytes) fetched through the person's proxy, every redirect checked (CheckedRedirect)."""
     req = urllib.request.Request(urllib.parse.urlunsplit(u), headers={"User-Agent": "offerowl", "Accept": "text/html,text/plain"})  # one GET
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler(), CheckedRedirect(False))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler(), CheckedRedirect(False), urllib.request.HTTPSHandler(context=tls.context()))
     try:
         with opener.open(req, timeout=min(TIMEOUT, max(0.1, deadline - time.monotonic()))) as r:  # bounded in time
             ctype, charset = page_kind(r.headers)

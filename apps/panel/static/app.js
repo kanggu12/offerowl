@@ -136,7 +136,7 @@ function drawMenu() {                                                           
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-modal": "true", "aria-label": t("Settings") },
-    h("div", { class: "menu-head" }, h("h2", { text: t("Settings") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.menu = false; render(); } }, icon("close"))),   // its name, and a key that closes it (Esc and a click outside close it too)
+    h("div", { class: "menu-head" }, h("h2", { text: t("Settings") }), h("button", { class: "btn icon ghost", type: "button", "data-key": "menu-close", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.menu = false; render(); } }, icon("close"))),   // its name, and a key that closes it (Esc and a click outside close it too)
     h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("list"), t("Setup guide")),   // the four steps again (setup.js); a list of steps, not a tick a menu reads as "chosen"
     h("hr"),
     h("h3", {}, icon("sun"), t("Theme")),
@@ -246,7 +246,7 @@ function agentPanel(sheet = false) {                                            
       c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") }))),
     c.errors ? h("p", { class: "ag-err", text: t("{n} errors, last {code}", { n: c.errors, code: (c.last_error && (ERR_WORDS[c.last_error.code] ? t(ERR_WORDS[c.last_error.code]) : c.last_error.code)) || "" }) }) : null) : null;
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
-    sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it
+    sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "data-key": "agent-close", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it
     h("div", { class: "src", "data-state": lamp[0] },
       h("div", { class: "src-top" }, sheet && (a.backend === "none" || a.backend === "auto") ? null : h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),   // the sheet's head names it already: a row with no agent chosen, or none found, says only its state
       who, help,
@@ -302,7 +302,7 @@ function drawPane(el, name, fn) {                                               
   if (el._key === key) return;                                                      // the same: typing and focus stay
   if (UI.inplace && el.id === "canvas") return;
   if (UI.dragging && el.id === "canvas") return;                                    // a card is held on the board: a redraw would drop it from the hand                                     // a sentence is being typed on the page: drawn again when it ends
-  if (UI.composing && el.contains(document.activeElement)) return;                  // a Korean syllable is being put together here: a new box would break it
+  if (composingIn(el)) return;                                                      // a Korean syllable is being put together here: a new box would break it
   if (window.comboOpenIn && window.comboOpenIn(el)) { UI.redrawAfterList = true; return; }   // a dropdown's list is open in this pane: drawn once it closes (combo.js), never shut under the pointer
   const focus = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : null;  // where the keyboard was
   const scroll = el.scrollTop;                                                      // where a scrolling pane was
@@ -313,6 +313,7 @@ function drawPane(el, name, fn) {                                               
   if (same) el.style.minHeight = `${el.offsetHeight}px`;                            // held until the pages land
   fn(el);                                                                           // drawn
   if (window.comboDress) window.comboDress(el);                                     // its dropdowns dressed now (combo.js), so the keyboard can go back to one
+  growBoxes(el);                                                                    // its boxes as tall as their words, in a browser that does not see to it
   el._key = el.id === "canvas" && kitFramed() ? paneKey(name) : key;                // remembered; with a kit's frame just placed, as the key reads with the frame up, so the next poll finds nothing changed
   if (el.id === "canvas") el._at = `${UI.view}|${UI.doc}`;                          // what it shows, for the next draw
   afterDraw(el, name);                                                              // what is new in it moves, once (motion.js)
@@ -378,9 +379,11 @@ function renderNow() {                                                          
 
 document.addEventListener("keydown", (e) => {                                       // keys that work everywhere
   if (UI.confirm != null) return;                                                   // the panel's question is answered first (core.js askFirst holds its keys)
+  if (imeKey(e)) return;                                                            // a syllable being put together in a field: its Escape closes no sheet behind it
   if (e.key === "Tab" && UI.setup != null) { trapTab(e, document.querySelector("#setup .setup")); if (e.defaultPrevented) return; }   // the guide: Tab and Shift+Tab go round in it, never out to the page behind
   if (e.key === "Tab" && UI.menu) { trapTab(e, document.getElementById("menu")); if (e.defaultPrevented) return; }   // the settings: the page behind is dimmed
   if (e.key === "Tab" && UI.agentPop) { trapTab(e, document.querySelector(".barpop .pop")); if (e.defaultPrevented) return; }   // the agent's panel too
+  if (e.key === "Tab" && (UI.askOpen || UI.depthOpen) && document.activeElement === document.body) { trapTab(e, document.getElementById(UI.askOpen ? "askpanel" : "depthpanel")); if (e.defaultPrevented) return; }   // a click on the Ask or the depth sheet left the keyboard nowhere: Tab goes into it, as it goes round in it
   const field = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;  // typing in a field
   if (e.key === "Escape") {                                                         // close what is open
     if (UI.setup != null) { closeSetup(); return; }                                 // the setup guide, first: it lies over everything
@@ -400,8 +403,9 @@ document.addEventListener("keydown", (e) => {                                   
   }
   if (UI.setup != null) return;                                                     // the guide is modal: no undo or view change behind it, unseen
   if (e.defaultPrevented) return;                                                   // a part of the page took the key as its own (the scripts' Alt+1 to Alt+3 choose their language)
-  if (!field && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }  // undo outside a field
-  if (!field && e.altKey && /^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) { e.preventDefault(); go(VIEWS[Number(e.key) - 1][0]); }  // Alt+1 and on: the views
+  if (!field && (e.ctrlKey || e.metaKey) && letterKey(e) === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }  // undo outside a field
+  const at = !field && e.altKey ? Number(digitKey(e)) : 0;                         // Alt+1 and on (a Mac's Option+1): the views
+  if (at >= 1 && at <= VIEWS.length) { e.preventDefault(); go(VIEWS[at - 1][0]); }
 });
 document.addEventListener("click", (e) => {                                         // a click outside an open dropdown closes it
   if (UI.menu && !e.target.closest("#menu") && !e.target.closest("#more")) { UI.menu = false; render(); }
@@ -459,7 +463,7 @@ async function questionsFromFile(jid, f) {                                      
   try {
     const r = await postFile(`/api/v1/jobs/questions/file?job=${enc(jid)}`, f);
     const j = await r.json().catch(() => ({}));                                     // its answer
-    if (r.ok) questionsSaid(j); else toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad");   // counted as a paste is (views.js)
+    if (r.ok) questionsSaid(j); else toast(/^heic/.test(j.what || "") ? errorText({ message: j.what }) : t("No question was found in it. Paste the form's questions as they appear."), null, "bad");   // counted as a paste is (views.js)
   } catch (_) { toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad"); }
   refresh();                                                                        // the card shows them
 }
@@ -467,8 +471,8 @@ $("photopick").addEventListener("change", async (e) => {                        
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one picture
   try {
     const r = await postFile("/api/v1/photo", f);
-    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : t("Use a JPEG or PNG photo."), null, "bad"); return; }   // refused
-    const j = await r.json().catch(() => ({}));                                    // the old photo's place in the Trash, if there was one
+    const j = await r.json().catch(() => ({}));                                    // the old photo's place in the Trash, if there was one, or why not
+    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : /^heic/.test(j.what || "") ? errorText({ message: j.what }) : t("Use a JPEG or PNG photo."), null, "bad"); return; }   // refused
     if (j.replaced) {                                                               // changed: the one before waits in the Trash, and Undo puts it back
       UI.trashUndo = { id: j.replaced, step: S.undo_id || null, what: t("Your photo"), done: t("Photo put back.") };
       toast(t("The photo was changed. The old one is in the Trash."), { words: t("Undo"), run: () => { UI.trashUndo = null; return act("/api/v1/removed/restore", { id: j.replaced }, t("Photo put back.")); } }, "done");
@@ -481,9 +485,10 @@ $("stylepick").addEventListener("change", async (e) => {                        
   let pack = null;                                                                  // its rules
   try { pack = JSON.parse(await f.text()); } catch (_) { /* not JSON */ }
   if (!pack || typeof pack !== "object" || Array.isArray(pack)) { toast(t("That file is not a rules file."), null, "bad"); return; }
-  const name = f.name.replace(/\.json$/i, "");                                       // the name it is kept under, as the server makes it
+  const name = f.name.normalize("NFC").replace(/\.json$/i, "");                      // the name it is kept under, as the server makes it: a Mac names files with each Korean syllable as its letters
   const kept = name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 60).replace(/^[-.]+|[-.]+$/g, "") || "mine";   // a safe file name, "mine" when nothing is left
-  if ((S.styles || []).includes(kept === "default" ? "mine" : kept) && !await askFirst({ title: t("Replace the rules {name}?", { name: kept === "default" ? "mine" : kept }), text: t("The rules kept under that name are replaced by this file. Undo brings them back."), ok: t("Replace") })) return;   // a pack of that name is there: asked first
+  const there = (S.styles || []).find((s) => s.toLowerCase() === (kept === "default" ? "mine" : kept).toLowerCase());   // one kept already, in any case: a Mac's disk and Windows' hold them as one file
+  if (there && !await askFirst({ title: t("Replace the rules {name}?", { name: there }), text: t("The rules kept under that name are replaced by this file. Undo brings them back."), ok: t("Replace") })) return;   // a pack of that name is there: asked first
   const r = await act("/api/v1/style", { name, pack });                            // checked and kept, then in use
   if (r) toast(t("The rules {name} are in use.", { name: r.style }), null, "done");
 });
@@ -519,8 +524,12 @@ document.addEventListener("drop", async (e) => {                                
   makeFrom({ files: await droppedFiles(e.dataTransfer) });                          // folders walked, then the run
 });
 
-document.addEventListener("compositionstart", () => { UI.composing = true; }, true);   // an input method starts a syllable
-document.addEventListener("compositionend", () => { UI.composing = false; setTimeout(render, 0); }, true);   // done: what waited is drawn
+document.addEventListener("compositionstart", (e) => { UI.composing = e.target; }, true);   // an input method starts a syllable: the box it is typed in
+document.addEventListener("compositionend", () => { UI.composing = null; setTimeout(render, 0); }, true);   // done: what waited is drawn
+function composingIn(el) {                                                          // a syllable is being put together in a box of this part, now
+  const box = UI.composing;                                                         // the box it began in: one that left the page, or lost the keyboard, has no syllable (its end is never heard)
+  return !!(box && box.isConnected && el.contains(box) && box.contains(document.activeElement));
+}
 let addressRead = false;                                                            // the window's own address is read once, with the first state
 function fromAddress() {                                                            // /?job=<id>&show=scripts: a window opened from an application's Interview tab, on its scripts over the whole width
   if (addressRead) return;

@@ -8,6 +8,7 @@ import pathlib  # paths
 import re  # find command names at the start of help lines
 import shutil  # copy a few repository files into a temp tree
 import subprocess  # run the launcher through its shebang once
+import sys  # this Python
 import tempfile  # throwaway folders
 import unittest  # the test framework (standard library, nothing to install)
 
@@ -73,6 +74,24 @@ class HelpTest(unittest.TestCase):
         r = run_launcher("biuld", env=clean_env(OFFEROWL_LANG="en"))
         self.assertEqual(r.returncode, 2)
         self.assertIn("`build`", r.stderr)  # did you mean
+
+
+class OldPythonTest(unittest.TestCase):
+    """macOS's own python3 is 3.9, which Offerowl's modules cannot be read by: it stopped with a TypeError and a traceback."""
+
+    def start(self, script: pathlib.Path, *args: str, **env: str) -> subprocess.CompletedProcess:
+        """The script in a Python that says it is 3.9.6."""
+        code = f"import runpy, sys; sys.version_info = (3, 9, 6, 'final', 0); sys.argv = sys.argv[1:]; runpy.run_path({str(script)!r}, run_name='__main__')"
+        return subprocess.run([sys.executable, "-c", code, str(script), *args], capture_output=True, text=True, encoding="utf-8", env=clean_env(**env), timeout=60)
+
+    def test_every_start_from_the_source_says_what_to_install(self):
+        for script, args in ((LAUNCHER, ["--help"]), (ROOT / "apps" / "panel" / "server.py", ["--help"]), (ROOT / "apps" / "desktop" / "app.py", ["--help"])):
+            with self.subTest(script.name):
+                r = self.start(script, *args, OFFEROWL_LANG="en")
+                self.assertEqual(1, r.returncode)
+                self.assertIn("Python 3.10 or newer is needed, and this is Python 3.9.6", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("Python 3.10 이상이 필요합니다", self.start(LAUNCHER, OFFEROWL_LANG="ko").stderr)
 
 
 class LlmCommandTest(unittest.TestCase):
@@ -169,10 +188,10 @@ class LaterPhaseProgramsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
-        # The launcher and the two modules it imports: enough to run every command that does not need the example.
+        # The launcher and the four modules it imports: enough to run every command that does not need the example.
         shutil.copy(LAUNCHER, self.root / "offerowl")
         (self.root / "src").mkdir()
-        for name in ("resume.py", "llm.py"):
+        for name in ("oldpython.py", "resume.py", "llm.py", "intake.py"):
             shutil.copy(ROOT / "src" / name, self.root / "src" / name)
 
     def write(self, rel: str, text: str) -> None:

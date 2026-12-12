@@ -100,6 +100,15 @@ def desktop_dir() -> Path:
     return Path.home() / "Desktop"  # macOS and the rest
 
 
+def desktop_refused(exc: OSError) -> bool:
+    """The system did not let a file on the Desktop be written, listed or read back: on macOS the person answered "Don't
+    Allow" when it asked, elsewhere the folder's own rights or Windows' protection of folders."""
+    if not isinstance(exc, PermissionError) or exc.errno is None:  # another problem, or a rule of Offerowl's own
+        return False
+    desk = os.path.join(str(desktop_dir()), "")  # with its last separator: "Desktop 2" is another folder
+    return any(isinstance(f, (str, os.PathLike)) and os.path.join(str(f), "").startswith(desk) for f in (exc.filename, exc.filename2))
+
+
 def open_in_files(path: Path) -> bool:
     """Show a folder in the system's file manager. False when this system has none to open."""
     try:

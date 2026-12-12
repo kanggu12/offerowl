@@ -33,10 +33,10 @@ import subprocess  # LibreOffice, here or in the render container
 import tempfile  # a working folder for LibreOffice on this PC
 import threading  # one preview made at a time
 import time  # the age of a working folder a stopped conversion left
-import unicodedata  # one spelling of a name that a Mac sends decomposed
 import urllib.parse  # a file's own name in a header, as RFC 6266 writes it
 from pathlib import Path  # paths
 
+from intake import nfc  # src/intake.py: one spelling of a name that a Mac sends decomposed
 from ...core.workspace import drop_broken, dump_json, now_minute, read_json, retried, sha256, tmp_name, today, write_json  # files, their one spelling, and their hashes
 
 ROOT = Path(__file__).resolve().parents[4]  # the repository (or the app's bundle)
@@ -136,7 +136,7 @@ def path_of(ws, jid: str, rec: dict) -> Path:
 def safe_name(name: str) -> tuple[str, str]:
     """(stem, kind) of a file name as it is kept: no folders of any system, no character a system refuses, no device name of
     Windows, at most 180 bytes. Raises ValueError("material_kind") for a kind a job does not keep."""
-    base = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name or ""))[-1])  # the name without its folders, in one spelling
+    base = nfc(re.split(r"[\\/]", str(name or ""))[-1])  # the name without its folders, in one spelling
     stem, dot, ext = base.rpartition(".")  # the last extension decides the kind
     ext = ext.lower().strip()  # NOTES.MD is a markdown file too
     ext = {"jpeg": "jpg"}.get(ext, ext)  # a phone's photo.jpeg is a picture like photo.jpg, kept under the one kind
@@ -193,8 +193,8 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
         items = records(ws, jid)  # every record, the removed ones too: their files are still here
         gone = removed(ws, jid)  # the ids taken off the list
         listed = [r for r in items if r["id"] not in gone]  # what the list shows
-        came = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name))[-1])  # the name it came with
-        if any(r.get("sha256") == digest and unicodedata.normalize("NFC", str(r.get("name") or "")) == came for r in listed):  # the very same file under the same name is listed already (it came in again as "(2)")
+        came = nfc(re.split(r"[\\/]", str(name))[-1])  # the name it came with
+        if any(r.get("sha256") == digest and nfc(str(r.get("name") or "")) == came for r in listed):  # the very same file under the same name is listed already (it came in again as "(2)")
             raise ValueError("material_duplicate")
         taken = {p.name.lower() for p in d.iterdir()} | {str(r.get("file") or "").lower() for r in items}  # on disk and in the index
         file, twin = free_name(taken, stem, ext)  # a twin gets a number
@@ -206,7 +206,7 @@ def add(ws, jid: str, name: str, data: bytes) -> dict:
             dest.unlink(missing_ok=True)  # never listed half kept
             raise ValueError("not_kept")
         n = 1 + max([int(r["id"][1:]) for r in raw] or [0])  # the next id: ids are never used twice, a deleted one's neither
-        given = unicodedata.normalize("NFC", re.split(r"[\\/]", str(name))[-1])  # the name it came with, without its folders
+        given = nfc(re.split(r"[\\/]", str(name))[-1])  # the name it came with, without its folders
         if len(given) > 200:  # a name longer than any list shows: shortened before its extension, which says its kind
             given = given[:200 - len(ext) - 1].rstrip() + "." + given.rpartition(".")[2]
         titles, k = {str(r.get("title") or "").lower() for r in listed}, 1  # the names the list shows (one name in any case, as Windows and macOS hold them): a removed copy never takes a number
@@ -355,7 +355,7 @@ def read_text(path: Path) -> tuple[str, bool]:
     with path.open("rb") as f:  # only the start of a long file is read
         data = f.read(TEXT_BYTES + 1)  # one byte more says whether there is more
     cut = len(data) > TEXT_BYTES  # longer than shown
-    return decode(data[:TEXT_BYTES], final=not cut), cut  # what is shown
+    return nfc(decode(data[:TEXT_BYTES], final=not cut)), cut  # what is shown
 
 
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")  # a code fence opens or closes
@@ -602,15 +602,9 @@ def resume_local() -> bool:
 
 
 def soffice_path() -> str | None:
-    """This PC's own LibreOffice: on PATH, else where its installer puts it on Windows and macOS (neither adds it to PATH)."""
-    found = shutil.which("soffice") or shutil.which("libreoffice")  # Linux packages, or a PATH the person set
-    if found:  # on PATH
-        return found
-    for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):  # Windows: both program folders
-        if base and (Path(base) / "LibreOffice" / "program" / "soffice.exe").is_file():  # its installer's place
-            return str(Path(base) / "LibreOffice" / "program" / "soffice.exe")
-    mac = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")  # macOS: the app as dragged into Applications
-    return str(mac) if mac.is_file() else None  # none here
+    """This PC's own LibreOffice, or None (src/resume.py knows the places)."""
+    import resume  # the engine: it prints a person's own Word file with the same LibreOffice
+    return resume.soffice_path()
 
 
 def convert(src: Path, dest: Path) -> str:
@@ -639,7 +633,8 @@ def convert(src: Path, dest: Path) -> str:
             cmd, limit = ["bash", "-c", script, "_", str(work), str(staged), (work / "lo").as_uri()], CONVERT_S + 30
         else:  # this PC's LibreOffice, without the container's font step
             cmd, limit = [soffice, f"-env:UserInstallation={(work / 'lo').as_uri()}", "--headless", "--convert-to", "pdf", "--outdir", str(work), str(staged)], CONVERT_S
-        code, out = run(cmd, limit)  # bounded in time
+        here = not inside and not container  # this PC's own LibreOffice, which on a Mac is told where the fonts are
+        code, out = run(cmd, limit, *([resume.office_env(work / "lo")] if here else []))  # bounded in time
         made = work / "in.pdf"  # LibreOffice names it after the file
         if code != 0 or not made.is_file() or made.stat().st_size == 0:  # it did not print
             log.warning("material conversion failed (%s): %s", code, out[-2000:])  # the tool's words, for the log only
@@ -673,11 +668,11 @@ def sweep_stale() -> None:
                 log.info("removed a conversion's folder left behind: %s", kid.name)  # the folder's random name, never the file's
 
 
-def run(cmd: list[str], timeout: float) -> tuple[int | None, str]:
+def run(cmd: list[str], timeout: float, env: dict | None = None) -> tuple[int | None, str]:
     """(exit code, output) of a converter, in a process group of its own so that one that hangs is stopped whole. None for
     the code when it ran out of time."""
     p = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,  # one stream for the log
-                         start_new_session=True)  # its own group: LibreOffice starts a child of its own
+                         env=env, start_new_session=True)  # its own group: LibreOffice starts a child of its own
     try:
         out, _ = p.communicate(timeout=timeout)  # waits, with a limit
     except subprocess.TimeoutExpired:  # hung on a file

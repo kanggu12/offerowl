@@ -2,9 +2,11 @@
 an icon in the notification area, and starts the server again if it stops. The one-file app (build.py) runs this; so
 does `python3 apps/desktop/app.py` from a checkout.
 
-    Offerowl.exe                  start the panel and open it (when it is already running: open it)
+    Offerowl.exe                  start the panel and open it (when it is already running: open it, or take the place of
+                                  an older version)
     Offerowl.exe --no-browser     the same, without opening the panel
     Offerowl.exe --no-tray        without the notification-area icon (Ctrl+C or the system stops it)
+    Offerowl.exe --stop           quit the copy that runs, whatever its version (an installer does this before it replaces it)
     Offerowl.exe --check          start the server with a stand-in agent on a free port, read one file through it, stop;
                                   a copy that carries Node.js also makes the example resume, deck and cover letter
     Offerowl.exe script.py [...]  run an engine script the way `python script.py` does (see run_script)
@@ -24,9 +26,12 @@ into runtime/ of the data folder at the first start, so it needs no Docker.
 from __future__ import annotations  # hints stay strings, so new hint syntax runs on older Pythons
 
 import argparse  # the command line
+import functools  # an answer kept
 import html  # the notice page's words, set as text
+import io  # a picture in memory
 import json  # the server's answers
 import os  # environment
+import re  # a version's numbers
 import runpy  # engine scripts run by this program as the interpreter
 import shutil  # which CLI is on PATH
 import signal  # the server child's group is told to stop (POSIX)
@@ -138,6 +143,24 @@ def prepare_runtime(data: Path, log: "CappedLog | None"):  # a failure here must
     return found  # handed to server_env
 
 
+def keep_unpacked(folder: Path) -> int:
+    """Keep the system's cleaner away from the files this app unpacked itself into. The one file unpacks into the temporary
+    folder at each start, and the system empties that folder of what was not read for days (macOS after three, a Linux desktop
+    after ten or thirty), while the app stays by the clock for weeks: its page, its themes and the engine's scripts then went
+    missing one by one. The cleaners go by a file's last reading, so each is marked as read a year from now; the files go
+    with the app when it ends, as before. Returns how many were marked."""
+    later = time.time() + 365 * 24 * 3600  # past any run of the app
+    marked = 0  # for the tests
+    for here, _dirs, names in os.walk(folder):  # each folder of it, itself included: an old empty one goes as well
+        for f in [Path(here), *(Path(here) / n for n in names)]:
+            try:  # one file that cannot be marked stops nothing
+                os.utime(f, (later, f.stat().st_mtime), follow_symlinks=True)  # the reading moves, the writing stays
+                marked += 1
+            except OSError:  # gone, or a link to nowhere
+                continue
+    return marked
+
+
 def run_script(argv: list[str]) -> int:  # the engine starts its helper scripts with sys.executable
     """Run a Python script the way `python script.py args` does. src/resume.py starts its helper scripts (the figures,
     the checks) with sys.executable, which in the one-file app is this program and not a Python, so this program must
@@ -183,8 +206,19 @@ class CappedLog:  # a PC left running for weeks must not fill its disk
             self.f.close()  # later writes see it closed and are dropped
 
 
+@functools.lru_cache(maxsize=None)  # asked once: every word of the menu and the notice comes through here
+def mac_language() -> str:
+    """The first language of System Settings, such as `ko-KR` or `en-US`; an empty text when the Mac does not say."""
+    try:  # the program that reads a Mac's settings, on every macOS
+        out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):  # not there, or it hung
+        return ""
+    m = re.search(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*", out)  # a list in the old property-list form, the first choice first
+    return m.group(0) if m else ""
+
+
 def ui_lang() -> str:  # the message boxes speak the person's language
-    """The language of the app's own message boxes: OFFEROWL_LANG, else Korean on a Korean Windows or locale, else English."""
+    """The language of the app's own message boxes: OFFEROWL_LANG, else Korean on a Korean Windows, Mac or locale, else English."""
     fixed = os.environ.get("OFFEROWL_LANG", "").strip().lower()[:2]  # an explicit choice
     if fixed in ("en", "ko"):  # only the two languages the boxes have words for
         return fixed  # an explicit choice beats any guess
@@ -194,6 +228,8 @@ def ui_lang() -> str:  # the message boxes speak the person's language
             return "ko" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x12 else "en"  # 0x12 is the primary language id of Korean
         except (AttributeError, OSError):  # no windll, or the call failed
             return "en"  # English when the language cannot be read
+    if sys.platform == "darwin" and mac_language():  # Finder starts an app with no locale variable, and Terminal's follow the region
+        return "ko" if mac_language().lower().split("-")[0] == "ko" else "en"
     # the first locale variable set, in POSIX precedence order
     locale = next((os.environ[k] for k in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(k)), "")
     return "ko" if locale.lower().startswith("ko") else "en"  # ko_KR and plain ko both count as Korean
@@ -208,6 +244,8 @@ KO = {
         "다른 프로그램이 Offerowl이 쓰는 포트({port})를 쓰고 있습니다. 그 프로그램을 끈 뒤 Offerowl을 다시 켜세요.",
     "The Offerowl server did not start. The end of its log:": "Offerowl 서버가 시작하지 못했습니다. 기록의 끝:",  # shown when the first start fails
     "Offerowl's server keeps stopping. The end of its log:": "Offerowl 서버가 계속 멈춥니다. 기록의 끝:",  # shown when the restart limit is reached
+    "Offerowl is running and could not be stopped. Quit it from its icon.":  # said by --stop, in the installer's terminal
+        "실행 중인 Offerowl을 끝내지 못했습니다. 아이콘 메뉴에서 끝내세요.",
     "Offerowl could not start": "Offerowl을 시작하지 못했습니다",  # the notice's title when the start failed
     "Offerowl stopped": "Offerowl이 멈췄습니다",  # the notice's title when it ended on a problem
     "Open the logs folder": "로그 폴더 열기",  # the notice's key
@@ -481,6 +519,104 @@ def only_one(data: Path):  # two copies would fight over the port and the data
     return f  # kept open for the app's whole life
 
 
+def our_version() -> str:
+    """This copy's version, as src/version.py writes it; an empty text when it cannot be read."""
+    try:  # read as text: nothing of the engine is imported in this process
+        m = re.search(r'__version__\s*=\s*"([^"]+)"', (ROOT / "src" / "version.py").read_text(encoding="utf-8"))  # the one line that writes it
+    except OSError:  # a copy with no engine beside it
+        return ""
+    return m.group(1) if m else ""
+
+
+def numbers(version: str) -> tuple:  # 0.9.0 sorts before 0.10.0 only as numbers
+    """(0, 17, 0) for "0.17.0" or "v0.17.0"; () for a text that names no version."""
+    m = re.match(r"v?(\d+(?:\.\d+)*)", version or "")  # what comes after the numbers (a candidate's mark) does not count
+    return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+
+def running_version(port: int) -> str:
+    """The version of the panel on this port: its health answer says it, and a release up to 0.17.0 says it in its state.
+    An empty text when neither does."""
+    said = (health(port) or {}).get("version")  # the quick answer
+    if not said:  # an older release
+        try:
+            with _open(f"http://127.0.0.1:{port}/api/v1/state", timeout=15) as r:  # a large workspace takes a moment
+                said = json.loads(r.read() or b"{}").get("version")
+        except (OSError, ValueError, AttributeError):  # no answer, or not the panel's state
+            said = ""
+    return said if isinstance(said, str) else ""
+
+
+def lock_holder(path: Path) -> int | None:
+    """The process that holds the app's lock file open: the app that runs, also one of a release whose server does not say
+    it. None when the system cannot tell (Windows has no list of open files to ask)."""
+    path = path.resolve()  # the lists below show the real path
+    if sys.platform == "darwin":  # no /proc there; lsof comes with macOS
+        try:
+            out = subprocess.run(["lsof", "-t", "--", str(path)], capture_output=True, text=True, timeout=20).stdout  # -t: the process ids alone
+        except (OSError, subprocess.SubprocessError):  # not there, or it hung on a dead network disk
+            return None
+        pids = [int(x) for x in out.split() if x.isdigit()]
+    else:  # Linux lists each process's open files; elsewhere the list below stays empty
+        pids = []
+        for pid in (x for x in (os.listdir("/proc") if os.path.isdir("/proc") else []) if x.isdigit()):  # each process
+            try:
+                if any(os.readlink(f"/proc/{pid}/fd/{fd}") == str(path) for fd in os.listdir(f"/proc/{pid}/fd")):  # it has the lock file open
+                    pids.append(int(pid))
+            except OSError:  # it ended meanwhile, or it is another user's
+                continue
+    return next((p for p in pids if p != os.getpid()), None)  # never this process
+
+
+def stop_running(data: Path, port: int, log: CappedLog | None = None):
+    """Stop the copy of the app that runs and take its place: the lock, with the port free again. None when that copy cannot be
+    found or does not end. Its server ends with it, finishing what it was writing (watch_parent)."""
+    lock = only_one(data)  # nothing runs: nothing to stop
+    if lock is not None:
+        return lock
+    said = (health(port) or {}).get("app_pid")  # the server on the port names the app that started it; a release up to 0.17.0 does not
+    pid = lock_holder(data / "app.lock") or (said if isinstance(said, int) else None)  # the one with this data folder: an app with another folder may hold the port
+    if not pid or pid == os.getpid():  # it cannot be told which process to stop
+        return None
+    got = []  # the lock, once the other copy has let go of it
+
+    def free() -> bool:  # asked again until it is
+        taken = only_one(data)
+        if taken is not None:
+            got.append(taken)
+        return bool(got)
+    try:
+        if sys.platform == "win32":  # no SIGTERM there: the app and what it started, as Child.stop does
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           creationflags=CREATE_NO_WINDOW)
+            wait_for(free, timeout=10)
+        else:
+            os.kill(pid, signal.SIGTERM)  # it stops its server, then itself
+            deaf = sys.platform == "darwin" and not isinstance(said, int)  # on macOS a release up to 0.17.0 hears no signal while its icon is up
+            if not wait_for(free, timeout=2 if deaf else 20):  # deaf, or it hangs in its own stop
+                os.kill(pid, signal.SIGKILL)  # the app alone: its server sees it gone and stops cleanly by itself
+                wait_for(free, timeout=10)
+    except ProcessLookupError:  # it ended by itself in that moment
+        wait_for(free, timeout=10)
+    except PermissionError:  # another user's
+        return None
+    if not got:  # still there: it is left as it is
+        return None
+    wait_for(lambda: port_free(port), timeout=20)  # its server notices within a second and finishes what it was answering
+    say(f"stopped the copy that was running (process {pid})", log)  # the log shows why that one ended
+    return got[0]
+
+
+def stop_role(port: int) -> int:
+    """The --stop role: quit the app that runs on this PC, and say how that went. Exit 1 when it could not be stopped."""
+    lock = stop_running(data_dir(), port)
+    if lock is None:  # it runs on, and whoever asked must not replace its files
+        print(t("Offerowl is running and could not be stopped. Quit it from its icon."), file=sys.stderr)
+        return 1
+    lock.close()  # this copy starts nothing
+    return 0
+
+
 def _stop_on_signals() -> None:  # a logout or a kill must still stop the server
     """SIGTERM and SIGHUP end this program the way Ctrl+C does: through the cleanup in run(), which stops the server."""
     if sys.platform == "win32":  # Windows has neither signal
@@ -493,6 +629,27 @@ def _stop_on_signals() -> None:  # a logout or a kill must still stop the server
     signal.signal(signal.SIGHUP, stop)  # sent when the terminal closes or the session ends
 
 
+def hear_signals(stop: threading.Event) -> None:
+    """Let SIGTERM and SIGHUP end the app while the icon's loop has the main thread. Python runs a signal's handler only between two
+    steps of Python code on that thread, and the system's loop (AppKit on macOS, GTK on Linux) is one long call without any: the
+    signal waited for a click on the icon, so a `kill` did nothing. Python writes the signal's number into a pipe at once
+    (set_wakeup_fd), and a thread that reads it sets `stop`, which ends the loop as Quit does."""
+    if sys.platform == "win32":  # neither signal exists there
+        return
+    read, write = socket.socketpair()  # the pipe; set_wakeup_fd wants an end that never blocks
+    write.setblocking(False)
+    asked = {signal.SIGTERM, signal.SIGHUP}  # a kill, a service manager's stop, the end of the session
+    for s in asked:
+        signal.signal(s, lambda *_: stop.set())  # no exception here: it would surface inside the system's loop
+    signal.set_wakeup_fd(write.fileno(), warn_on_full_buffer=False)
+
+    def listen(_keep=write) -> None:  # _keep: the writing end stays open as long as this thread reads
+        while not asked & set(read.recv(64)):  # each byte is a signal's number; another signal's is not a stop
+            pass
+        stop.set()
+    threading.Thread(target=listen, daemon=True, name="signals").start()  # a daemon: it ends with the app
+
+
 def open_folder(path: Path) -> None:  # for the tray's data folder item
     """Show a folder in the system's file manager."""
     if sys.platform == "win32":  # Explorer opens it through the file association
@@ -503,11 +660,14 @@ def open_folder(path: Path) -> None:  # for the tray's data folder item
         subprocess.Popen(["xdg-open", str(path)])  # not waited on, so the menu never freezes
 
 
-def tray_image(size: int = 64):  # drawn in code, so no image file has to ship
+def tray_image(size: int = 64, cut: bool = False):  # drawn in code, so no image file has to ship
     """The app's mark of docs/assets/icon.svg, drawn at `size` pixels: an envelope (the offer) whose flap is an owl's brow,
-    two ear tufts and two amber eyes. Used by the icon by the clock and, large, by the Windows and macOS app icons."""
+    two ear tufts and two amber eyes. Used by the icon by the clock and, large, by the Windows and macOS app icons. With `cut`
+    it is one shape in black, the brow and the eyes cut out of it, for the menu bar of macOS, which gives it its own colour."""
     from PIL import Image, ImageDraw  # only with the tray
     navy, paper, amber = (27, 46, 75, 255), (255, 255, 255, 255), (242, 199, 68, 255)  # owl navy, paper and lamp amber, as icon.svg has them
+    if cut:  # drawing with a colour that is clear takes away what is under it
+        navy, paper, amber = (0, 0, 0, 255), (0, 0, 0, 0), (0, 0, 0, 0)
     big = max(256, size * 4)  # drawn large, shrunk smooth
     u = big / 64.0  # one unit of the 64-unit mark
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0))  # transparent, so only the mark's shape shows
@@ -558,17 +718,20 @@ def login_path(env: dict | None = None) -> str:
 
 
 def widen_path(env: dict | None = None) -> str:
-    """Add to PATH the folders of the login shell and the usual folders of an agent's installer that exist, after what PATH
-    already holds. Windows keeps the person's PATH for a double-click, so it is left alone. Returns the new PATH."""
+    """Add to PATH the folders of the login shell that exist and the usual folders of an agent's installer, after what PATH
+    already holds. The usual ones are added before they exist too: a new PC has none of them, and for the person who installs
+    Claude Code because the panel asks for it the card said Not found until the next start. Windows keeps the person's PATH
+    for a double-click, so it is left alone. Returns the new PATH."""
     env = os.environ if env is None else env  # tests pass their own
     if sys.platform == "win32":  # a double-click there has the whole PATH
         return env.get("PATH", "")  # as it is
     home = Path(env.get("HOME") or Path.home())  # the person's folder
     have = [p for p in env.get("PATH", "").split(os.pathsep) if p]  # what this start was given, first
     started_in_a_terminal = bool(sys.stdin and sys.stdin.isatty())  # then PATH is the shell's already
-    more = ([] if started_in_a_terminal else login_path(env).split(os.pathsep)) + [str(home / f) for f in AGENT_FOLDERS] + ["/opt/homebrew/bin", "/usr/local/bin"]  # the shell's, then the usual ones
-    for p in more:  # in that order
-        if p and p not in have and os.path.isdir(p):  # new, and there
+    shells = [p for p in ([] if started_in_a_terminal else login_path(env).split(os.pathsep)) if p and os.path.isdir(p)]  # an old line of a start-up file may name a folder long gone
+    usual = [str(home / f) for f in AGENT_FOLDERS] + (["/opt/homebrew/bin"] if sys.platform == "darwin" else []) + ["/usr/local/bin"]  # Homebrew's on Apple silicon, then the one both systems have
+    for p in shells + usual:  # in that order
+        if p not in have:  # new
             have.append(p)  # after what was there, so a program this start chose stays first
     env["PATH"] = os.pathsep.join(have)  # the agents' cards and the engine look here
     return env["PATH"]  # for the tests and the log
@@ -584,24 +747,35 @@ def run(args) -> int:  # the normal start, from a double-click
     log = CappedLog(data / "logs" / "app.log")  # this program's log
     port = args.port  # --port or OFFEROWL_PANEL_PORT, else the default
     url = f"http://127.0.0.1:{port}/"  # the address the browser is sent to
-    if health(port):  # already running (a second start): open the panel and leave it at that
-        if not args.no_browser:  # --no-browser is kept on a second start too
-            webbrowser.open(url)  # brings the running panel up for the person
-        log.close()  # nothing more for this copy to log
-        return 0  # a second start is not an error
     lock = only_one(data)  # taken before the port check, so two starts cannot race
-    if lock is None:  # another copy is starting: its panel opens when its server is up
-        say("Offerowl is already starting; waiting for it", log)  # logged, so a slow start can be explained
-        if wait_for(lambda: health(port) is not None, timeout=120) and not args.no_browser:  # the first copy may still be starting its server
-            webbrowser.open(url)  # opens the other copy's panel once it is up
-        log.close()  # nothing more for this copy to log
-        return 0  # the other copy does the work
+    if lock is None:  # another copy runs, or is starting: its panel opens when its server is up
+        if health(port) is None:  # not up yet
+            say("Offerowl is already starting; waiting for it", log)  # logged, so a slow start can be explained
+        up = wait_for(lambda: health(port) is not None, timeout=120)  # the first copy may still be starting its server
+        theirs = numbers(running_version(port)) if up else ()  # () when it does not say
+        if theirs and theirs < numbers(our_version()):  # an update opened while the version before it still runs
+            lock = stop_running(data, port, log)  # this one goes on; a newer one is never replaced by an older
+        if lock is None:  # the same version, a newer one, or one that could not be stopped
+            if up and not args.no_browser:  # --no-browser is kept on a second start too
+                webbrowser.open(url)  # brings the running panel up for the person
+            log.close()  # nothing more for this copy to log
+            return 0  # a second start is not an error
+    else:
+        left = health(port)  # no app holds the lock, and a panel answers: a checkout's or a container's, or a server its app has just left
+        if left and not (left.get("app_pid") and wait_for(lambda: port_free(port), timeout=5)):  # a left server ends itself within seconds
+            if not args.no_browser:
+                webbrowser.open(url)  # the panel that runs, whoever started it
+            lock.close()  # this copy starts nothing
+            log.close()
+            return 0
     if not port_free(port):  # a foreign program on the port: say so, do not guess
         # the person has to free the port; the box says how
         tell(t("Another program is using the port Offerowl needs ({port}). Close that program, then start Offerowl again.", port=port), log, title=t("Offerowl could not start"))
         log.close()  # nothing more to log
         return 1  # a start that did not happen
     runtime = prepare_runtime(data, log)  # Node.js for the documents: unpacked now at the first start, found at every later one
+    if FROZEN and sys.platform != "win32":  # Windows empties its temporary folder only when asked
+        threading.Thread(target=keep_unpacked, args=(ROOT,), daemon=True, name="keep-unpacked").start()  # beside the start, which waits for nothing
     env = server_env(os.environ, data, port, runtime)  # the server's environment
     # the server's console output goes to its own capped log
     server = Child("server", role_cmd("--serve", "--port", str(port)), env, CappedLog(data / "logs" / "server-console.log"))
@@ -623,6 +797,7 @@ def run(args) -> int:  # the normal start, from a double-click
         tray = None if args.no_tray else make_tray(url, data, stop, log)  # the notification-area icon and what runs once it shows
         if tray is not None:  # this system has a tray
             icon, ready = tray  # the icon, and its watch on the stop
+            hear_signals(stop)  # the loop below hears none by itself
             icon.run(setup=ready)  # its loop takes this thread until Quit (it must be the main thread on macOS)
         else:  # no tray: keep the process alive another way
             while not stop.wait(1):  # no icon: wait for Ctrl+C or a stop
@@ -650,6 +825,42 @@ def on_icon_loop(fn, *args) -> None:  # every call that touches the icon from an
     fn(*args)
 
 
+def menu_bar_image(icon) -> None:
+    """Draw the mark in the menu bar of macOS as its own icons are: one shape the system colours (black on a light bar, white on
+    a dark one, where the navy owl could not be seen), at twice the points for a Retina screen. pystray puts a picture of 22
+    pixels there, in its own colours."""
+    import AppKit  # PyObjC, which pystray needs on macOS
+    import Foundation
+    points = min(int(icon._status_bar.thickness()), 22)  # the bar's height; a taller bar keeps the size of its other icons
+    out = io.BytesIO()
+    tray_image(points * 2, cut=True).save(out, "png")
+    png = out.getvalue()
+    image = AppKit.NSImage.alloc().initWithData_(Foundation.NSData.dataWithBytes_length_(png, len(png)))
+    image.setSize_((points, points))  # in points: the pixels are twice as many
+    image.setTemplate_(True)  # its shape counts, the system picks the colour
+    image.setAccessibilityDescription_("Offerowl")  # what VoiceOver says
+    icon._icon_image = image  # kept by the icon, as pystray keeps its own
+    icon._status_item.button().setImage_(image)
+
+
+def dress_for_macos(icon, show) -> None:
+    """What the icon needs on macOS beyond pystray: the mark as the menu bar draws its own, and an answer to a double-click on
+    the app while it runs. Finder starts no second copy then, it asks the one that runs to show itself (a reopen event), and
+    with no window and no answer nothing happened: `show` opens the panel."""
+    import AppKit  # PyObjC, which pystray needs on macOS
+    import Foundation
+    import objc
+
+    class OfferowlDelegate(Foundation.NSObject):  # what AppKit asks about the app itself
+        @objc.typedSelector(b"Z@:@Z")  # a yes or no, from the app and a yes or no
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, _visible):  # a double-click, Spotlight, `open`
+            show()
+            return False  # nothing is left for AppKit to do
+    icon._assert_image = lambda: menu_bar_image(icon)  # where pystray draws its picture, each time it shows the icon
+    icon._offerowl_delegate = OfferowlDelegate.alloc().init()  # kept here: AppKit holds no reference of its own
+    AppKit.NSApplication.sharedApplication().setDelegate_(icon._offerowl_delegate)
+
+
 def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # kept apart so run() works with no tray at all
     """The notification-area icon with Open, the data folder and Quit, and the function its loop runs once the icon is up
     (pystray's setup): (icon, ready). None where there is no tray (no pystray, no display)."""
@@ -668,9 +879,14 @@ def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # k
                         pystray.MenuItem(t("Open the data folder"), lambda: open_folder(data)),
                         pystray.MenuItem(t("Quit"), quit_app))
     icon = pystray.Icon("offerowl", image, "Offerowl", menu)  # shows the owl, with the app's name on hover
+    if sys.platform == "darwin":  # the menu bar and Finder have ways of their own
+        try:
+            dress_for_macos(icon, lambda: webbrowser.open(url))
+        except Exception as exc:  # another PyObjC: pystray's own icon still works
+            say(f"the icon is pystray's own: {type(exc).__name__}: {exc}", log)
 
     def ready(icon):  # pystray calls this in a thread of its own once the loop runs, so a stop asked for before that is not lost
-        icon.visible = True  # what pystray does when no setup is given
+        on_icon_loop(setattr, icon, "visible", True)  # what pystray does when no setup is given
         stop.wait()  # until Quit, or the server given up on
         try:  # the icon may already be stopped
             on_icon_loop(icon.stop)  # makes icon.run() return in run()
@@ -935,7 +1151,7 @@ def main(argv: list[str] | None = None) -> int:  # the one entry for the app and
     except Exception:  # noqa: BLE001  whatever it was, it is reported and not left to the bootloader
         report = traceback.format_exc()  # what happened
         print(report, file=sys.stderr)  # for the program that started this one
-        helper = bool(argv) and (argv[0].lower().endswith(".py") or argv[0] in ("--serve", "--smoke", "--check", "mcp"))  # a process with no person at its screen
+        helper = bool(argv) and (argv[0].lower().endswith(".py") or argv[0] in ("--serve", "--smoke", "--check", "--stop", "mcp"))  # a process with no person at its screen
         SHOW["browser"] = SHOW["browser"] and "--no-browser" not in argv   # an error before the options were read: the same rule
         try:  # the person's log, when the data folder can be written
             log = CappedLog(data_dir() / "logs" / "app.log")
@@ -976,19 +1192,26 @@ def roles(argv: list[str]) -> int:  # one process plays one of these
     ap.add_argument("--port", type=int, default=int(os.environ.get("OFFEROWL_PANEL_PORT") or PORT), help=f"the panel's port (default {PORT})")
     ap.add_argument("--no-browser", action="store_true", help="do not open the panel")  # for starts from a script or a service
     ap.add_argument("--no-tray", action="store_true", help="no icon in the notification area")  # for systems with no tray, or a headless run
+    ap.add_argument("--stop", action="store_true", help="quit the copy that runs on this PC, then stop")  # an installer replaces its files next
     ap.add_argument("--check", action="store_true", help="start with a stand-in agent on a free port, read one file, stop")  # build.py's smoke test
     ap.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)  # the server's own role
     ap.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)  # the document check's own role
     args = ap.parse_args(argv)  # exits with a usage line on bad options
-    SHOW["browser"] = not args.no_browser and not (args.serve or args.smoke or args.check)   # a problem shows in the browser only for a person's own start
+    SHOW["browser"] = not args.no_browser and not (args.serve or args.smoke or args.check or args.stop)   # a problem shows in the browser only for a person's own start
     if args.serve:  # the child role first: it must not start another app
         return serve(args.port)  # the server's exit code is the child's
     if args.smoke:  # started by --check
         return smoke()  # 1 when a step failed
+    if args.stop:  # nothing is started
+        return stop_role(args.port)  # 1 when the running copy could not be stopped
     if args.check:  # the check needs no tray, lock or browser
         return check()  # 0 when all of it worked
     return run(args)  # no role flag: the normal start
 
 
 if __name__ == "__main__":  # run as a script from a checkout
+    if not FROZEN:  # the built app carries its own Python
+        sys.path.insert(0, str(ROOT / "src"))
+        import oldpython  # src/oldpython.py: a Mac's own python3 is 3.9
+        oldpython.check()  # said in words, in the terminal it was started from
     raise SystemExit(main())  # the return value becomes the process exit code

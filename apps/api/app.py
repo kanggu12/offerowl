@@ -372,7 +372,8 @@ class Api:
         current = applications.job_in_view(pick, jobs, editions)  # that job, the general edition when it was chosen, or the newest job when the chosen one is gone
         undo_id, undo_label = self.ws.newest()  # what the undo key takes back, and its name: a toast's Undo sends the name, so it never takes back a later change
         return {  # one answer redraws the whole page
-            "app": "offerowl", "api": API_VERSION, "version": app_version(), "settings": self.settings(), "styles": profile.style_names(self), "blind": profile.blind_view(self), "desk": documents.desk_view(self), "photo": profile.photo_state(self), "agent": self.card.card(), "agent_calls": self.card.calls(), "materials": profile.materials_now(self),
+            "app": "offerowl", "api": API_VERSION, "version": app_version(), "system": "win" if sys.platform == "win32" else "mac" if sys.platform == "darwin" else "linux",  # what the page calls this computer
+            "settings": self.settings(), "styles": profile.style_names(self), "blind": profile.blind_view(self), "desk": documents.desk_view(self), "photo": profile.photo_state(self), "agent": self.card.card(), "agent_calls": self.card.calls(), "materials": profile.materials_now(self),
             "facts": profile.facts_summary(self), "details": self.facts.details(), "draft": profile.draft_view(prof), "problems": problems(prof),
             "jobs": jobs, "job": current, "general": documents.general_view(self), "editions": editions, "tasks": tasks, "runs": finished_runs(self.ws), "onboarding": profile.onboarding(self),
             "english": bool(self.tasks.english_for(current)), "profile_lang": self.tasks.profile_lang(), "engine": self.tasks.engine_ready(),

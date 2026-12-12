@@ -36,9 +36,15 @@ function particle(word, pair) {                                                 
   if (final === 8 && withFinal === "으로") return withoutFinal;                      // a final ㄹ takes 로: 제출로, 서울로
   return final ? withFinal : withoutFinal;                                          // a final consonant or not
 }
+let ON_MAC = /mac/i.test(navigator.platform || "");                                 // Offerowl runs on a Mac: the browser's word until the state says it (a page on a Mac may show a panel in a container)
+const MAC_AFTER = { "가": "이", "는": "은", "를": "을", "와": "과", "로": "으로" };       // PC ends in a vowel and Mac in a consonant: the particle that touches the word changes with it
+function macWords(out) {                                                            // "this PC" is "this Mac" to a person at one, "이 PC에서" is "이 Mac에서"
+  return out.includes("PC") ? out.replace(/\bPC(?:(가|는|를|와|로)(?![가-힣]))?/g, (_, p) => "Mac" + (p ? MAC_AFTER[p] : "")) : out;
+}
 function t(text, vars) {                                                            // one translated string
   const table = LANG === "en" ? null : CATALOGS[LANG];                              // English needs no table
   let out = (table && table[text]) || text;                                         // the translation, else the English
+  if (ON_MAC) out = macWords(out);                                                  // before the names and numbers go in: a person's own words stay as they are
   if (vars) {
     out = out.replace(/\{(\w+)(?:\|([^}]+))?\}/g, (whole, key, pair) => {           // {name} and {name|이/가}
       if (!(key in vars)) return whole;                                             // unknown: left as written (the audit finds it)

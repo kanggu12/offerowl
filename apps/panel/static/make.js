@@ -5,33 +5,38 @@
 // right: your files go in, the progress of the run, your documents come out.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
-const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp|zip)$/i;   // what the readers take: the server's own list (apps/api/services/agent/autopilot.py READABLE), a zip too: the server opens it into its files
+const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp|heic|heif|zip)$/i;   // what the readers take: the server's own list (apps/api/services/agent/autopilot.py READABLE), a zip too: the server opens it into its files
 const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",  // folders that hold no career
   "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
+// Folders a Mac shows as one document or one program: what is inside is its own (a Pages file's preview picture), as the server skips them (src/intake.py PACKAGES)
+const PACKAGES = /\.(pages|numbers|key|rtfd|app|bundle|framework|photoslibrary|photolibrary|musiclibrary|tvlibrary|imovielibrary|fcpbundle|band|logicx|xcodeproj|xcworkspace|playground|sparsebundle|download)$/i;
+const HEIC = /\.hei[cf]$/i;                                                           // an iPhone's pictures: a Mac turns them into JPEGs, another computer says what to do with one
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it
 const MAX_BYTES = 60e6;                                                             // one file's bytes, as an upload is capped (web.py MAX_UPLOAD, core.js postFile)
-const PATHLIKE = /^\s*("?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/)[^\n]*\1\s*$/;              // a line that is a path: C:\..., \\wsl..., /..., ~/...
+const PATHLIKE = /^\s*(["']?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|file:\/\/)[^\n]*\1\s*$/;   // a line that is a path: C:\..., \\wsl..., /..., ~/..., file:///...
 
 function wanted(f) {                                                                // a file worth sending: a kind the readers know, not hidden, not in a code folder
   const path = (f.webkitRelativePath || f._path || f.name || "").split("/");        // its folders, when it came with a folder
-  if (path.some((p, i) => p.startsWith(".") || (i < path.length - 1 && SKIP_DIRS.has(p.toLowerCase())))) return false;  // hidden, or under node_modules and the like
+  if (path.some((p, i) => p.startsWith(".") || (i < path.length - 1 && (SKIP_DIRS.has(p.toLowerCase()) || PACKAGES.test(p))))) return false;  // hidden, under node_modules and the like, or inside a document that is a folder
   if (f.name.startsWith("~$")) return false;                                        // an Office lock file
+  if (HEIC.test(f.name) && path.length > 1 && !MAC) return false;                   // a folder's iPhone pictures away from a Mac: left out as any kind without a reader is, one handed in itself is answered
   return READABLE.test(f.name) && f.size > 0 && f.size <= MAX_BYTES;                // readable and of a size an upload takes
 }
 async function droppedFiles(dt, kinds = READABLE, keep = wanted) {                  // the files of a drop, with every file inside a dropped folder: those of `kinds` that `keep` takes (a job's materials pass their own)
   const entries = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);  // files and folders
   if (!entries.length) return [...dt.files];                                        // a browser without folders: the files as they are
   const out = [];                                                                   // the readable files found
-  let more = 0;                                                                     // readable files past the cap: only counted
+  let more = 0, left = 0;                                                           // readable files past the cap, and things dropped that no reader knows: only counted
   const walk = async (e, path, depth) => {                                          // one entry, and what is under it
     if (depth > 12) return;                                                         // a folder too deep to be a career's
     if (e.isFile) {                                                                 // a file
-      if (!kinds.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) return;   // not a kind asked for: never counted
+      if (!kinds.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) { if (!depth) left++; return; }   // not a kind asked for: counted when it was dropped itself, not in a folder
       if (out.length >= MAX_FILES) { more++; return; }                              // enough: the rest are counted for the note
       const f = await new Promise((ok) => e.file(ok, () => ok(null)));              // the file itself
       if (f) { f._path = path + f.name; if (keep(f)) out.push(f); }                 // with its folders, when it is one to send
       return;
     }
+    if (e.isDirectory && PACKAGES.test(e.name)) { if (!depth) left++; return; }     // a Pages document of an older Mac: a folder to the browser, one file to the person
     if (!e.isDirectory || e.name.startsWith(".") || SKIP_DIRS.has(e.name.toLowerCase())) return;   // hidden, code and system folders are skipped
     const reader = e.createReader();                                                // the folder's list comes in batches
     const all = [];                                                                 // the whole list, to read in name order
@@ -44,23 +49,23 @@ async function droppedFiles(dt, kinds = READABLE, keep = wanted) {              
     for (const x of all) await walk(x, path + e.name + "/", depth + 1);             // each, in turn
   };
   for (const e of entries) await walk(e, "", 0);                                    // each dropped thing
-  out.more = more;                                                                  // said with the start
+  out.more = more; out.left = left;                                                 // said with the start
   return out;                                                                       // filtered again by makeFrom
 }
 async function sendFiles(files) {                                                   // the files into the workspace, one request each; their ids
-  const ids = [], missed = [];                                                      // the new materials, and the files that did not get in
+  const ids = [], missed = []; let why = "";                                        // the new materials, the files that did not get in, and the first one's reason when it has words
   UI.sending = { done: 0, total: files.length }; render();                          // the sheet says how far
   for (const f of files) {                                                          // in order
     try {
       const r = await postFile("/api/v1/materials", f);                             // the raw file and its own name, asked again while the server is busy
       const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
       if (r.ok && j.material) ids.push(...(j.materials || [j.material]).map((m) => m.id));   // kept; a zip gives several
-      else missed.push(f.name);                                                     // refused, or the server still busy after two tries
+      else { missed.push(f.name); if (!why && /^(heic|heic_unreadable|not_that_kind|program)$/.test(j.what || "")) why = errorText({ message: j.what, info: j }); }   // refused, or the server still busy after two tries
     } catch (_) { missed.push(f.name); }                                            // the server stopped: the band says so too
     UI.sending.done++; $("canvas")._key = null; render();                           // one more
   }
   UI.sending = null;                                                                // done
-  if (missed.length) toast(tn(missed.length, "{n} file could not be added: {names}", "{n} files could not be added: {names}", { names: missed.slice(0, 3).join(", ") + (missed.length > 3 ? ` +${missed.length - 3}` : "") }), null, "warn");   // never left out unsaid
+  if (missed.length) toast(tn(missed.length, "{n} file could not be added: {names}", "{n} files could not be added: {names}", { names: missed.slice(0, 3).join(", ") + (missed.length > 3 ? ` +${missed.length - 3}` : "") }) + (why ? " · " + why : ""), null, "warn");   // never left out unsaid, and why
   return ids;                                                                       // for the run
 }
 function postingParts(text) {                                                       // a posting as the person gave it: a link, or its words
@@ -70,10 +75,11 @@ function postingParts(text) {                                                   
 async function makeFrom({ files = [], paths = [], posting } = {}) {                 // one run from what the person gave
   if (UI.sending) { toast(t("Wait until the files are sent.")); return; }           // one send at a time
   const take = files.filter(wanted).slice(0, MAX_FILES);                            // the files worth reading
-  const left = files.length - take.length + (files.more || 0);                      // the ones skipped, and the readable ones past the cap
+  const given0 = files.length + (files.left || 0);                                  // what the person dropped or picked
+  const left = given0 - take.length + (files.more || 0);                            // the ones skipped, and the readable ones past the cap
   const given = posting === undefined ? (UI.typed["mk-posting"] || "") : posting;   // a posting typed in its box goes with the files
   if (!take.length && !paths.length && !given.trim()) {                             // nothing to read
-    toast(files.length ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."), null, files.length ? "bad" : "info");
+    toast(given0 ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."), null, given0 ? "bad" : "info");
     return;
   }
   const unread = S.agent && S.agent.state === "ready" ? [] : take.filter((f) => !/\.json$/i.test(f.name));   // with the agent off only a profile file (.json) can be read
@@ -88,6 +94,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
   if (UI.view !== "make") go("make");                                               // the run is followed here
   closeSetup();                                                                     // files dropped over the setup guide start the run it leads to: the run in sight
   const ids = take.length ? await sendFiles(take) : [];                             // sent first
+  if (take.length && !ids.length && !paths.length && !given.trim()) return;         // none got in: why is said already, and a run of nothing would only be refused over it
   const r = await act("/api/v1/autopilot", { ids, paths, ...postingParts(given), theme: UI.theme, max_pages: pagesAsked() });  // then the run, in the colour and length picked on the canvas
   if (!r) return;                                                                   // refused: the toast said why
   const typing = document.activeElement;                                            // a box still holding what was sent
@@ -103,7 +110,8 @@ function problemWords(code) {                                                   
   const STEP = { failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: t("No AI agent"),   // the steps' own codes
     needs_draft: t("Needs the resume first"), not_written: t("Not written"), bad_link: t("The link did not open"), unreachable: t("The link did not open"),
     not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short"),
-    answers_need_attention: t("An answer needs your fix"), checks_failed: t("Not sent: it did not pass its checks"), changed: t("Not sent: it changed after its checks"), copy_unreadable: t("Not sent: the copy did not read back") };
+    answers_need_attention: t("An answer needs your fix"), checks_failed: t("Not sent: it did not pass its checks"), changed: t("Not sent: it changed after its checks"), copy_unreadable: t("Not sent: the copy did not read back"),
+    desktop_refused: t("Not sent: this PC did not let Offerowl use the Desktop") };
   if (STEP[code]) return STEP[code];                                                // said plainly
   if (refusedWords(code)) return refusedWords(code);                                // a Word or PowerPoint file kept home by its own check
   if (/^blind_leak:\d+$/.test(code)) return t("Not sent: a name the blind edition covers still shows");   // the blind edition's check, with its count
@@ -128,7 +136,7 @@ function problemWhy(p) {                                                        
   if (/^blind_leak:\d+$/.test(code)) return t("A name the blind edition covers still shows.");
   if (/^parity:\d+$/.test(code) || code === "parity_unchecked") return t("It says otherwise than the edition in your facts' language. Documents shows where.");
   const SAID = { checks_failed: t("They did not pass their checks. Documents shows which."), changed: t("They changed after their checks."),
-    copy_unreadable: t("The copy did not read back."), blind_unread: t("The blind edition's text could not be read."), answers_need_attention: t("An answer still needs your fix."),
+    copy_unreadable: t("The copy did not read back."), desktop_refused: shutWords("desktop_refused"), blind_unread: t("The blind edition's text could not be read."), answers_need_attention: t("An answer still needs your fix."),
     failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: errorInfo("agent_unavailable").msg, agent_unavailable: errorInfo("agent_unavailable").msg,
     needs_draft: t("The slides use the resume's sentences."), not_written: t("No agent wrote it."), no_files: runError("no_files").msg, no_roles: runError("no_roles").msg, no_record: runError("no_record").msg };
   if (SAID[code]) return SAID[code];                                                // the run's own codes
@@ -459,7 +467,7 @@ function inCard(running, lead = true) {                                         
     // nothing readable is said under its box in words, and files only the agent reads with its key, never as a request refused
     let found; try { found = await api("/api/v1/paths?state=0", { paths: lines }); } catch (e) { actFailed("/api/v1/paths", e); return; }
     const box = document.querySelector('[data-key="mk-paths"]');                    // the box as it is drawn now
-    if (found.why === "no_files_at_paths") { if (box) fieldNote(box, t("Nothing readable was found at those paths.")); return; }
+    if (/^(no_files_at_paths|paths_refused|paths_in_icloud|heic)$/.test(found.why)) { if (box) fieldNote(box, errorText({ message: found.why })); return; }   // nothing readable there, or the system keeps it shut
     if (found.why === "needs_agent_files") { toast(t("The agent is off, so these files cannot be read yet. Turn it on, then drop them again."), { words: t("Turn on the agent"), run: () => openAgentMenu() }, "bad"); return; }   // as dropped files are told
     makeFrom({ paths: lines });                                                     // a run from them
   };
@@ -540,7 +548,7 @@ async function seeExample() {                                                   
 }
 function field(key, placeholder, send, onPaste, tall, ai) {                         // a text box with its start key (ai: what it takes goes to the agent: the rainbow rim)
   const box = h("textarea", { "data-key": key, rows: tall ? 3 : 1, placeholder, "aria-label": placeholder,
-    onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.target.value.trim()) send(); } },   // Enter sends what is typed, Shift+Enter is a new line; an empty box sends nothing (its key says so by waiting)
+    onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !imeKey(e)) { e.preventDefault(); if (e.target.value.trim()) send(); } },   // Enter sends what is typed, Shift+Enter is a new line; an empty box sends nothing (its key says so by waiting)
     onpaste: (e) => { const text = (e.clipboardData || window.clipboardData).getData("text"); if (onPaste && onPaste(text)) e.preventDefault(); } });  // some pastes start at once
   box.value = UI.typed[key] || "";                                                  // the words survive a redraw
   const go = h("button", { class: "btn icon", type: "button", "aria-label": t("Start"), title: t("Start"), disabled: !box.value.trim() || null, onclick: send }, icon("send"));   // nothing typed: the key waits
@@ -639,7 +647,7 @@ function resultCard(run) {                                                      
   const grid = docTiles(run);                                                       // the PDFs, by language and document
   const tiles = grid.rows.length && grid.kinds.length;                              // anything to show
   const files = run.files || [];                                                    // the copies on the Desktop
-  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention", "blind_unread"].includes(p.why) || /^blind_leak:\d+$/.test(p.why) || /^parity:\d+$/.test(p.why) || p.why === "parity_unchecked" || refusedWords(p.why))   // what went wrong; the copying only when it was refused, a Word or PowerPoint file too
+  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "desktop_refused", "answers_need_attention", "blind_unread"].includes(p.why) || /^blind_leak:\d+$/.test(p.why) || /^parity:\d+$/.test(p.why) || p.why === "parity_unchecked" || refusedWords(p.why))   // what went wrong; the copying only when it was refused, a Word or PowerPoint file too
     .filter((p, i, all) => p.lang || !all.some((q) => q.step === p.step && q.lang))   // a step's line with no language beside its lines per language says the same thing again
     .filter((p, i, all) => all.findIndex((q) => q.step === p.step && q.lang === p.lang && q.why === p.why) === i);   // and once each
   const det = S.details || {};                                                      // what "Your details" holds now

@@ -29,6 +29,7 @@ from unittest import mock  # an environment for one check
 ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
 sys.path.insert(0, str(ROOT))  # apps/ and core/ are found from here
 from apps.panel import server  # noqa: E402  the panel (the page and the API)
+from apps.api.app import app_version  # noqa: E402  the release the health answer names
 from apps.api.services.agent.standin import facts as standin_facts  # noqa: E402  the stand-in's rules
 from core.schema import validate  # noqa: E402  the data model
 
@@ -714,7 +715,7 @@ class TestSafety(PanelCase):
         self.assertEqual(200, status)  # served
         self.assertIn(b"/static/app.js", body)  # with its scripts
         status, body = self.raw("GET", "/health", {"Host": f"127.0.0.1:{self.port}"})  # the desktop app's check
-        self.assertEqual({"ok": True, "app": "offerowl", "api": 1}, json.loads(body))  # names Offerowl
+        self.assertEqual({"ok": True, "app": "offerowl", "api": 1, "version": app_version()}, json.loads(body))  # names Offerowl and its release
         status, _ = self.raw("GET", "/static/../server.py", {"Host": f"127.0.0.1:{self.port}"})  # out of static/
         self.assertEqual(404, status)  # never served
 
@@ -1351,6 +1352,21 @@ class TestForms(PanelCase):
         job = json.loads((out / "job.json").read_text(encoding="utf-8"))  # its settings
         self.assertEqual(("compact", "clean"), (job["form"], job["deckStyle"]))  # both reach it
         self.post("/api/v1/settings", {"form": "detailed", "deck_style": "classic"})  # as it was, for the class
+
+
+class BackupBeforeAProfile(unittest.TestCase):
+    """The backup of a workspace whose files are not read yet goes back in."""
+
+    def test_files_and_no_profile(self):
+        from apps.api.core.workspace import Workspace
+        from apps.api.services.library import backup
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(pathlib.Path(tmp) / "workspace")
+            rec = ws.add_material("이력서.txt", "한지우".encode())  # a first file, nothing read from it
+            made = backup.write(ws)
+            ws.material_path(rec).unlink()
+            backup.restore(ws, made)  # its own backup was refused as not one
+            self.assertEqual("한지우", ws.material_path(ws.all_materials()[0]).read_text(encoding="utf-8"))
 
 
 class TestBackup(PanelCase):

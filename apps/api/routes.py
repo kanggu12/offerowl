@@ -15,8 +15,12 @@ file, 500 for a bug (logged, never shown).
 from __future__ import annotations
 
 import logging  # bugs go to the log
+import os  # the desktop app's process id, in the health answer
 import re  # the schemas' path
 
+from intake import nfc, nfc_all, picture  # src/intake.py (on the path apps/api sets): every word and name that comes in, in one spelling
+
+from .app import app_version  # the release that answers
 from .core.routing import JSON, NotFound, matches, text_field  # the answers' shapes, how a route's matcher is read, a request's text
 from .core.workspace import HISTORY_MAX  # the undo steps a workspace keeps: the most one request can take back
 from .services import agent, applications, documents, insights, interview, library, profile  # the services, each with its table
@@ -28,8 +32,11 @@ log = logging.getLogger("offerowl.api")  # the API's log
 
 
 def get_health(a, q, m):
-    """GET /api/v1/health (also /health): liveness; "app" tells Offerowl from another server on the port."""
-    return 200, {"ok": True, "app": "offerowl", "api": 1}, JSON  # the desktop app's check reads it
+    """GET /api/v1/health (also /health): liveness; "app" tells Offerowl from another server on the port, "version" which
+    release answers, and "app_pid" the desktop app that started this server, when one did: a newer app stops that one first."""
+    parent = os.environ.get("OFFEROWL_APP_PARENT", "")  # set by the desktop app alone
+    return 200, {"ok": True, "app": "offerowl", "api": 1, "version": app_version(),  # the desktop app's check reads it
+                 **({"app_pid": int(parent)} if parent.isdigit() else {})}, JSON
 
 
 def get_state(a, q, m):
@@ -117,6 +124,16 @@ POST = OWN_POST + tuple(r for s in SERVICES for r in s.POST_ROUTES)  # every wri
 UPLOADS = {u.path: u for s in SERVICES for u in s.UPLOAD_ROUTES}  # every file upload, by its path (web.py reads its body)
 
 
+PATH_FIELDS = ("paths",)  # a write's fields that name files to open on this PC: they stay as the disk gave them
+
+
+def composed(body: dict) -> dict:
+    """A write's body with every text in one spelling (src/intake.py): a posting pasted from a Mac's PDF may hold each Korean
+    syllable as its letters, and no rule behind this door finds its words. The panel, the command line and the agent's
+    tools all come through here."""
+    return {k: v if k in PATH_FIELDS else nfc_all(v) for k, v in body.items()}  # a path is opened, never read as words
+
+
 class Router:
     """The API's table. One per running API."""
 
@@ -141,7 +158,7 @@ class Router:
                 return self.head(path, query)
             if method == "POST":  # writes
                 self.api.ws.forget_mine()  # this request's own undo step, if it makes one, is named in its answer
-                out = self.post(path, body or {})  # the action
+                out = self.post(path, composed(body or {}))  # the action, on words in one spelling
                 if out is not None and not isinstance(out, dict):  # a raw answer (never for writes today)
                     return 200, out, JSON  # as it is
                 answer = {"ok": True, **(out or {})}  # the action's own fields
@@ -157,6 +174,8 @@ class Router:
         except PermissionError as exc:  # refused by a rule (a locked job), or the system refusing a file
             if exc.errno is not None:  # the system's own refusal (a folder that cannot be written): its words hold the path
                 log.exception("%s %s", method, path)  # the path goes to the log, never to the page
+                if documents.desktop_refused(exc):  # the one folder of the person's own this writes to: the page says what to allow
+                    return 400, {"error": "bad_request", "what": "desktop_refused"}, JSON
                 return 500, {"error": "unexpected"}, JSON  # the page shows a general error
             return 403, {"error": str(exc)}, JSON  # names the rule
         except ValueError as exc:  # an action refused the request
@@ -203,7 +222,9 @@ class Router:
         try:
             self.api.ws.forget_mine()  # a kept-alive connection's thread served an earlier write: its step is not this one's
             try:
-                got = route.handler(self.api, query, name, data)  # the service keeps it
+                if isinstance(name, str) and isinstance(data, bytes):  # one file (a backup has no name and is never in memory)
+                    name, data = picture(nfc(name), data)  # an iPhone's HEIC goes on as a JPEG, whichever door it came by; refused in its own words where this computer cannot turn it
+                got = route.handler(self.api, query, name, data)  # the service keeps it, its name in one spelling (a Mac's Finder hands 이력서.pdf over letter by letter)
             except ValueError as exc:  # a kind it does not take, a file that is not what its name says, no such job
                 return 400, {"error": "bad_request", "what": str(exc)}
             answer = {"ok": True, **(got or {})}  # what was kept: the page draws it

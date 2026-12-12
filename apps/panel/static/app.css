@@ -34,7 +34,7 @@
    one column no wider than the head: an auto column took the widest row's one-line width (an English subtitle on a 390 px phone, 2 px past the window) */
 .dochead > * { min-width: 0; }                                                     /* each row wraps inside that column */
 .stage { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-l); align-content: start; }   /* one track, never wider than the page */
-.stage:focus { outline: none; }                                                      /* focus moves here on a view change; no ring around the page */
+.stage:focus, .kit:focus { outline: none; }                                          /* focus moves here on a view change, or on a click in the scripts; no ring around the page */
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-l); align-items: start; }   /* the profile: details and files, then the facts */
 .split-side { display: grid; gap: var(--gap-l); min-width: 0; }
 @media (min-width: 1280px) {                                                         /* side by side from a laptop's width: the facts in sight beside your details */

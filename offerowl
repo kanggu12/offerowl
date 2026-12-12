@@ -18,6 +18,8 @@ import sys  # arguments and the module search path
 
 ROOT = pathlib.Path(__file__).resolve().parent  # repository root; resolve() follows a symlink, so a link on PATH works
 sys.path.insert(0, str(ROOT / "src"))  # the modules below live in src/
+import oldpython  # noqa: E402  a Mac's own python3 is 3.9
+oldpython.check()  # before the modules an old Python cannot read
 import llm  # noqa: E402  settings and message lookup (needs the line above)
 import resume  # noqa: E402  the commands that already exist
 
