@@ -283,7 +283,7 @@ class Page(PanelCase):
         super().tearDownClass()
 
     def setUp(self):
-        self.page = self.browser.new_page()
+        self.page = self.browser.new_page(bypass_csp=True, locale="en-US")  # waiting for a state asks the page in a way its own policy refuses
         self.page.goto(f"http://127.0.0.1:{self.port}/")
         self.page.wait_for_function("typeof S !== 'undefined' && S && !!S.settings")  # the state is drawn
         self.page.evaluate("closeSetup && closeSetup()")  # the guide of a first run is not what is looked at
