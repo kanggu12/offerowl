@@ -119,11 +119,15 @@ class SetupGuide(unittest.TestCase):
             ctx.add_init_script(init)
         if state:  # the state as the server would answer it in another situation
             def stood_in(route):
-                r = route.fetch()  # the real answer
-                st = r.json()
-                state(st)  # changed in place
-                route.fulfill(response=r, json=st)
-            ctx.route("**/api/v1/state*", stood_in)
+                # the whole answer each time: an unchanged state is a 304 with no body, and a route that could not read it never answered
+                r = route.fetch(headers={k: v for k, v in route.request.headers.items() if k != "if-none-match"})
+                body = r.json()
+                st = body if "/api/v1/state" in route.request.url else body.get("state")  # a write's answer carries the state too
+                if st:
+                    state(st)  # changed in place
+                route.fulfill(response=r, json=body)
+            for path_of in ("state", "onboarding"):  # the poll, and the guide's closing, whose own answer could land after a poll's
+                ctx.route(f"**/api/v1/{path_of}*", stood_in)
         p = ctx.new_page()
         p.on("pageerror", lambda e: self.errors.append("page: " + str(e)))
         p.on("console", lambda m: self.errors.append("console: " + m.text) if m.type == "error" and "net::ERR_NETWORK_CHANGED" not in m.text else None)   # but the browser's own word that the PC's network changed under a request (another program's network came or went): the next poll asks again
@@ -313,7 +317,7 @@ class SetupGuide(unittest.TestCase):
         self.assertIn(sum(n in said for n in NAMES), (0, len(NAMES)), said)  # the agents named together or not at all, never one alone
         self.assertFalse([n for n in NAMES if n in p.evaluate("document.querySelector('.barchip').getAttribute('aria-label')")])  # the bar's chip names none
         self.closed_by(p, "esc")  # the guide closed: the agent's sheet from the bar, and Make's agent card, offer the same keys
-        p.evaluate("refresh()")  # a poll: the stood-in card again (closing answered with the real one)
+        p.evaluate("refresh()")  # a poll: the stood-in card again
         p.click(".barchip")
         for where in (".barpop .pop", "#canvas .agentcard"):
             links = p.evaluate(f"[...document.querySelectorAll('{where} .ag-get a.btn')].map((e) => [e.textContent, e.href])")
