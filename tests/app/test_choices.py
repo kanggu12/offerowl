@@ -5,6 +5,7 @@ import importlib.util  # the desktop app's module, by its file
 import os  # the environment Tasks.backend writes
 import pathlib  # paths
 import shutil  # temporary folders
+import subprocess  # what a stand-in program answers
 import sys  # the import path
 import tempfile  # a data folder per test
 import threading  # the page in the background
@@ -1167,7 +1168,7 @@ class DesktopTrayTests(unittest.TestCase):
         fakes = {"pystray": pystray, "objc": types.SimpleNamespace(typedSelector=lambda _types: lambda fn: fn),
                  "AppKit": types.SimpleNamespace(NSImage=NSImage, NSApplication=types.SimpleNamespace(sharedApplication=lambda: nsapp)),
                  "Foundation": types.SimpleNamespace(NSObject=NSObject, NSData=types.SimpleNamespace(dataWithBytes_length_=lambda data, n: data[:n]))}
-        with mock.patch.dict(sys.modules, fakes), mock.patch.object(app.sys, "platform", "darwin"):
+        with mock.patch.dict(sys.modules, fakes), mock.patch.object(app.sys, "platform", "darwin"), mock.patch.object(app, "mac_language", return_value="en-US"):
             icon, _ready = app.make_tray("http://127.0.0.1:1/", pathlib.Path("."), threading.Event(), None)
             if "_assert_image" in vars(icon):  # what pystray calls to draw its picture
                 icon._assert_image()
@@ -1197,6 +1198,20 @@ class DesktopTrayTests(unittest.TestCase):
         with mock.patch.object(app.webbrowser, "open") as opened:
             self.assertFalse(delegates[0].applicationShouldHandleReopen_hasVisibleWindows_(None, False))
         opened.assert_called_once_with("http://127.0.0.1:1/")
+
+    def test_on_macos_the_apps_words_are_in_the_macs_language(self):
+        """Finder starts an app with no locale variable, so a Korean Mac had an English menu and English messages."""
+        said = {"(\n    \"ko-KR\",\n    \"en-KR\"\n)\n": "ko", "(\n    \"en-KR\",\n    \"ko-KR\"\n)\n": "en", "(\n    ko\n)\n": "ko", "": "en"}  # what `defaults read` prints
+        bare = {k: v for k, v in os.environ.items() if k not in ("OFFEROWL_LANG", "LC_ALL", "LC_MESSAGES", "LC_CTYPE", "LANG")}
+        for out, want in said.items():
+            with self.subTest(out=out), mock.patch.dict(os.environ, bare, clear=True):
+                app = desktop_app("offerowl_desktop_words")  # a fresh one: the answer is kept
+                with mock.patch.object(app.sys, "platform", "darwin"), \
+                        mock.patch.object(app.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, out, "")) as asked:
+                    self.assertEqual(want, app.ui_lang())
+                    self.assertEqual(["defaults", "read", "-g", "AppleLanguages"], asked.call_args.args[0])
+                    with mock.patch.dict(os.environ, {"OFFEROWL_LANG": "ko"}):  # what the person set goes first
+                        self.assertEqual("ko", app.ui_lang())
 
 
 class DesktopDataFolderTests(unittest.TestCase):

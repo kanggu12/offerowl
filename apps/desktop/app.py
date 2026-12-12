@@ -26,6 +26,7 @@ into runtime/ of the data folder at the first start, so it needs no Docker.
 from __future__ import annotations  # hints stay strings, so new hint syntax runs on older Pythons
 
 import argparse  # the command line
+import functools  # an answer kept
 import html  # the notice page's words, set as text
 import io  # a picture in memory
 import json  # the server's answers
@@ -187,8 +188,19 @@ class CappedLog:  # a PC left running for weeks must not fill its disk
             self.f.close()  # later writes see it closed and are dropped
 
 
+@functools.lru_cache(maxsize=None)  # asked once: every word of the menu and the notice comes through here
+def mac_language() -> str:
+    """The first language of System Settings, such as `ko-KR` or `en-US`; an empty text when the Mac does not say."""
+    try:  # the program that reads a Mac's settings, on every macOS
+        out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):  # not there, or it hung
+        return ""
+    m = re.search(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*", out)  # a list in the old property-list form, the first choice first
+    return m.group(0) if m else ""
+
+
 def ui_lang() -> str:  # the message boxes speak the person's language
-    """The language of the app's own message boxes: OFFEROWL_LANG, else Korean on a Korean Windows or locale, else English."""
+    """The language of the app's own message boxes: OFFEROWL_LANG, else Korean on a Korean Windows, Mac or locale, else English."""
     fixed = os.environ.get("OFFEROWL_LANG", "").strip().lower()[:2]  # an explicit choice
     if fixed in ("en", "ko"):  # only the two languages the boxes have words for
         return fixed  # an explicit choice beats any guess
@@ -198,6 +210,8 @@ def ui_lang() -> str:  # the message boxes speak the person's language
             return "ko" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x12 else "en"  # 0x12 is the primary language id of Korean
         except (AttributeError, OSError):  # no windll, or the call failed
             return "en"  # English when the language cannot be read
+    if sys.platform == "darwin" and mac_language():  # Finder starts an app with no locale variable, and Terminal's follow the region
+        return "ko" if mac_language().lower().split("-")[0] == "ko" else "en"
     # the first locale variable set, in POSIX precedence order
     locale = next((os.environ[k] for k in ("LC_ALL", "LC_MESSAGES", "LANG") if os.environ.get(k)), "")
     return "ko" if locale.lower().startswith("ko") else "en"  # ko_KR and plain ko both count as Korean
