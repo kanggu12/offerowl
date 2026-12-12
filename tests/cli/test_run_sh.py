@@ -9,6 +9,7 @@ import pathlib  # paths
 import re  # tag format
 import shutil  # is docker installed
 import subprocess  # run run.sh
+import sys  # this Python
 import tempfile  # a throwaway assets folder
 import unittest  # the test framework
 
@@ -50,6 +51,18 @@ class RunShTest(unittest.TestCase):
         tag = hashlib.md5((ROOT / "render" / "Dockerfile").read_bytes()).hexdigest()[:12]
         self.assertIn(f"offerowl-render:{tag}", words(r))
         self.assertRegex(tag, r"^[0-9a-f]{12}$")
+
+    def test_a_mac_with_no_md5sum_gives_the_image_the_same_name(self):
+        """macOS's own command is `md5 -q`: with neither name found, every build from the source stopped before Docker was asked."""
+        with tempfile.TemporaryDirectory() as bin_:
+            for tool in ("bash", "dirname", "cut", "awk", "id", "cat"):  # a PATH with the starter's tools, and no md5sum
+                (pathlib.Path(bin_) / tool).symlink_to(shutil.which(tool))
+            for name, body in (("docker", "echo 8"), ("md5", f'[ "$1" = -q ] && exec "{sys.executable}" -c "import hashlib, sys; print(hashlib.md5(open(sys.argv[1], \'rb\').read()).hexdigest())" "$2"')):
+                (pathlib.Path(bin_) / name).write_text(f"#!{shutil.which('sh')}\n{body}\n", encoding="utf-8")
+                (pathlib.Path(bin_) / name).chmod(0o755)
+            r = subprocess.run([shutil.which("bash"), str(RUN_SH), "true"], capture_output=True, text=True, env={"PATH": bin_, "OFFEROWL_DRY_RUN": "1"}, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("offerowl-render:" + hashlib.md5((ROOT / "render" / "Dockerfile").read_bytes()).hexdigest()[:12], words(r))
 
     def test_the_container_name_starts_with_offerowl(self):
         self.assertRegex(after(words(dry_run()), "--name"), r"^offerowl-render-\d+$")
