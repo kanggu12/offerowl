@@ -63,6 +63,8 @@ well, and check it against the release's `offerowl-0.17.0-sha256sums.txt`.
 
 The panel opens in your browser. The icon by the clock opens it again, opens the data folder, or quits. Sign in to Claude
 Code or Codex before you start it if you want the AI steps. The first start unpacks the app's Node.js (about 125 MB, once).
+On macOS the icon is in the menu bar, and the first export asks whether Offerowl may use the Desktop: **Allow**. A no is
+changed in **System Settings**, **Privacy & Security**, **Files & Folders**.
 
 Downloaded with a browser from the [Releases page](https://github.com/kanggu12/offerowl/releases) instead, the app is not
 code-signed yet, so the system asks once:
