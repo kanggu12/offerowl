@@ -27,6 +27,11 @@ function fill(el, ...kids) {                                                    
   el.replaceChildren(...kids.flat(3).filter((k) => k !== null && k !== undefined && k !== false && k !== ""));  // null would become the text "null"
   return el;                                                                        // lets callers return fill() in one expression
 }
+// A key an input method is using (Korean, Japanese, Chinese): the Enter that ends a syllable, the Escape that takes a word
+// back. It is never the page's: an Enter acted on here sends or closes with the last syllable half typed. Chrome and Firefox
+// send such a key inside the composition (isComposing). Safari ends the composition first and sends the key after it, no
+// longer composing, with the key code every browser gives a key its input method used (229): both are asked
+const imeKey = (e) => e.isComposing || e.keyCode === 229;
 const SVGNS = "http://www.w3.org/2000/svg";                                         // icons are SVG
 function icon(name, w) {                                                            // a line icon in Sidenote's hand: a 24 grid, round ends, the text's colour
   const s = document.createElementNS(SVGNS, "svg");                                 // the svg

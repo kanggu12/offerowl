@@ -302,7 +302,7 @@ function drawPane(el, name, fn) {                                               
   if (el._key === key) return;                                                      // the same: typing and focus stay
   if (UI.inplace && el.id === "canvas") return;
   if (UI.dragging && el.id === "canvas") return;                                    // a card is held on the board: a redraw would drop it from the hand                                     // a sentence is being typed on the page: drawn again when it ends
-  if (UI.composing && el.contains(document.activeElement)) return;                  // a Korean syllable is being put together here: a new box would break it
+  if (composingIn(el)) return;                                                      // a Korean syllable is being put together here: a new box would break it
   if (window.comboOpenIn && window.comboOpenIn(el)) { UI.redrawAfterList = true; return; }   // a dropdown's list is open in this pane: drawn once it closes (combo.js), never shut under the pointer
   const focus = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : null;  // where the keyboard was
   const scroll = el.scrollTop;                                                      // where a scrolling pane was
@@ -378,6 +378,7 @@ function renderNow() {                                                          
 
 document.addEventListener("keydown", (e) => {                                       // keys that work everywhere
   if (UI.confirm != null) return;                                                   // the panel's question is answered first (core.js askFirst holds its keys)
+  if (imeKey(e)) return;                                                            // a syllable being put together in a field: its Escape closes no sheet behind it
   if (e.key === "Tab" && UI.setup != null) { trapTab(e, document.querySelector("#setup .setup")); if (e.defaultPrevented) return; }   // the guide: Tab and Shift+Tab go round in it, never out to the page behind
   if (e.key === "Tab" && UI.menu) { trapTab(e, document.getElementById("menu")); if (e.defaultPrevented) return; }   // the settings: the page behind is dimmed
   if (e.key === "Tab" && UI.agentPop) { trapTab(e, document.querySelector(".barpop .pop")); if (e.defaultPrevented) return; }   // the agent's panel too
@@ -519,8 +520,12 @@ document.addEventListener("drop", async (e) => {                                
   makeFrom({ files: await droppedFiles(e.dataTransfer) });                          // folders walked, then the run
 });
 
-document.addEventListener("compositionstart", () => { UI.composing = true; }, true);   // an input method starts a syllable
-document.addEventListener("compositionend", () => { UI.composing = false; setTimeout(render, 0); }, true);   // done: what waited is drawn
+document.addEventListener("compositionstart", (e) => { UI.composing = e.target; }, true);   // an input method starts a syllable: the box it is typed in
+document.addEventListener("compositionend", () => { UI.composing = null; setTimeout(render, 0); }, true);   // done: what waited is drawn
+function composingIn(el) {                                                          // a syllable is being put together in a box of this part, now
+  const box = UI.composing;                                                         // the box it began in: one that left the page, or lost the keyboard, has no syllable (its end is never heard)
+  return !!(box && box.isConnected && el.contains(box) && box.contains(document.activeElement));
+}
 let addressRead = false;                                                            // the window's own address is read once, with the first state
 function fromAddress() {                                                            // /?job=<id>&show=scripts: a window opened from an application's Interview tab, on its scripts over the whole width
   if (addressRead) return;

@@ -900,6 +900,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
       if (v) { setLang(v); e.preventDefault(); e.stopPropagation(); } return;           // the view's own keys: the panel's Alt+1 and on (its views) do not also run
     }
     const inBox = document.activeElement === qIn;
+    if (inBox && imeKey(e)) return;                                                 // a syllable being put together in the box: its Enter, arrows and Escape are the input method's
     if (e.key === "Enter" && inBox && current) {                                    // Enter: search now (after pasting a question)
       clearTimeout(tKey); clearTimeout(tDense); if (engine === "on") fetchDense(current); else show(); e.preventDefault(); return;
     }
@@ -911,7 +912,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
       e.preventDefault(); e.stopPropagation(); return;
     }
     if (e.key === "/" && !inBox) { qIn.focus({ preventScroll: true }); qIn.select(); e.preventDefault(); return; }
-    const typed = e.key.length === 1 || e.key === "Process" || e.isComposing || e.keyCode === 229;   // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
+    const typed = e.key.length === 1 || e.key === "Process" || imeKey(e);   // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
     if (!inBox && typed && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.target.closest("input, textarea, select")) { qIn.focus({ preventScroll: true }); qIn.select(); }   // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
   });
   let lastW = 0, lastH = 0, tSize = 0;                                              // the room last fitted, and the wait before fitting again

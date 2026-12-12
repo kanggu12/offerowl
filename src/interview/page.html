@@ -542,6 +542,10 @@ const API = location.protocol.startsWith("http") ? "" : "http://127.0.0.1:" + ((
 
 // ---------- small helpers ----------
 const $ = (s) => document.querySelector(s);  // one element by selector
+// A key an input method is using (Korean, Japanese, Chinese): the Enter that ends a syllable, never the page's. Chrome and
+// Firefox send it inside the composition (isComposing); Safari ends the composition first and sends the key after it, with
+// the key code every browser gives a key its input method used (229): both are asked, as the panel does (core.js)
+const imeKey = (e) => e.isComposing || e.keyCode === 229;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));  // HTML-safe text
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));  // keep x within [a, b]
 const cat = (id) => (/^[A-Z]/.test(id || "") ? id[0] : "");  // the section letter an id starts with, for its hue
@@ -1242,6 +1246,7 @@ let lastEsc = 0;  // time of the previous Escape
 document.addEventListener("keydown", (e) => {
   const q = $("#q");
   if (mode === "practice" && document.activeElement !== q) {  // practice keeps its keys: typing goes into the answer box, not the search box
+    if (imeKey(e)) return;  // a syllable being put together in the answer
     if (e.key === "Escape" && !$("#engineAsk").hidden) { askEngine(false); e.preventDefault(); }  // Escape answers the switch's question: keep it
     else if (e.key === "Escape" && !$("#prefsPanel").hidden) { togglePrefs(false); e.preventDefault(); }  // Escape still closes the settings
     return;
@@ -1250,6 +1255,7 @@ document.addEventListener("keydown", (e) => {
     const v = { "1": "both", "2": "ko", "3": "en" }[e.code.replace("Digit", "")] || null;
     if (v) { setLang(v); e.preventDefault(); } return;
   }
+  if (document.activeElement === q && imeKey(e)) return;  // a syllable being put together in the box: its Enter, arrows and Escape are the input method's
   if (e.key === "Enter" && document.activeElement === q && current) {  // Enter: search now (after pasting a question)
     clearTimeout(tKey); clearTimeout(tDense); if (engine === "on") fetchDense(current); else show(); e.preventDefault(); return;
   }
@@ -1262,7 +1268,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault(); return;
   }
   if ((e.key === "/" && document.activeElement !== q) || (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) { q.focus(); q.select(); e.preventDefault(); return; }
-  const typed = e.key.length === 1 || e.key === "Process" || e.isComposing || e.keyCode === 229;  // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
+  const typed = e.key.length === 1 || e.key === "Process" || imeKey(e);  // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
   if (document.activeElement !== q && typed && e.key !== " " && !e.ctrlKey && !e.metaKey) { q.focus({ preventScroll: true }); q.select(); }  // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
 });
 $("#theme").addEventListener("click", () => {  // light, dark, then back to the OS setting

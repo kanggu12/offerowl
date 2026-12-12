@@ -305,7 +305,7 @@ $("#practicePane").addEventListener("change", (e) => {  // the agent switch
 });
 $("#practicePane").addEventListener("input", (e) => { if (e.target.id === "prText") PR.draft = e.target.value; });  // the draft survives a redraw
 $("#practicePane").addEventListener("keydown", (e) => {  // Ctrl+Enter submits a typed answer
-  if (e.target.id === "prText" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("#prSubmit").click(); }
+  if (e.target.id === "prText" && e.key === "Enter" && (e.ctrlKey || e.metaKey) && !imeKey(e)) { e.preventDefault(); $("#prSubmit").click(); }
 });
 $("#practiceBtn").addEventListener("click", () => { if (mode === "practice") goHome(); else openPractice(); });  // the bar key toggles practice
 window.addEventListener("pagehide", () => {  // a closed tab still records the session's end
