@@ -481,7 +481,7 @@ $("stylepick").addEventListener("change", async (e) => {                        
   let pack = null;                                                                  // its rules
   try { pack = JSON.parse(await f.text()); } catch (_) { /* not JSON */ }
   if (!pack || typeof pack !== "object" || Array.isArray(pack)) { toast(t("That file is not a rules file."), null, "bad"); return; }
-  const name = f.name.replace(/\.json$/i, "");                                       // the name it is kept under, as the server makes it
+  const name = f.name.normalize("NFC").replace(/\.json$/i, "");                      // the name it is kept under, as the server makes it: a Mac names files with each Korean syllable as its letters
   const kept = name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 60).replace(/^[-.]+|[-.]+$/g, "") || "mine";   // a safe file name, "mine" when nothing is left
   if ((S.styles || []).includes(kept === "default" ? "mine" : kept) && !await askFirst({ title: t("Replace the rules {name}?", { name: kept === "default" ? "mine" : kept }), text: t("The rules kept under that name are replaced by this file. Undo brings them back."), ok: t("Replace") })) return;   // a pack of that name is there: asked first
   const r = await act("/api/v1/style", { name, pack });                            // checked and kept, then in use

@@ -22,6 +22,7 @@ import sys  # command-line arguments
 import zipfile  # docx and pptx are zip files of XML
 
 import factcheck as F  # the fact-checking rules, kept in one place
+import intake  # words in one spelling, a Mac's folders that are one document
 import llm  # the LLM connection
 import pdftools  # the text and page pictures of a PDF, with poppler or PDFium
 
@@ -142,7 +143,7 @@ def ocr(path: pathlib.Path, block: bool = False) -> str:
     since a screen's small letters read badly at their own size"""
     import tempfile  # a folder for this reading's copies, removed with it
     with tempfile.TemporaryDirectory(prefix="offerowl-ocr-") as scratch:  # the enlarged copy of a person's screenshot never stays behind
-        return _ocr(path, block, pathlib.Path(scratch))
+        return intake.nfc(_ocr(path, block, pathlib.Path(scratch)))  # whatever spelling the engine writes
 
 
 def _ocr(path: pathlib.Path, block: bool, scratch: pathlib.Path) -> str:
@@ -203,7 +204,13 @@ FACTS_SCHEMA = {
 
 
 def to_text(path: pathlib.Path) -> str:
-    """One file as text. An unknown format gives empty text. A PDF without a text layer (a scan) and images go through OCR"""
+    """One file as text, its words in one spelling (intake.nfc): a quote is looked for in this text, and a fact's words go from it
+    into the documents. An unknown format gives empty text. A PDF without a text layer (a scan) and images go through OCR"""
+    return intake.nfc(_to_text(path))
+
+
+def _to_text(path: pathlib.Path) -> str:
+    """to_text(), the words as the file spells them"""
     suf = path.suffix.lower()  # extension
     if suf in IMAGES:  # image: OCR
         return ocr(path)

@@ -18,6 +18,7 @@ from collections import Counter  # questions by how the scripts cover them
 from pathlib import Path  # paths
 
 from ...core.workspace import read_json, write_json, write_text  # files, each written whole
+from intake import nfc, on_disk  # src/intake.py: a script's words in one spelling, a kit's file found by either
 
 KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
@@ -174,7 +175,7 @@ def kit_file(ws, jid: str, name: str, out: bool = False) -> Path | None:
     if out:  # the made deck and plan, and the agent's drafted scripts
         f = ws.path("out", "interview", jid, name) if name in KIT_OUT else ws.path("out", "interview", jid, "drafts", name) if DRAFT_FILE.match(name) else None
     else:  # the kit's own notes
-        f = ws.job_dir(jid) / "interview" / name if KIT_FILE.match(name) and Path(name).name == name else None
+        f = on_disk(ws.job_dir(jid) / "interview" / name) if KIT_FILE.match(name) and Path(name).name == name else None  # a kit brought over from a Mac may spell its files' names the other way
     return f if f is not None and f.is_file() else None
 
 
@@ -232,7 +233,7 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
     if Path(name).suffix.lower() not in SCENE_KINDS:  # a document of another kind is not read as scenes, whatever its bytes
         raise ValueError("scenes_kind")  # 400 with its own words
     try:
-        text = data.decode("utf-8-sig")  # the kit's files are UTF-8
+        text = nfc(data.decode("utf-8-sig"))  # the kit's files are UTF-8, their headings found by their words (핵심, 면접관)
     except UnicodeDecodeError as exc:
         raise ValueError("not_scenes") from exc
     stem = re.sub(r"[^\w가-힣-]+", "_", Path(name).stem).strip("_")[:60] or "scenes"  # a safe name

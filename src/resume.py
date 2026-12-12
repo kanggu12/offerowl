@@ -25,6 +25,7 @@ import sys  # arguments, and the module search path
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 sys.path.insert(0, str(ROOT / "src"))  # sibling modules import the same way however this file was started
+import intake  # noqa: E402  src/intake.py: an output's name in one spelling
 import llm  # noqa: E402  settings and the language of messages (needs the line above)
 
 EXAMPLE = ROOT / "examples" / "sample_ko.json"  # the example profile (a fictional person)
@@ -353,7 +354,7 @@ def stage_logos(src: pathlib.Path, dst: pathlib.Path) -> None:
 def out_name(profile: str, cfg: dict, suffix: str = "") -> str:
     """Name of the outputs: letters, digits, Hangul, - and _ only. Path and shell characters are replaced so that nothing is
     written outside output/ and no command can slip in (the server applies the same rule)"""
-    return re.sub(r"[^\w가-힣-]", "_", cfg.get("out") or pathlib.Path(profile).stem)[:60] + suffix
+    return re.sub(r"[^\w가-힣-]", "_", intake.nfc(cfg.get("out") or pathlib.Path(profile).stem))[:60] + suffix  # composed: a PDF named on a Mac is sent to people on Windows, which shows 이력서 letter by letter otherwise
 
 
 def load_cfg(cfg: str | None) -> dict:

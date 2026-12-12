@@ -18,6 +18,8 @@ import json  # kit.json and the other JSON files
 import pathlib  # paths
 import re  # the number of a drafts file
 
+import intake  # src/intake.py: a material's words in one spelling
+
 # Roles a source file can have. They decide how the search page groups and ranks its items.
 ROLES = ("scenes", "deep", "terms", "reference")  # scenes: question scripts; deep: resume deep dives; terms: "what is X"; reference: notes
 
@@ -271,6 +273,11 @@ def write_whole(path, text: str) -> None:
 
 
 def read_text(path, layout=True):
+    """_read_text, the words in one spelling (src/intake.py): a posting and a script are compared word by word."""
+    return intake.nfc(_read_text(path, layout))
+
+
+def _read_text(path, layout):
     """Text of a material file; PDFs are read when a PDF reader is here. layout=True keeps the columns side by
     side (the page shape the plan reads); layout=False gives reading order, where a sentence stays whole (the audit)."""
     p = pathlib.Path(path)  # accept str or Path

@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""What a Mac hands over, at every door it comes in by (src/intake.py): names and words with each Korean syllable as its
+letters. Every person, company and file here is made up, no model is called, and macOS's own programs are stood in for.
+
+    python3 -m unittest tests/app/test_intake.py -v
+"""
+import io  # zips and pictures made in memory
+import json  # a profile file, the requests
+import os  # names with no Unicode of this system's own
+import pathlib  # paths
+import sys  # the import path, the system the code thinks it is on
+import tempfile  # a folder per check
+import unicodedata  # the spelling macOS uses
+import unittest  # the runner
+import urllib.error  # a refused upload
+import urllib.parse  # an upload's name
+import urllib.request  # uploads
+import zipfile  # a folder the Finder compressed
+from unittest import mock  # the system and its programs stood in for
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]  # the repository
+sys.path.insert(0, str(ROOT))  # apps/ is found from here
+sys.path.insert(0, str(ROOT / "src"))  # the engine's flat modules
+sys.path.insert(0, str(ROOT / "tests" / "app"))  # the panel's test case
+import ingest  # noqa: E402  the readers
+import intake  # noqa: E402  the module under test
+import pdftools  # noqa: E402  a PDF's words
+import resume  # noqa: E402  an output's name
+from apps.api.core.workspace import Workspace  # noqa: E402  the files
+from apps.api.services.agent import autopilot  # noqa: E402  a run's folder walk
+from test_panel import PanelCase, q  # noqa: E402  one server and workspace per class
+
+try:  # the browser driver, when it is installed
+    from playwright.sync_api import sync_playwright
+except ImportError:  # no Playwright here
+    sync_playwright = None
+
+
+def mac(text: str) -> str:
+    """The text as macOS names a file: every syllable as its letters."""
+    return unicodedata.normalize("NFD", text)
+
+
+def composed(text: str) -> bool:
+    """Is every syllable one character?"""
+    return unicodedata.is_normalized("NFC", text)
+
+
+def docx(text: str) -> bytes:
+    """A Word file of these lines, as small as the reader takes."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("word/document.xml", "<w:document><w:body>" + "".join(f"<w:p><w:r><w:t>{x}</w:t></w:r></w:p>" for x in text.splitlines()) + "</w:body></w:document>")
+    return b.getvalue()
+
+
+class FinderInfo(zipfile.ZipInfo):
+    """A member as the Finder's Compress writes it: its name in UTF-8, and no flag that says so."""
+
+    def _encodeFilenameFlags(self):  # the two things zipfile writes of a name
+        return self.filename.encode("utf-8"), self.flag_bits & ~0x800
+
+
+def finder_zip(members: list) -> bytes:
+    """The zip the Finder makes of these (name, bytes), each name decomposed, with a Mac's own files beside them."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for name, data in members:
+            z.writestr(FinderInfo(mac(name)), data)
+            folder, _, last = name.rpartition("/")
+            z.writestr(FinderInfo(mac("__MACOSX/" + (folder + "/" if folder else "") + "._" + last)), b"\0\5\x16\7")  # the file's extra data
+        z.writestr(FinderInfo(members[0][0].split("/")[0] + "/.DS_Store"), b"\0\0\0\1Bud1")  # the folder's view
+    return b.getvalue()
+
+
+CV = "한지우\njiwoo@example.com\n경력\n누리식품 마케팅 인턴 2025.07 ~ 2025.08\n브랜드 인스타그램 게시물 기획과 운영을 맡음\n"  # a made-up person's old resume
+POSTING = "감마클라우드\n마케팅 담당\n\n주요업무\n- 브랜드 캠페인 기획\n\n자격요건\n- 경력 2년 이상\n\n접수기간: 2027.01.20 까지\n"  # a made-up posting
+
+
+class Words(unittest.TestCase):
+    """The two spellings, away from the panel."""
+
+    def test_a_json_value_is_composed_whole(self):
+        got = intake.nfc_all({mac("이름"): [mac("한지우"), 3, None, {"org": mac("누리식품")}]})
+        self.assertEqual({"이름": ["한지우", 3, None, {"org": "누리식품"}]}, got)
+
+    def test_a_files_words_are_read_in_one_spelling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, data in (("cv.txt", mac(CV).encode()), ("cv.docx", docx(mac(CV)))):  # plain text, Word
+                f = pathlib.Path(tmp) / name
+                f.write_bytes(data)
+                text = ingest.to_text(f)
+                self.assertTrue(composed(text), name)
+                self.assertIsNone(ingest.grounded({"kind": "internship", "org": "누리식품", "title": "마케팅 인턴", "quote": "누리식품 마케팅 인턴"}, text), name)  # its own words are found in it
+
+    def test_a_pdfs_and_a_scans_words_too(self):
+        out = mock.Mock(stdout=mac("누리식품 마케팅 인턴") + "\f", returncode=0)
+        with mock.patch.object(pdftools, "have_poppler", return_value=True), mock.patch.object(pdftools.subprocess, "run", return_value=out):
+            self.assertEqual("누리식품 마케팅 인턴\f", pdftools.text("cv.pdf"))
+        with mock.patch.object(ingest, "_ocr", return_value=mac("면접 안내")):
+            self.assertEqual("면접 안내", ingest.ocr(pathlib.Path("a.png")))
+
+    def test_an_outputs_name_is_one_people_on_windows_can_read(self):
+        self.assertEqual("이력서_한지우", resume.out_name(mac("/tmp/이력서 한지우.json"), {}))
+
+    def test_a_zips_names_as_their_maker_wrote_them(self):
+        with zipfile.ZipFile(io.BytesIO(finder_zip([("서류/이력서.txt", b"a")]))) as z:
+            self.assertIn("서류/이력서.txt", [intake.zip_name(i) for i in z.infolist()])  # UTF-8 with no flag
+        old = zipfile.ZipInfo("서류/이력서.txt".encode("cp949").decode("cp437"))  # an old Windows zip's Korean encoding, as Python reads it
+        self.assertEqual("서류/이력서.txt", intake.zip_name(old))
+        flagged = zipfile.ZipInfo("résumé.txt")
+        flagged.flag_bits = 0x800  # a zip that says its names are UTF-8
+        self.assertEqual("résumé.txt", intake.zip_name(flagged))
+
+    def test_a_zip_the_finder_made_gives_files_with_their_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(pathlib.Path(tmp) / "workspace")
+            got = ws.add_materials(mac("서류.zip"), finder_zip([("서류/이력서.txt", CV.encode()), ("서류/경력기술서.md", b"# a")]))
+            self.assertEqual(["서류 - 이력서.txt", "서류 - 경력기술서.md"], [m["name"] for m in got])  # and no __MACOSX, no .DS_Store
+            self.assertTrue(all(ws.material_path(m).is_file() for m in got))
+
+    def test_a_workspace_brought_over_from_a_mac_finds_its_files(self):
+        """A disk that keeps names decomposed (HFS+) gives its workspace's files such names in a backup, and the records say the
+        other spelling: Linux and Windows found none of them."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(pathlib.Path(tmp) / "workspace")
+            rec = ws.add_material("이력서.txt", CV.encode())
+            here = ws.path("sources", rec["file"])
+            os.rename(here, here.with_name(mac(here.name)))  # as that disk names it
+            self.assertEqual(CV, ws.material_path(rec).read_text(encoding="utf-8"))
+            self.assertEqual("gone.txt", intake.on_disk(pathlib.Path(tmp) / "gone.txt").name)  # none of that name: the path itself
+
+
+class Doors(PanelCase):
+    """Every door of the panel, given what a Mac gives."""
+
+    def up(self, path: str, name: str, data: bytes) -> tuple:
+        """(status, answer) of a file sent as the page sends it."""
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, method="POST",
+                                     headers={"Content-Type": "application/octet-stream", "X-File-Name": urllib.parse.quote(name), "Origin": f"http://127.0.0.1:{self.port}"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    @property
+    def ws(self) -> Workspace:
+        """The panel's workspace."""
+        return self.srv.RequestHandlerClass.panel.ws
+
+    def test_a_source_and_a_job_and_what_hangs_on_it(self):
+        code, out = self.up("/api/v1/materials", mac("이력서_한지우.txt"), mac(CV).encode())
+        self.assertEqual((200, "이력서_한지우.txt"), (code, out["material"]["name"]))
+        self.assertEqual(mac(CV).encode(), self.ws.material_path(out["material"]).read_bytes())  # the file itself as it came
+        jid = self.post("/api/v1/jobs", {"posting": mac(POSTING), "company": mac("감마클라우드")})["job"]  # pasted
+        self.assertEqual("gammakeulraudeu", jid)  # named by its company, not "job"
+        card = self.ws.job(jid)
+        self.assertEqual(("감마클라우드", "2027-01-20"), (card["company"], card.get("closes")))  # and its closing day is read
+        for name, data in (("공고.txt", mac(POSTING)), ("공고.html", "<p>" + mac(POSTING).replace("\n", "<br>") + "</p>")):  # brought in as files
+            code, out = self.up("/api/v1/jobs/upload", mac(name), data.encode())
+            self.assertEqual((200, "2027-01-20"), (code, self.ws.job(out["job"]).get("closes")), name)
+        code, out = self.up(f"/api/v1/jobs/offer/letter?job={q(jid)}", mac("처우 안내.txt"), mac("연봉 5,000만원\n입사일 2027.02.01\n").encode())
+        self.assertEqual((200, "처우 안내.txt"), (code, out["letter"]["name"] if "letter" in out else out.get("name")))
+        code, out = self.up(f"/api/v1/jobs/questions/file?job={q(jid)}", mac("문항.html"), ("<p>" + mac("1. 지원 동기를 써 주세요. (500자)") + "</p><p>" + mac("2. 성장 과정을 써 주세요. (700자)") + "</p>").encode())
+        self.assertEqual(200, code, out)
+        code, out = self.up(f"/api/v1/interview/scenes?job={q(jid)}", mac("1. 자기소개.md"), mac("### S1. 자기소개\n\n**나** 안녕하세요. 한지우입니다.\n").encode())
+        self.assertEqual((200, "1_자기소개.md"), (code, out.get("file")))
+        for f in self.ws.job_dir(jid).rglob("*"):  # everything the job keeps as words, by its own name
+            self.assertTrue(composed(f.name), f.name)
+            if f.is_file() and f.suffix in (".md", ".txt", ".json"):
+                self.assertTrue(composed(f.read_text(encoding="utf-8")), f.name)
+
+    def test_a_profile_file_in_korean_is_a_korean_profile(self):
+        doc = {"schema": "resume-profile/0.1", "person": {"name": mac("한지우"), "email": "jiwoo@example.com"}, "roles": [
+            {"org": mac("누리식품"), "title": mac("마케팅 인턴"), "start": "2025.07", "end": "2025.08", "projects": [
+                {"title": mac("브랜드 게시물 운영"), "summary": mac("브랜드 인스타그램 게시물을 기획하고 운영함. 협력사와 일정을 맞추고 성과를 정리함")}]}]}
+        code, out = self.up("/api/v1/materials", mac("프로필.json"), json.dumps(doc, ensure_ascii=False).encode())
+        self.assertEqual((200, "profile"), (code, out["material"]["kind"]))
+        self.post("/api/v1/materials/read", {"ids": [out["material"]["id"]]})
+        self.wait_task("ingest")
+        self.post("/api/v1/facts/keep-all", {})
+        self.assertEqual("ko", self.srv.RequestHandlerClass.panel.tasks.profile_lang())  # its letters were counted as no Korean: the Korean edition was an English one's copy
+        self.assertTrue(composed(json.dumps(self.get("/api/v1/profile"), ensure_ascii=False)))
+
+    def test_a_path_is_opened_as_the_disk_gave_it(self):
+        with mock.patch.object(autopilot, "collect", return_value=([], [])) as walk:
+            self.post("/api/v1/paths", {"paths": [mac("/서류/이력서.pdf")]})
+        self.assertEqual([mac("/서류/이력서.pdf")], walk.call_args.args[0])
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+class Page(PanelCase):
+    """The panel's own page, given a Mac's files: one headless browser for the class."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = cls.pw.chromium.launch()  # headless
+        except Exception as exc:  # noqa: BLE001  Playwright without its browser
+            cls.pw.stop()
+            super().tearDownClass()  # a skipped class has no tearDownClass
+            raise unittest.SkipTest(f"no Chromium for Playwright: {exc}")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        super().tearDownClass()
+
+    def setUp(self):
+        self.page = self.browser.new_page()
+        self.page.goto(f"http://127.0.0.1:{self.port}/")
+        self.page.wait_for_function("typeof S !== 'undefined' && S && !!S.settings")  # the state is drawn
+        self.page.evaluate("closeSetup && closeSetup()")  # the guide of a first run is not what is looked at
+
+    def tearDown(self):
+        self.page.close()
+
+    def test_rules_of_a_name_kept_already_ask_before_they_replace(self):
+        pack = json.loads((ROOT / "src" / "style" / "default.json").read_text(encoding="utf-8"))
+        self.post("/api/v1/style", {"name": "내 규칙", "pack": pack})  # kept as 내-규칙
+        self.page.reload()
+        self.page.wait_for_function("typeof S !== 'undefined' && S && (S.styles || []).length > 0")
+        self.page.set_input_files("#stylepick", {"name": mac("내 규칙.json"), "mimeType": "application/json", "buffer": json.dumps(pack).encode()})  # picked in the Finder
+        self.page.wait_for_function("!document.getElementById('confirm').hidden && document.getElementById('confirm').textContent.includes('내-규칙')", timeout=8000)  # it asks, by the name kept
+
+
+if __name__ == "__main__":
+    unittest.main()

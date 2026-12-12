@@ -12,6 +12,7 @@ from pathlib import Path  # paths
 from ...core.stamps import content_hash, file_hash, file_stamp  # what an English profile was made from, and the profile's stamp
 from ...core.workspace import read_json, write_bytes, write_json  # files
 from .facts import FACT_FILES  # the files a reading's undo step covers
+from intake import nfc_all, on_disk  # src/intake.py: a profile file's words in one spelling, a picture found by either
 
 log = logging.getLogger("offerowl.panel")  # the panel's log
 
@@ -54,7 +55,7 @@ class FactTasks:
         by_mid, errors = {}, []  # imported profiles per material, problems
         for m in profiles:  # read as they are: no agent
             try:
-                doc = json.loads(self.ws.material_path(m).read_text(encoding="utf-8"))  # the profile
+                doc = nfc_all(json.loads(self.ws.material_path(m).read_text(encoding="utf-8")))  # the profile, its words in one spelling
                 import review  # the profile's shape rules
                 review.normalize(json.loads(json.dumps(doc)))  # a broken profile stops here, not at the build
                 by_mid[m["id"]] = ("profile", doc)  # imported below, inside the undo step
@@ -252,7 +253,7 @@ class FactTasks:
         typesetting finds them wherever the edition's folder is, and the workspace stays whole when it is moved (its pictures
         live inside it). A path that is absolute, or names no file there, is left as it is."""
         base = self.ws.path("profile")  # where a relative picture path starts
-        place = lambda p: str((base / p).resolve()) if isinstance(p, str) and p and not Path(p).is_absolute() and (base / p).is_file() else p  # noqa: E731
+        place = lambda p: str(on_disk(base / p).resolve()) if isinstance(p, str) and p and not Path(p).is_absolute() and on_disk(base / p).is_file() else p  # noqa: E731  by either spelling of its name
         holders = list(prof.get("roles") or []) + list(prof.get("education") or [])  # companies and schools
         holders += [x for r in prof.get("roles") or [] if isinstance(r, dict) for x in r.get("projects") or []]  # and projects
         for h in holders:

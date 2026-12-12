@@ -52,6 +52,9 @@ git's two settings (`.gitignore`, `.gitattributes`).
 1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through Windows' own OCR or Tesseract; `apps/api/core/workspace.py` opens zip files and LinkedIn's data export into them) and asks the backend for fact
    candidates, each with a quote. A candidate whose quote is not in the source is dropped. A person keeps, edits or drops
    the rest, and only kept facts reach the profile.
+   Every word and file name that comes in is first put in one spelling (`src/intake.py`): macOS writes a Korean syllable as
+   its letters, one after the other, and no pattern or quote would match it. The gateway does it for every request, the
+   readers for the text inside a file; a path that is opened stays as the disk gave it.
 2. **Draft.** `src/write_resume.py`, `src/cover.py`, `src/interview/draft.py` and `src/figure_draft.py` ask for typed JSON
    whose sentences cite evidence ids. A model never sees more than a step needs, and every call goes through `src/llm.py`.
    The panel keeps a resume draft with its job (`apps/api/services/documents/drafts.py`): the draft owns the sentences it wrote, and names, dates and skills
