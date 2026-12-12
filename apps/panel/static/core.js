@@ -424,6 +424,13 @@ function refusedWords(why) {                                                    
     ppt_unopened: t("PowerPoint file not exported: PowerPoint did not open it."), pptx_unmade: t("PowerPoint file not exported: it could not be made from the PDF.") };
   return W[code] || "";                                                             // another code: nothing to add
 }
+function shutWords(code) {                                                          // a folder this PC's system did not let Offerowl use: which, and where to allow it
+  const read = code === "paths_refused";                                            // what the person pointed at, else the Desktop
+  if (MAC) return read ? t("macOS did not let Offerowl read what is there. Allow it in System Settings, Privacy & Security, Files & Folders, then try again.")
+    : t("macOS did not let Offerowl use the Desktop, so nothing was saved there. Allow it in System Settings, Privacy & Security, Files & Folders, then try again.");
+  return read ? t("This PC did not let Offerowl read what is there. Allow reading it, then try again.")
+    : t("This PC did not let Offerowl use the Desktop, so nothing was saved there. Allow writing to that folder, then try again.");
+}
 function errorText(e) {                                                             // a refused request as one sentence
   const what = (e.info && e.info.what) || e.message || "";                          // the server's own word
   if (/^unsupported:(\d+)/.test(what)) return tn(what.split(":")[1], "{n} sentence has no evidence. Fix it before exporting.", "{n} sentences have no evidence. Fix them before exporting.");
@@ -434,6 +441,7 @@ function errorText(e) {                                                         
   if (what === "parity_unchecked") return t("The two languages' editions could not be compared, so nothing was exported. Make the PDFs again.");   // a check that did not run is never taken for passed
   if (/^blind_pattern:\w+:\d+$/.test(what)) { const [, list, n] = what.split(":"); return t("Pattern {n} of {list} in that table cannot be used. Fix it and pick the file again.", { n, list }); }   // the first pattern Python or JavaScript would read otherwise
   if (what === "busy" && e.status === 503) return t("Offerowl is answering many requests at once. Try again in a moment.");   // every slot still taken after two tries (src/ownport.py)
+  if (what === "desktop_refused" || what === "paths_refused") return shutWords(what);   // the system's own refusal
   const words = {
     posting: t("Paste the whole posting: it is too short to read."), bad_link: t("That link cannot be read. Paste the posting's text instead."),
     unreachable: t("The page did not answer. Paste the posting's text instead."), not_text: t("That link is not a web page. Paste the posting's text instead."),

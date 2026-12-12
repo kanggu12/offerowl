@@ -258,6 +258,9 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
   (`/api/v1/jobs/<id>`, `/fit`, `/materials/<m>`) refuses it with 400 and `what` `job`, as every write does, while a
   page or a file (`/kit/<id>/...`, a material's file) answers 404, as a browser expects of an address that is not there.
   A person opening `/kit` or `/kit/` (no application named) lands in the panel itself.
+- A folder of the person's own that the system keeps shut (macOS asks before an app uses the Desktop, Documents or
+  Downloads, and remembers a no) is a 400 with `what`: `desktop_refused` when a file could not go to the Desktop,
+  `paths_refused` when nothing could be read at the paths typed.
 - A bug answers 500 `{"error": "unexpected"}`. Its trace goes to the log, never to the answer.
 - Long work runs as a task. The write answers at once with `"started"`, and `state.tasks[<key>]` follows it:
   `{state: running | done | error, step, result, error: {code}}`.
@@ -393,7 +396,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 | `/api/v1/examples?lang=ko` | `{people: [{id, name, name_en, lang, langs, about}], closest}`: the fictional people "Try an example" offers ([examples/people.json](../examples/people.json)), the closest to the editions the person makes first (the setting `langs`, else the page's `lang`): those who write in one of those languages, then those with a profile in each of them. `lang` is the language they write in, `langs` the languages they have a profile in, `about` one line on who they are in the page's language; `closest` is the first |
 | `/api/v1/removed` | The Trash (apps/api/services/library/removed.py): `{rows, asides}`. `rows` is everything removed, newest first: `{id, kind, name, at, size, note, owner, restore, delete}`, with `kind` `source`, `photo`, `job`, `edition` or `material`, `at` the day it went (empty for one removed by an older Offerowl), and the routes that put it back and delete it for good. `asides` are the folders a restore kept beside the workspace, to delete only |
 | `/api/v1/ask` | `{history, running}`: the command bar's asks and answers, oldest first, and whether one runs now |
-| `/api/v1/paths?paths=` | What a run would find at the paths typed (one a line), reading and starting nothing: `{files, skipped, why}`, `why` the refusal `POST /api/v1/autopilot` would answer for these paths alone (`no_files_at_paths`, `needs_agent_files`), or empty when a run would start. Always 200. A query holds about 64 KB: `POST /api/v1/paths` takes as many as a run does, and Make's path box asks that one first |
+| `/api/v1/paths?paths=` | What a run would find at the paths typed (one a line), reading and starting nothing: `{files, skipped, why}`, `why` the refusal `POST /api/v1/autopilot` would answer for these paths alone (`no_files_at_paths`, `paths_refused`, `needs_agent_files`), or empty when a run would start. Always 200. A query holds about 64 KB: `POST /api/v1/paths` takes as many as a run does, and Make's path box asks that one first |
 | `/api/v1/schema/<name>` | A schema: `profile`, `job`, `plan`, `fit`, `resume`, `cover`, `interview`, `edition` |
 
 ### The agent card and the day's calls
