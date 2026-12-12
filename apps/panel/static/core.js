@@ -769,14 +769,20 @@ function flashSaved() {                                                         
   flashSaved.tm = setTimeout(() => el.classList.remove("show"), 1600);              // faded
 }
 function pill(cls, text) { return h("span", { class: "pill " + cls, text }); }      // a lamp and a word
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 function sheetKeys(box) {                                                           // the keys of an open sheet a keyboard can reach, in order
-  return box ? [...box.querySelectorAll(FOCUSABLE)].filter((k) => k.getClientRects().length && getComputedStyle(k).visibility !== "hidden") : [];
+  return box ? [...box.querySelectorAll(FOCUSABLE)].filter((k) => k.tabIndex >= 0 && k.getClientRects().length && getComputedStyle(k).visibility !== "hidden"
+    && !(k.matches("summary") ? k.parentElement.parentElement : k).closest("details:not([open])")) : [];   // what is folded away takes no key, its line does
 }
 function trapTab(e, box) {                                                          // Tab and Shift+Tab go round inside an open sheet: the page behind it is dimmed and out of reach
-  if (e.key !== "Tab" || !box) return;
+  if (e.key !== "Tab" || !box || e.ctrlKey || e.metaKey) return;                    // Ctrl+Tab is the browser's own
   const ks = sheetKeys(box); if (!ks.length) return;                                // nothing to go round
   const i = ks.indexOf(document.activeElement);                                     // where the keyboard is (-1: outside the sheet)
+  if (MAC) {                                                                        // a Mac's browsers may give Tab to the text boxes alone (Safari as it comes): from a sheet's key the next box was one behind the sheet. Each key in turn, here
+    const k = ks[(i + (e.shiftKey ? ks.length - (i < 0 ? 0 : 1) : 1)) % ks.length];
+    e.preventDefault(); k.focus(); if (k.matches("input") && k.select) k.select();  // a box is entered with its words selected, as Tab does
+    return;
+  }
   if (e.shiftKey && i <= 0) { e.preventDefault(); ks[ks.length - 1].focus(); }      // back from the first: the last
   else if (!e.shiftKey && (i === -1 || i === ks.length - 1)) { e.preventDefault(); ks[0].focus(); }   // on from the last, or from outside: the first
 }

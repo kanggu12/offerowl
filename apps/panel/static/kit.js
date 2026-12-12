@@ -355,7 +355,7 @@ function menuLabel(name) {  // "D. Behavioral, career, HR" -> "D" + short name
   const elRank = h("nav", { class: "kit-rank", "aria-label": fmt("rank_aria") });   // the answers on the board, in reading order
   const elCards = h("section", { class: "kit-cards", "aria-live": "polite" });      // the contents, or the answers
   const elMain = h("div", { class: "kit-main" }, elRank, elCards);
-  const root = h("section", { class: "kit", "aria-label": t("Search the scripts") },
+  const root = h("section", { class: "kit", "data-key": "kit-" + host.job, tabindex: "-1", "aria-label": t("Search the scripts") },   // a click on its words, or in Safari on its keys (which take no focus there), leaves the keyboard in the view and not on the page around it: typing still goes to the box
     h("div", { class: "kit-bar" }, homeKey,
       h("label", { class: "field lib-q kit-search" }, icon("search"), qIn),
       langSeg,

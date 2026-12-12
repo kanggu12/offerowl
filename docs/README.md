@@ -426,6 +426,9 @@ you no longer need it. A backup holds everything you added, including what waits
 | Ctrl+K (Cmd+K on a Mac) | Open or close **Ask the AI** |
 | Ctrl+Z (Cmd+Z on a Mac), outside a field | Undo |
 
+Safari gives Tab to the text boxes alone until **Settings**, **Advanced**, **Press Tab to highlight each item on a webpage** is on;
+Option+Tab goes to every key without it. Inside an open sheet Tab goes to every key either way.
+
 The panel runs from a phone to a 2560-pixel screen. Make's three columns become two below 1280 pixels and one on a phone, the inspector
 becomes a drawer below 1100, and on a phone the six views stand two by two under the wordmark. It works with a keyboard and a screen
 reader, in Korean and English, light and dark. The gear menu picks the theme, the language and **Motion**: what changes moves

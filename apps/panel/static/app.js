@@ -382,6 +382,7 @@ document.addEventListener("keydown", (e) => {                                   
   if (e.key === "Tab" && UI.setup != null) { trapTab(e, document.querySelector("#setup .setup")); if (e.defaultPrevented) return; }   // the guide: Tab and Shift+Tab go round in it, never out to the page behind
   if (e.key === "Tab" && UI.menu) { trapTab(e, document.getElementById("menu")); if (e.defaultPrevented) return; }   // the settings: the page behind is dimmed
   if (e.key === "Tab" && UI.agentPop) { trapTab(e, document.querySelector(".barpop .pop")); if (e.defaultPrevented) return; }   // the agent's panel too
+  if (e.key === "Tab" && (UI.askOpen || UI.depthOpen) && document.activeElement === document.body) { trapTab(e, document.getElementById(UI.askOpen ? "askpanel" : "depthpanel")); if (e.defaultPrevented) return; }   // a click on the Ask or the depth sheet left the keyboard nowhere: Tab goes into it, as it goes round in it
   const field = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;  // typing in a field
   if (e.key === "Escape") {                                                         // close what is open
     if (UI.setup != null) { closeSetup(); return; }                                 // the setup guide, first: it lies over everything

@@ -304,6 +304,49 @@ class Keys:
         said = p.evaluate("[...document.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') || ''}`).filter((w) => /Ctrl|Alt\\+/.test(w))")
         self.assertEqual([], said)  # no other keyboard's name on the view
 
+    def test_2d_typing_goes_to_the_question_after_a_click_on_the_scripts(self):
+        # a click on a script's words (and in Safari on any key, which takes no focus there) left the keyboard on the page
+        # around the view, and what was typed next went nowhere
+        p = self.page
+        self.kit()
+        p.fill("#canvas .kit-q", "argo")
+        until(p, "document.querySelectorAll('#canvas .kit .kit-card p').length > 0")
+        p.wait_for_timeout(700)  # the answers drawn, and the page where it stops
+        at = p.locator("#canvas .kit-card p").first.bounding_box()
+        p.mouse.click(at["x"] + 4, at["y"] + 6)
+        self.assertNotIn("kit-q", p.evaluate("document.activeElement.className"))
+        p.keyboard.press("k")
+        self.assertIn("kit-q", p.evaluate("document.activeElement.className"))
+        self.assertEqual("k", p.input_value("#canvas .kit-q"))  # a new question in the old one's place
+
+    def test_2e_tab_goes_through_every_key_of_a_sheet_on_a_mac(self):
+        # Safari gives Tab to the text boxes alone unless its setting says otherwise: from a sheet's key the next stop was a
+        # box on the page behind it. A key sent by a script moves nothing by itself, so what moves here is the panel's doing
+        p = self.page
+        sheets = (("make", "UI.menu = true; render()", "#menu"),
+                  ("make", "S.agent = { ...S.agent, backend: 'claude-code', state: 'ready' }; S.agent_calls = { calls: 3 }; UI.agentPop = true; render()", ".barpop .pop"),
+                  ("make", "askToggle(true)", "#askpanel"), ("make", "openSetup(3, true)", "#setup .setup"))
+        for view, opens, sheet in sheets:
+            with self.subTest(sheet):
+                self.view(view)
+                p.evaluate(opens + "; 0")
+                p.wait_for_selector(sheet)
+                p.wait_for_timeout(100)
+                seen, n = set(), p.evaluate("(s) => sheetKeys(document.querySelector(s)).length", sheet)
+                self.assertGreater(n, 1)
+                p.evaluate("document.activeElement.blur()")  # as a click on a key leaves it in Safari
+                for i in range(n + 1):  # every key once, then the first again
+                    p.evaluate("keyTo(document.activeElement, 'Tab', { keyCode: 9 })")
+                    at = p.evaluate("(s) => sheetKeys(document.querySelector(s)).indexOf(document.activeElement)", sheet)
+                    self.assertEqual(i % n, at)
+                    seen.add(at)
+                self.assertEqual(n, len(seen))
+                p.evaluate("keyTo(document.activeElement, 'Tab', { keyCode: 9, shiftKey: true })")
+                self.assertEqual(n - 1, p.evaluate("(s) => sheetKeys(document.querySelector(s)).indexOf(document.activeElement)", sheet))  # and back round
+                if sheet == ".barpop .pop":  # the figures folded under Details: their line is a key, what it folds away is none
+                    self.assertTrue(p.evaluate("(s) => sheetKeys(document.querySelector(s)).some((k) => k.tagName === 'SUMMARY')", sheet))
+                p.evaluate("UI.menu = false; UI.agentPop = false; UI.setup = null; UI.askOpen = false; lockPage(); render(); 0")
+
     # ------------------------------------------------------------ what each engine draws its own way
     def test_3a_a_search_s_cross_stands_in_the_middle_of_its_box(self):
         # Safari hung it from the top of the box: a press where the eye expects it, level with the words, cleared nothing
