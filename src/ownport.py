@@ -14,6 +14,7 @@ import hashlib  # that hash
 import http.server  # the threaded server the rest of Offerowl serves with
 import os  # the cap, from the environment
 import socket  # the socket option
+import socketserver  # the bind under the HTTP server's own
 import sys  # which system this is
 import threading  # the requests served at once, counted
 import time  # how long a busy answer's connection stays to take the rest of its request
@@ -261,10 +262,15 @@ class Server(http.server.ThreadingHTTPServer):
     if sys.platform == "win32":  # where SO_REUSEADDR would share a port that is in use
         allow_reuse_address = False  # never set it
 
-        def server_bind(self):
-            """Bind with the port held alone (a second server's bind fails with WinError 10048)."""
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # no other socket may bind it while this one lives
-            super().server_bind()  # then as usual
+    def server_bind(self):
+        """Bind the address, on Windows with the port held alone (a second server's bind fails with WinError 10048), and take
+        the address itself as the server's name. Python's HTTP server asks the network for a name of the address here, which
+        nothing in Offerowl reads: on a Mac that question went out to the devices around it, so macOS asked the person whether
+        Offerowl may find devices on their networks, and each start waited 35 seconds for an answer that never came."""
+        if sys.platform == "win32":  # no other socket may bind it while this one lives
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        socketserver.TCPServer.server_bind(self)  # the bind alone, past HTTPServer's question
+        self.server_name, self.server_port = self.server_address[:2]  # what http.server keeps of it
 
 
 def in_container() -> bool:
