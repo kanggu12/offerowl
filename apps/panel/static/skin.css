@@ -2968,7 +2968,11 @@ html:lang(ko) .kv dt { word-spacing: .2em; }
 .exkeys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); min-width: 0; }   /* which person, then the key; a narrow card puts the key under the list */
 .exkeys .combo { min-width: 0; max-width: 18em; }                                    /* the closed list shows the name alone (its option's short words) */
 .ag-more { margin: var(--gap-s) 0 0; }                                                 /* the agent card's developer figures, folded under the two a person reads */
-.ag-more > summary { width: max-content; padding: 4px 0; cursor: pointer; font-size: var(--fs-sm); color: var(--ink-2); }   /* the browser's own triangle says it opens */
+.ag-more > summary { width: max-content; padding: 4px 0; cursor: pointer; font-size: var(--fs-sm); color: var(--ink-2); }
+:is(.ag-more, .pr-ko) > summary { list-style: none; }                                  /* the browsers' own triangles differ in size: one mark of the panel's instead */
+:is(.ag-more, .pr-ko) > summary::-webkit-details-marker { display: none; }             /* the same, for a Safari that still draws it apart */
+:is(.ag-more, .pr-ko) > summary::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }   /* points at the words: folded */
+:is(.ag-more, .pr-ko)[open] > summary::before { margin-bottom: 3px; transform: rotate(45deg); }   /* points down: open */
 .ag-more > summary:hover { color: var(--ink); }
 .ag-more[open] > summary { margin-bottom: var(--gap-s); }                             /* the figures under their key, not against it */
 /* ---- 0.17.0: an offer, its letter's check and the mails in the progress tab ---- */

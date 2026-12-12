@@ -392,6 +392,15 @@ class Keys:
         finally:
             p.set_viewport_size({"width": 1440, "height": 900})
 
+    def test_3d_a_fold_carries_the_panel_s_own_mark(self):
+        # each browser draws a triangle of its own size before a line that folds: the panel draws one mark for all of them
+        self.view("make")
+        marks = self.page.evaluate("""() => ["ag-more", "pr-ko"].map((kind) => {
+            const box = h("details", { class: kind }, h("summary", { text: "Details" }), h("p", { text: "what it holds" })); $("canvas").append(box);
+            const line = box.querySelector("summary"), own = getComputedStyle(line, "::before"), got = [getComputedStyle(line).listStyleType, own.content !== "none", own.width];
+            box.remove(); return got; })""")
+        self.assertEqual([["none", True, "5px"]] * 2, marks)
+
     def test_9_no_page_errors(self):
         self.assertEqual([], self.errors)
 
