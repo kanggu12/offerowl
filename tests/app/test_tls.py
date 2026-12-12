@@ -93,6 +93,22 @@ class SystemCertificatesTest(unittest.TestCase):
         via_proxy = postings.fetch_through_proxy(urllib.parse.urlsplit(self.url + "/"), time.monotonic() + 10)  # no proxy is set: it goes there itself
         self.assertIn(b"night shifts", via_proxy[3])
 
+    @unittest.skipIf(sys.platform == "win32", "Windows keeps its certificates in the system, where Python reads them")
+    def test_on_a_mac_the_authorities_its_file_leaves_out_are_trusted_too(self):
+        # macOS's /etc/ssl/cert.pem holds fewer authorities than the system trusts: example.com opened in Safari and not here
+        tls.apple_roots.cache_clear()
+        self.addCleanup(tls.apple_roots.cache_clear)
+        said = subprocess.CompletedProcess([], 0, self.cert.read_text(encoding="utf-8"), "")  # what `security` prints
+        with mock.patch.object(tls, "BUNDLES", ()), mock.patch.object(tls.sys, "platform", "darwin"), mock.patch.object(tls.subprocess, "run", return_value=said) as run:
+            self.assertIn(b"night shifts", self.page())
+            self.assertIn(b"night shifts", self.page())
+        self.assertEqual(1, run.call_count)  # asked once
+
+    def test_a_refused_certificate_is_not_called_a_bad_link(self):
+        with mock.patch.object(tls, "BUNDLES", ()), self.assertRaises(ValueError) as refused:
+            postings.fetch(self.url + "/", allow_local=True)
+        self.assertEqual("unreachable", str(refused.exception))
+
     def test_a_certificate_the_system_does_not_know_is_still_refused(self):
         with mock.patch.object(tls, "BUNDLES", ()), self.assertRaises(ssl.SSLCertVerificationError):
             self.page()

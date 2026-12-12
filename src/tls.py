@@ -6,14 +6,31 @@ Mac, or on another Linux than the one it was built on, that place does not exist
 https address failed, a posting's link and a model server on the web alike. Windows keeps them in the system, where Python
 reads them.
 """
+import functools  # a Mac's list is asked for once
 import os  # is a folder of certificates empty
 import ssl  # the check itself
+import subprocess  # a Mac's own list
+import sys  # which system this is
 
 # The file each system keeps its trusted certificates in
 BUNDLES = ("/etc/ssl/cert.pem",  # macOS, Alpine
            "/etc/ssl/certs/ca-certificates.crt",  # Debian, Ubuntu, Arch
            "/etc/pki/tls/certs/ca-bundle.crt",  # Fedora, RHEL
            "/etc/ssl/ca-bundle.pem")  # openSUSE
+
+APPLE = "/System/Library/Keychains/SystemRootCertificates.keychain"  # what Safari trusts
+
+
+@functools.lru_cache(maxsize=1)
+def apple_roots() -> str:
+    """Every authority macOS itself trusts, as PEM text; empty away from a Mac. Its /etc/ssl/cert.pem is a shorter list (123
+    of 154 on macOS 15): a page whose authority is missing there opens in Safari and could not be read here."""
+    if sys.platform != "darwin":
+        return ""
+    try:
+        return subprocess.run(["/usr/bin/security", "find-certificate", "-a", "-p", APPLE], capture_output=True, text=True, timeout=20).stdout  # a tenth of a second
+    except (OSError, subprocess.SubprocessError):  # the file below is still read
+        return ""
 
 
 def context() -> ssl.SSLContext:
@@ -26,4 +43,10 @@ def context() -> ssl.SSLContext:
         if os.path.isfile(f):
             ctx.load_verify_locations(cafile=f)
             break
+    more = apple_roots()
+    if more:  # the rest of a Mac's own
+        try:
+            ctx.load_verify_locations(cadata=more)
+        except ssl.SSLError:  # not a list of certificates after all: the file's stand
+            pass
     return ctx

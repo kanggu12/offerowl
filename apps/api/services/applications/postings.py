@@ -16,6 +16,7 @@ import http.client  # the connection to the address that was checked
 import ipaddress  # private addresses
 import re  # the closing day's words
 import socket  # the name's addresses
+import ssl  # a refused certificate
 import time  # the fetch's deadline
 import urllib.parse  # the link's parts
 import urllib.request  # the fetch through a proxy
@@ -428,6 +429,8 @@ def fetch_direct(u, allow_local: bool, deadline: float) -> tuple:
                 raise ValueError("unreachable")
             ctype, charset = page_kind(r.headers)
             return r.status, ctype, charset, read_capped(r, deadline, conn.sock)
+        except ssl.SSLError as exc:  # a certificate nobody here vouches for: Python counts that one a ValueError too, and it read as a fault of the link
+            raise ValueError("unreachable") from exc
         except ValueError:  # our own refusals
             raise
         except Exception as exc:  # unreachable, timed out, refused, a TLS problem
