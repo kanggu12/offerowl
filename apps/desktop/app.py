@@ -138,6 +138,24 @@ def prepare_runtime(data: Path, log: "CappedLog | None"):  # a failure here must
     return found  # handed to server_env
 
 
+def keep_unpacked(folder: Path) -> int:
+    """Keep the system's cleaner away from the files this app unpacked itself into. The one file unpacks into the temporary
+    folder at each start, and the system empties that folder of what was not read for days (macOS after three, a Linux desktop
+    after ten or thirty), while the app stays by the clock for weeks: its page, its themes and the engine's scripts then went
+    missing one by one. The cleaners go by a file's last reading, so each is marked as read a year from now; the files go
+    with the app when it ends, as before. Returns how many were marked."""
+    later = time.time() + 365 * 24 * 3600  # past any run of the app
+    marked = 0  # for the tests
+    for here, _dirs, names in os.walk(folder):  # each folder of it, itself included: an old empty one goes as well
+        for f in [Path(here), *(Path(here) / n for n in names)]:
+            try:  # one file that cannot be marked stops nothing
+                os.utime(f, (later, f.stat().st_mtime), follow_symlinks=True)  # the reading moves, the writing stays
+                marked += 1
+            except OSError:  # gone, or a link to nowhere
+                continue
+    return marked
+
+
 def run_script(argv: list[str]) -> int:  # the engine starts its helper scripts with sys.executable
     """Run a Python script the way `python script.py args` does. src/resume.py starts its helper scripts (the figures,
     the checks) with sys.executable, which in the one-file app is this program and not a Python, so this program must
@@ -602,6 +620,8 @@ def run(args) -> int:  # the normal start, from a double-click
         log.close()  # nothing more to log
         return 1  # a start that did not happen
     runtime = prepare_runtime(data, log)  # Node.js for the documents: unpacked now at the first start, found at every later one
+    if FROZEN and sys.platform != "win32":  # Windows empties its temporary folder only when asked
+        threading.Thread(target=keep_unpacked, args=(ROOT,), daemon=True, name="keep-unpacked").start()  # beside the start, which waits for nothing
     env = server_env(os.environ, data, port, runtime)  # the server's environment
     # the server's console output goes to its own capped log
     server = Child("server", role_cmd("--serve", "--port", str(port)), env, CappedLog(data / "logs" / "server-console.log"))

@@ -1088,6 +1088,23 @@ class DesktopServerLifeTests(unittest.TestCase):
         self.assertIsNone(server.poll())  # still running, an orphan
 
 
+class DesktopUnpackedTests(unittest.TestCase):
+    """The folder the one-file app unpacked itself into outlives the system's own cleaning of temporary files."""
+
+    def test_every_unpacked_file_counts_as_read_lately_for_as_long_as_the_app_runs(self):
+        app = desktop_app("offerowl_desktop_app_unpacked")  # the app's module, not started
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp) / "apps" / "panel" / "index.html"  # a file read once at the start and not again for days
+            page.parent.mkdir(parents=True)
+            page.write_text("page", encoding="utf-8")
+            os.utime(page, (time.time() - 10 * 86400,) * 2)  # ten days since anyone read it
+            written = page.stat().st_mtime  # its writing
+            self.assertEqual(4, app.keep_unpacked(pathlib.Path(tmp)))  # the folder, its two inner ones, and the page
+            self.assertGreater(page.stat().st_atime, time.time() + 30 * 86400)  # a month from now it still counts as read
+            self.assertEqual(written, page.stat().st_mtime)  # and as written when it was
+            self.assertGreater(page.parent.stat().st_atime, time.time() + 30 * 86400)  # the folder as well
+
+
 class DesktopTrayTests(unittest.TestCase):
     """The tray's stop is never lost, and on macOS what touches the icon goes through AppKit's queue."""
 
