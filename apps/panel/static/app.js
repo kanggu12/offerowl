@@ -136,7 +136,7 @@ function drawMenu() {                                                           
   const langNow = langPicked();                                                     // the language's choice
   const motionNow = document.documentElement.dataset.motionChoice || "on";          // the motion's choice
   return h("div", { class: "menu", id: "menu", role: "dialog", "aria-modal": "true", "aria-label": t("Settings") },
-    h("div", { class: "menu-head" }, h("h2", { text: t("Settings") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.menu = false; render(); } }, icon("close"))),   // its name, and a key that closes it (Esc and a click outside close it too)
+    h("div", { class: "menu-head" }, h("h2", { text: t("Settings") }), h("button", { class: "btn icon ghost", type: "button", "data-key": "menu-close", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.menu = false; render(); } }, icon("close"))),   // its name, and a key that closes it (Esc and a click outside close it too)
     h("button", { class: "item", type: "button", onclick: () => openSetup(0) }, icon("list"), t("Setup guide")),   // the four steps again (setup.js); a list of steps, not a tick a menu reads as "chosen"
     h("hr"),
     h("h3", {}, icon("sun"), t("Theme")),
@@ -246,7 +246,7 @@ function agentPanel(sheet = false) {                                            
       c.cost != null ? h("b", { text: `$${Number(c.cost).toFixed(2)}` }) : h("span", { text: t("Only Offerowl's own requests") }))),
     c.errors ? h("p", { class: "ag-err", text: t("{n} errors, last {code}", { n: c.errors, code: (c.last_error && (ERR_WORDS[c.last_error.code] ? t(ERR_WORDS[c.last_error.code]) : c.last_error.code)) || "" }) }) : null) : null;
   return h("section", { class: "card conn agentcard", "aria-label": t("AI agent") },
-    sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it
+    sheet ? h("div", { class: "menu-head" }, h("h2", { text: t("AI agent") }), h("button", { class: "btn icon ghost", type: "button", "data-key": "agent-close", "aria-label": t("Close"), title: t("Close"), onclick: () => { UI.agentPop = false; render(); } }, icon("close"))) : null,   // as the settings sheet: its name, and a key that closes it
     h("div", { class: "src", "data-state": lamp[0] },
       h("div", { class: "src-top" }, sheet && (a.backend === "none" || a.backend === "auto") ? null : h("span", { class: "src-name" }, icon("agent"), h("span", { text: name })), pill(lamp[0], t(lamp[1])), key),   // the sheet's head names it already: a row with no agent chosen, or none found, says only its state
       who, help,

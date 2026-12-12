@@ -347,6 +347,17 @@ class Keys:
                     self.assertTrue(p.evaluate("(s) => sheetKeys(document.querySelector(s)).some((k) => k.tagName === 'SUMMARY')", sheet))
                 p.evaluate("UI.menu = false; UI.agentPop = false; UI.setup = null; UI.askOpen = false; lockPage(); render(); 0")
 
+    def test_2f_the_keyboard_stays_in_the_settings_when_the_bar_is_drawn_again(self):
+        # the sheet's first key is a sign with no words, and an answer that came a moment after the sheet opened drew the bar
+        # again without it in hand: the keyboard fell to the page
+        p = self.page
+        self.view("make")
+        p.click("#more")
+        until(p, "document.getElementById('menu') && document.getElementById('menu').contains(document.activeElement)")
+        p.evaluate("$('top')._key = null; render(); 0")  # drawn again, as for an answer
+        self.assertTrue(p.evaluate("document.getElementById('menu').contains(document.activeElement)"))
+        p.keyboard.press("Escape")
+
     # ------------------------------------------------------------ what each engine draws its own way
     def test_3a_a_search_s_cross_stands_in_the_middle_of_its_box(self):
         # Safari hung it from the top of the box: a press where the eye expects it, level with the words, cleared nothing
