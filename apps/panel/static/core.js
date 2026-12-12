@@ -903,7 +903,7 @@ function jobName(j) {
 const jobNameOf = (id, fallback = "") => jobName((S.jobs || []).find((j) => j.id === id)) || fallback;   // by its id, as a row from the server carries it
 // a file name that may wrap at its own joins (Resume_Alex_Doe.pdf breaks after an underscore, never before its last letter):
 // the text with a break chance after each _ - and before the extension's dot; a part longer than a line still wraps anywhere
-const fileWords = (name) => String(name || "").split(/(?<=[_-])|(?=\.[^.]+$)/).flatMap((part, i) => (i ? [h("wbr"), part] : [part]));
+const fileWords = (name) => String(name || "").replace(/[_-]|\.(?=[^.]+$)/g, (c) => (c === "." ? "\u0000." : c + "\u0000")).split(/\u0000+/).filter(Boolean).flatMap((part, i) => (i ? [h("wbr"), part] : [part]));
 // a row that slides sideways says which way more of it lies: its edge fades on that side, so a word cut at the edge reads
 // as the row going on, not as a word cut short
 function fadeRow(row) { requestAnimationFrame(() => edgeFade(row)); return row; }   // a row made now that may slide sideways: its fades follow it from the start (edgeFade watches its size)

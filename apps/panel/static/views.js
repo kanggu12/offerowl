@@ -743,7 +743,14 @@ function boardOf(jid) {                                                         
 function speech(text) {                                                             // a scripted line with its speech marks drawn as the interview view draws them
   const thought = (part) => {                                                       // one thought: stress, the key phrase and breaths
     const out = [];                                                                 // nodes
-    part.split(/(\s\/\s|==[^=]+==|\*\*[^*]+\*\*|`[^`]+`|(?<=^|\s)\([^()A-Za-z]*[\uac00-\ud7a3][^()A-Za-z]*\))/).forEach((p) => {   // breath, key phrase, stress, code, a stage note (standing apart, no Latin: a gloss joined to its word is said, as kit.js reads it)
+    const marks = /\s\/\s|==[^=]+==|\*\*[^*]+\*\*|`[^`]+`|\([^()A-Za-z]*[\uac00-\ud7a3][^()A-Za-z]*\)/g, cut = [];   // breath, key phrase, stress, code, a stage note (no Latin)
+    let at = 0;                                                                     // how far the line is cut
+    for (let m; (m = marks.exec(part));) {
+      if (m[0][0] === "(" && m.index && !/\s/.test(part[m.index - 1])) { marks.lastIndex = m.index + 1; continue; }   // a gloss joined to its word is said, as kit.js reads it. Asked here: a pattern that looks behind stops the whole script in Safari before 16.4
+      cut.push(part.slice(at, m.index), m[0]); at = marks.lastIndex;                // the words before it, then the mark
+    }
+    cut.push(part.slice(at));                                                       // the words after the last one
+    cut.forEach((p) => {
       if (p === " / ") out.push(" ", h("span", { class: "br", "aria-hidden": "true", text: "/" }), " ");  // a short breath: a faint slash
       else if (/^==[^=]+==$/.test(p)) out.push(h("mark", { class: "hl" }, thought(p.slice(2, -2))));   // the key phrase: its stress and breaths drawn too, never its marks
       else if (/^\*\*[^*]+\*\*$/.test(p)) out.push(h("strong", { text: p.slice(2, -2) }));         // stress

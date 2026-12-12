@@ -142,7 +142,7 @@ function inline(s) {  // highlight, bold, italic, inline code on escaped text, w
   h = h.replace(/`([^`]+)`/g, "<code>$1</code>");  // inline code
   h = h.replace(/==(.+?)==/g, '<mark class="hl">$1</mark>');  // the phrase to say, in yellow
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");  // bold
-  h = h.replace(/(^|[\s(“"'])\*(?!\s)(.+?)(?<!\s)\*(?=$|[\s).,!?;:”"'])/g, "$1<i>$2</i>");  // italic
+  h = h.replace(/(^|[\s(“"'])\*(?!\s)(.*?\S)\*(?=$|[\s).,!?;:”"'])/g, "$1<i>$2</i>");  // italic
   return h;
 }
 function joinLines(lines) {  // source lines are wrapped for the editor: run them on, except a quoted line, which keeps its own line
@@ -274,7 +274,7 @@ function scriptHtml(html) {  // script lines: ' // ' ends a thought (a new line)
   const whole = (t) => ["b", "i", "mark", "code", "span"].every((k) => (t.match(new RegExp(`<${k}[ >]`, "g")) || []).length === (t.match(new RegExp(`</${k}>`, "g")) || []).length);  // no tag left open
   let parts = /\s\/\/\s/.test(html) ? html.split(/\s+\/\/\s+/) : [html];  // the writer's own breaks between thoughts
   if (parts.length === 1 && html.replace(/<[^>]+>/g, "").length >= 80) {  // a long line without them: one sentence a line, as a script reads
-    const said = html.split(/(?<=[.?!](?:<\/[a-z]+>)*)\s+(?=\S)/);
+    const said = html.replace(/([.?!](?:<\/[a-z]+>)*)\s+(?=\S)/g, "$1\u0000").split("\u0000");  // cut after a sentence's end (a pattern that looks behind stops the whole script in Safari before 16.4)
     if (said.length > 1 && said.every(whole)) parts = said;  // never inside a highlight or a stressed run
   }
   if (parts.length === 1 && !/\s\/\s/.test(html)) return dir(html);  // a short line without marks stays prose
