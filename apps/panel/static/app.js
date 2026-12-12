@@ -526,6 +526,18 @@ document.addEventListener("drop", async (e) => {                                
 
 document.addEventListener("compositionstart", (e) => { UI.composing = e.target; }, true);   // an input method starts a syllable: the box it is typed in
 document.addEventListener("compositionend", () => { UI.composing = null; setTimeout(render, 0); }, true);   // done: what waited is drawn
+// Safari says nothing of a composition with macOS's own Korean input method: each key of a syllable comes with the code of a key
+// an input method used, no longer composing, and the box already holds the syllable so far. A box drawn anew before the next
+// letter would split it (하, then ㄴ, for 한). So there the box is held from such a key until another kind of key, a click or
+// the keyboard's leaving, which all end the syllable
+if (/^Apple/.test(navigator.vendor || "")) {
+  const ended = () => { if (UI.composing) { UI.composing = null; setTimeout(render, 0); } };   // what waited is drawn
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;                                                      // another input method, whose own events say when it ends
+    if (e.keyCode !== 229) ended(); else if (e.key.length === 1) UI.composing = e.target;   // a letter of the syllable (its Enter is sent as any Enter)
+  }, true);
+  for (const on of ["pointerdown", "focusout"]) document.addEventListener(on, ended, true);
+}
 function composingIn(el) {                                                          // a syllable is being put together in a box of this part, now
   const box = UI.composing;                                                         // the box it began in: one that left the page, or lost the keyboard, has no syllable (its end is never heard)
   return !!(box && box.isConnected && el.contains(box) && box.contains(document.activeElement));
