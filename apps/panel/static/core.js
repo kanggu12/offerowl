@@ -391,7 +391,8 @@ function errorInfo(code, ctx = {}) {                                            
     engine_not_ready: { msg: t("The typesetting tools are not installed yet."), fix: t("Install them"), go: () => act("/api/v1/engine/setup", {}) },
     renderer_missing: { msg: (S.engine_needs || []).length ? t("Making PDFs needs Docker on this PC. Without it they need: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) })
       : t("Making PDFs needs Docker on this PC for now. The live canvas shows the same document."), fix: t("Get Docker"), href: "https://docs.docker.com/get-docker/" },
-    browser_missing: { msg: t("Making PDFs on this PC needs: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) }), fix: t("Check again"), go: () => refresh() },   // Windows: no Docker path
+    browser_missing: { msg: t("Making PDFs on this PC needs: {parts}. The live canvas shows the same document.", { parts: partWords(S.engine_needs) }),   // Windows and the desktop app: no Docker path
+      ...((S.engine_needs || []).includes("browser") ? { fix: t("Get Chrome"), href: "https://www.google.com/chrome/" } : { fix: t("Check again"), go: () => refresh() }) },   // a Mac comes with Safari alone
     locked: { msg: t("This sentence is locked. Unlock it to change it."), fix: null },
     regen_rejected: { msg: t("The agent's new words said something the evidence does not, so they were not used."), fix: t("Try again"), go: ctx.retry },
     no_evidence: { msg: t("There is no evidence to write from."), fix: null },

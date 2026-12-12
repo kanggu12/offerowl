@@ -81,6 +81,21 @@ class EngineReadyTests(Base):
                 self.assertEqual(["node"], a.state()["engine_needs"])
                 self.assertEqual("html", a.state()["renderer"])  # and the guide says the browser makes them, not Docker
 
+    @unittest.skipUnless((ROOT / "node_modules" / "docx").is_dir(), "the typesetting libraries are not installed (npm ci)")
+    def test_the_desktop_app_names_the_browser_it_lacks_docker_or_not(self):
+        """The app carries no container's recipe, so it typesets with the PC's browser alone (OFFEROWL_RENDERER=html): on a Mac
+        with Safari alone it said Ready where Docker was installed, and every build stopped; elsewhere it said to get Docker."""
+        a = self.make()
+        import resume  # src/resume.py: the renderer's own report
+        for docker in ("/usr/local/bin/docker", None):
+            with self.subTest(docker=docker), mock.patch.object(sys, "platform", "darwin"), mock.patch("shutil.which", return_value=docker), \
+                    mock.patch.dict(os.environ, {"OFFEROWL_RENDERER": "html"}), mock.patch.object(resume, "in_container", return_value=False):
+                with mock.patch.object(resume, "renderers", return_value={"html": {"ok": False, "needs": ["browser"]}}):
+                    self.assertEqual("browser_missing", a.tasks.engine_ready())
+                    self.assertEqual(["browser"], a.tasks.engine_needs)  # the page says Chrome or Edge, with where to get one
+                with mock.patch.object(resume, "renderers", return_value={"html": {"ok": True}}):
+                    self.assertEqual("", a.tasks.engine_ready())  # ready once it is there, with no new start
+
     def test_on_windows_the_install_starts_npm_by_its_path_and_never_run_sh(self):
         # npm is npm.cmd on Windows: a command list without a shell never finds "npm", and run.sh (a shell script) cannot start
         a = self.make()

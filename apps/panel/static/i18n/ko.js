@@ -249,7 +249,7 @@ CATALOGS.ko = {
   "Making PDFs on this PC needs: {parts}. The live canvas shows the same document.": "이 PC에서 PDF를 만드는 데 필요한 것: {parts}. 바로 보기에도 같은 서류가 있습니다.",
   "Chrome or Edge": "Chrome 또는 Edge", "Node.js": "Node.js", "Pillow for Python": "Python용 Pillow", "the typesetting libraries": "조판 라이브러리", "the font files": "글꼴 파일",
   "These tools make the PDFs with this PC's Chrome or Edge.": "PDF를 만드는 도구입니다. 이 PC의 Chrome이나 Edge로 만듭니다.",
-  "Get Docker": "Docker 받기", "This sentence is locked. Unlock it to change it.": "잠긴 문장입니다. 바꾸려면 잠금을 푸세요.",
+  "Get Docker": "Docker 받기", "Get Chrome": "Chrome 받기", "This sentence is locked. Unlock it to change it.": "잠긴 문장입니다. 바꾸려면 잠금을 푸세요.",
   "The agent's new words said something the evidence does not, so they were not used.": "에이전트가 쓴 문장에 근거에 없는 내용이 있어 쓰지 않았습니다.",
   "There is no evidence to write from.": "다시 쓸 근거가 없습니다.", "The documents could not be made.": "서류를 만들지 못했습니다.",
   "The typesetting tools could not be installed.": "조판 도구를 설치하지 못했습니다.", "Something went wrong on this PC's side. It is written in the log.": "이 PC에서 문제가 생겼습니다. 로그에 남겼습니다.",

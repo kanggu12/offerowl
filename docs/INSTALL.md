@@ -26,8 +26,8 @@ If something is missing, `offerowl doctor` says what and how to fix it ([5](#5-t
 | Disk | about 200 MB for the app; 4 GB with Docker, whose typesetting image is about 1.5 GB |
 | Network | to download; to install the typesetting libraries once (the source); for Claude Code and Codex, a model server that is not on your PC, and a posting's link. Making documents works offline ([closed networks](OFFLINE.md)) |
 
-**Typesetting.** The app prints with the Edge, Chrome or Chromium already on your PC. The container and the chart carry their
-own LibreOffice and Chromium. The source uses Docker where it is installed, and the browser otherwise and on Windows (then
+**Typesetting.** The app prints with the Edge, Chrome or Chromium already on your PC (a Mac comes with Safari alone, which cannot:
+install one of them). The container and the chart carry their own LibreOffice and Chromium. The source uses Docker where it is installed, and the browser otherwise and on Windows (then
 it also needs Node.js 22 or newer, Pillow, and poppler or `python3 -m pip install pypdfium2 pillow`). `OFFEROWL_RENDERER=html` or
 `container` picks one (on Windows only `html`: `container` there stops and points to the browser or WSL); both give the same
 pages ([how they compare](ARCHITECTURE.md#the-renderer)).
