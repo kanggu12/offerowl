@@ -46,6 +46,16 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(plist["CFBundleShortVersionString"], "1.2.3")  # the version it was given
         self.assertTrue(plist["LSUIElement"])  # it lives by the clock, as on the other systems
 
+    def test_macos_can_say_why_it_asks_for_a_folder(self):
+        """The export writes to the Desktop, and macOS asks the person first: its question carries the reason, in the Mac's language."""
+        plist = plistlib.loads(self.zip.read("Offerowl.app/Contents/Info.plist"))
+        asked = {k for k in plist if k.endswith("UsageDescription")}
+        self.assertLessEqual({"NSDesktopFolderUsageDescription", "NSDocumentsFolderUsageDescription", "NSDownloadsFolderUsageDescription"}, asked)
+        for lang in plist["CFBundleLocalizations"]:
+            words = plistlib.loads(self.zip.read(f"Offerowl.app/Contents/Resources/{lang}.lproj/InfoPlist.strings"))
+            self.assertEqual(asked, set(words))  # every question, in each language
+        self.assertIn("바탕화면", words["NSDesktopFolderUsageDescription"])  # the last one is Korean
+
     def test_finder_is_told_the_oldest_macos_the_wheels_run_on(self):
         site = self.dir / "site"  # a build's installed packages, as pip leaves them
         for name, tags in (("pillow-13.0.0", ["cp312-cp312-macosx_11_0_arm64"]), ("pypdfium2-5.14.0", ["py3-none-macosx_13_0_arm64"]),

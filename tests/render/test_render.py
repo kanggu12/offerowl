@@ -174,6 +174,18 @@ class BrowserSearchTest(unittest.TestCase):
         found = browser.candidates("darwin", {}, which=lambda n: None, exists=lambda p: p in files)
         self.assertEqual(found[0]["path"], "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
+    def test_macos_looks_in_both_folders_and_takes_an_early_release_last(self):
+        home = os.path.expanduser("~/Applications")  # where a person with no administrator's rights keeps apps
+        here = [f"{home}/Chromium.app/Contents/MacOS/Chromium", "/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary"]
+        found = browser.candidates("darwin", {}, which=lambda n: None, exists=lambda p: p in here)
+        self.assertEqual(here, [c["path"] for c in found])
+        with tempfile.TemporaryDirectory() as d:  # Playwright's full build, as it unpacks it today
+            exe = pathlib.Path(d) / "chromium-1234" / "chrome-mac-arm64" / "Google Chrome for Testing.app" / "Contents" / "MacOS" / "Google Chrome for Testing"
+            exe.parent.mkdir(parents=True)
+            exe.write_text("")
+            found = browser.candidates("darwin", {"PLAYWRIGHT_BROWSERS_PATH": d}, which=lambda n: None, exists=lambda p: p == str(exe))
+            self.assertEqual([{"path": str(exe), "kind": "playwright"}], found)
+
     def test_linux_finds_chromium_on_path(self):
         found = browser.candidates("linux", {}, which=lambda n: "/usr/bin/chromium" if n == "chromium" else None, exists=lambda p: True)
         self.assertEqual(found[0], {"path": "/usr/bin/chromium", "kind": "chrome"})

@@ -109,6 +109,18 @@ def minimum_macos(site: Path) -> str | None:  # the oldest macOS the bundle can 
     return None if best is None else f"{best[0]}.{best[1]}"
 
 
+# What macOS shows under its own question the first time Offerowl uses one of these, in the Mac's language: without a word the
+# question names a folder and no reason, and a "Don't Allow" is remembered
+ASKS = {
+    "NSDesktopFolderUsageDescription": ("Offerowl saves the documents you export to the Desktop.", "내보낸 서류를 바탕화면에 저장합니다."),
+    "NSDocumentsFolderUsageDescription": ("Offerowl reads the files you point it to in Documents.", "문서 폴더에서 지정한 파일을 읽습니다."),
+    "NSDownloadsFolderUsageDescription": ("Offerowl reads the files you point it to in Downloads.", "다운로드 폴더에서 지정한 파일을 읽습니다."),
+    "NSRemovableVolumesUsageDescription": ("Offerowl reads the files you point it to on this disk.", "이 디스크에서 지정한 파일을 읽습니다."),
+    "NSNetworkVolumesUsageDescription": ("Offerowl reads the files you point it to on this disk.", "이 디스크에서 지정한 파일을 읽습니다."),
+    "NSLocalNetworkUsageDescription": ("Offerowl asks the model server you set on your network.", "네트워크에 설정한 모델 서버에 질문을 보냅니다."),
+}
+
+
 def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path, minimum: str | None = None) -> Path:
     """The checked file as Offerowl.app in a zip, for macOS: a browser takes the execute bit off a bare file, so it could only
     start from Terminal, while a zip keeps it and Finder opens both with a double-click. Written with the standard library, so
@@ -126,7 +138,12 @@ def mac_bundle(exe: Path, machine: str, version: str, out: Path, work: Path, min
         "CFBundleShortVersionString": version, "CFBundleVersion": version, "NSHighResolutionCapable": True,  # the version Finder shows
         "LSUIElement": True,  # no Dock icon: like the other systems, the app lives in its icon by the clock
         **({"LSMinimumSystemVersion": minimum} if minimum else {}),  # Finder names the macOS it needs instead of the app failing inside
+        "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["en", "ko"],  # the languages of the words below
+        **{key: words[0] for key, words in ASKS.items()},  # in English where a Mac speaks neither
     }))
+    for n, lang in enumerate(("en", "ko")):  # the same words in each language, where macOS looks for them
+        (root / "Contents" / "Resources" / f"{lang}.lproj").mkdir()
+        (root / "Contents" / "Resources" / f"{lang}.lproj" / "InfoPlist.strings").write_bytes(plistlib.dumps({key: words[n] for key, words in ASKS.items()}))
     try:  # the picture is a nicety: a bundle without it still starts
         sys.path.insert(0, str(ROOT / "apps"))  # makes desktop.app importable from the checkout
         from desktop.app import tray_image  # the same drawing as the Windows icon

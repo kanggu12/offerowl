@@ -35,6 +35,8 @@ import threading  # one load at a time when two callers ask together
 import time  # load and run times
 import urllib.request  # the download
 
+import tls  # src/tls.py: the certificates the Hub is checked against
+
 # The published repositories, pinned to the revisions that were measured, so a later upload cannot change the model
 # under the same name without a new hash here
 LAYA = ("convaiinnovations/laya", "7b928d828b7b0e022f929d9bd2e44165aa270148")  # the maker's repository: three checkpoints
@@ -127,7 +129,7 @@ def fetch(variant: str, log=print) -> list:
         url = f"{HUB}/{repo[0]}/resolve/{repo[1]}/{path}"  # the pinned revision, not main
         log(f"{url} -> {dest}")  # say what is downloaded, since it can be large
         with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False, suffix=".part") as tmp:  # same folder, so the rename is atomic
-            with urllib.request.urlopen(url, timeout=60) as r:  # follows the Hub's redirect to its file store
+            with urllib.request.urlopen(url, timeout=60, context=tls.context()) as r:  # follows the Hub's redirect to its file store
                 shutil.copyfileobj(r, tmp, 1 << 20)  # stream to disk
         part = pathlib.Path(tmp.name)  # the finished download under a temporary name
         want = SHA256.get(path)  # the pinned hash, for the large files

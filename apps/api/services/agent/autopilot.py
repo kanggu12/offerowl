@@ -77,6 +77,10 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
     """The readable files under the paths the person gave, in a stable order, and what was left out and why. A folder
     is walked with its subfolders, past hidden folders and the folders that hold code or caches."""
     files, skipped, seen = [], [], set()  # results, notes, files already taken
+
+    def refused(exc: OSError) -> None:  # a folder or a file the system keeps shut: macOS after "Don't Allow", or its own rights
+        if isinstance(exc, PermissionError):
+            skipped.append({"path": str(exc.filename), "why": "refused"})
     looked = [0]  # files looked at: the walk stops at MAX_SEEN
 
     def take(p: Path) -> None:  # one file, if it is readable and not too large
@@ -101,9 +105,14 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
             continue
         p = local_path(str(text))  # in this machine's form
         if p.is_file():  # one file
+            try:
+                p.open("rb").close()  # macOS asks the person now, and answers with a refusal, not when its size is read
+            except OSError as exc:
+                refused(exc)
+                continue
             take(p)
         elif p.is_dir():  # a folder: everything under it
-            for root, dirs, names in os.walk(p):  # top down, so folders can be pruned
+            for root, dirs, names in os.walk(p, onerror=refused):  # top down, so folders can be pruned
                 dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS)  # past hidden, code and system folders
                 for n in sorted(names):  # files in name order
                     if looked[0] >= MAX_SEEN:  # a whole drive: what was found so far is enough
@@ -123,6 +132,11 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
         skipped.append({"path": f"{len(files) - MAX_FILES} more", "why": "too_many"})
         files = [files[i] for i in sorted(best)]  # back in walk order
     return files, skipped
+
+
+def nothing_there(skipped: list[dict]) -> str:
+    """Why the paths gave no file: the system refused one of them, or there is nothing readable."""
+    return "paths_refused" if any(x["why"] == "refused" for x in skipped) else "no_files_at_paths"
 
 
 def pick_contact(texts: list[str], rx: re.Pattern, key: str) -> str:
@@ -256,14 +270,14 @@ def merge_requests(old: tuple | None, new: tuple) -> tuple:
 def paths_check(api, paths: list[str]) -> dict:
     """What a run would find at the paths a person typed, read and started nothing (GET /api/v1/paths): how many files it
     would read, what it would leave out and why, and the refusal POST /api/v1/autopilot answers for these paths alone
-    ("no_files_at_paths": nothing readable there; "needs_agent_files": files only the agent reads, with none chosen; ""
+    ("no_files_at_paths": nothing readable there; "paths_refused": the system let none of it be read; "needs_agent_files": files only the agent reads, with none chosen; ""
     when a run would start). The panel asks it first, so a path that holds nothing is said under its box in words, never a
     refused request (the 400 was a console error on a first try)."""
     paths = [x for x in paths if x.strip()][:50]  # as start() takes them
     files, skipped = collect(paths)  # what is there (the walk stops at MAX_SEEN files, as a run's does)
     why = ""  # a run would start
     if paths and not files:  # nothing readable where the person pointed
-        why = "no_files_at_paths"
+        why = nothing_there(skipped)
     elif (api.card.chosen() or "none") == "none" and any(not Path(str(f)).name.lower().endswith(".json") for f in files):  # only a profile file reads with no agent
         why = "needs_agent_files"
     return {"files": len(files), "skipped": skipped[:20], "why": why}  # the count, the first of what is left out, and the refusal
@@ -290,7 +304,7 @@ def start(api, req: dict) -> dict:
         raise ValueError("no_files")
     files, skipped = collect(paths)  # what the paths hold (walked once: the run reads this list)
     if paths and not files and not mids and not again and not job and not (with_job and record.has_record(api.facts.profile())):
-        raise ValueError("no_files_at_paths")  # nothing readable where the person pointed: said now, not by a run that stops at once
+        raise ValueError(nothing_there(skipped))  # nothing readable where the person pointed: said now, not by a run that stops at once
     if (api.card.chosen() or "none") == "none":  # no agent: only Offerowl's own profile files can be read
         names = [Path(str(f)).name for f in files] + [m.get("name") or "" for m in api.ws.materials() if m["id"] in mids]
         if any(not n.lower().endswith(".json") for n in names):
@@ -575,12 +589,18 @@ class Run:
                 self.problems.append({"step": "export", "why": str(exc), "lang": lang})
             except Exception as exc:  # noqa: BLE001  an edition that was not made has nothing to copy
                 log.info("autopilot export %s: %s", lang, exc)
+                if documents.desktop_refused(exc):  # it was made, and the system keeps the Desktop shut: said on the result
+                    self.problems.append({"step": "export", "why": "desktop_refused", "lang": lang})
             self.problems += [{"step": "export", "why": r["why"], "lang": lang} for r in refused]  # said on the result too, with why
         if jid != GENERAL_EDITION:  # a job's answers, as one text file beside its documents
             try:
                 written += self.t.export_answers(jid)  # none when there are no questions
             except ValueError as exc:  # an answer still to fix: said on the result
                 self.problems.append({"step": "export", "why": str(exc)})
+            except PermissionError as exc:  # the Desktop again: the run still ends with what it made
+                if not documents.desktop_refused(exc):
+                    raise
+                self.problems.append({"step": "export", "why": "desktop_refused"})
         self.step("export", "done" if written else "failed", str(len(written)))
         return written
 

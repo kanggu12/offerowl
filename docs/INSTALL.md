@@ -26,8 +26,8 @@ If something is missing, `offerowl doctor` says what and how to fix it ([5](#5-t
 | Disk | about 200 MB for the app; 4 GB with Docker, whose typesetting image is about 1.5 GB |
 | Network | to download; to install the typesetting libraries once (the source); for Claude Code and Codex, a model server that is not on your PC, and a posting's link. Making documents works offline ([closed networks](OFFLINE.md)) |
 
-**Typesetting.** The app prints with the Edge, Chrome or Chromium already on your PC. The container and the chart carry their
-own LibreOffice and Chromium. The source uses Docker where it is installed, and the browser otherwise and on Windows (then
+**Typesetting.** The app prints with the Edge, Chrome or Chromium already on your PC (a Mac comes with Safari alone, which cannot:
+install one of them). The container and the chart carry their own LibreOffice and Chromium. The source uses Docker where it is installed, and the browser otherwise and on Windows (then
 it also needs Node.js 22 or newer, Pillow, and poppler or `python3 -m pip install pypdfium2 pillow`). `OFFEROWL_RENDERER=html` or
 `container` picks one (on Windows only `html`: `container` there stops and points to the browser or WSL); both give the same
 pages ([how they compare](ARCHITECTURE.md#the-renderer)).
@@ -61,8 +61,10 @@ The app itself is one file a release carries for each system (`offerowl-0.17.0-w
 `offerowl-0.17.0-macos-arm64.zip` and `-macos-x64.zip`, `offerowl-0.17.0-linux-x64.tar.gz`): run it from anywhere just as
 well, and check it against the release's `offerowl-0.17.0-sha256sums.txt`.
 
-The panel opens in your browser. The icon by the clock opens it again, opens the data folder, or quits. Sign in to Claude
-Code or Codex before you start it if you want the AI steps. The first start unpacks the app's Node.js (about 125 MB, once).
+The panel opens in your browser. The icon by the clock opens it again, opens the data folder, or quits. For the AI steps,
+sign in to Claude Code or Codex, before or after: the panel looks for them once a minute. The first start unpacks the app's Node.js (about 125 MB, once).
+On macOS the icon is in the menu bar, and the first export asks whether Offerowl may use the Desktop: **Allow**. A no is
+changed in **System Settings**, **Privacy & Security**, **Files & Folders**.
 
 Downloaded with a browser from the [Releases page](https://github.com/kanggu12/offerowl/releases) instead, the app is not
 code-signed yet, so the system asks once:
@@ -88,7 +90,8 @@ code-signed yet, so the system asks once:
 was built:
 
 ```bash
-sha256sum -c --ignore-missing offerowl-0.17.0-sha256sums.txt
+sha256sum -c --ignore-missing offerowl-0.17.0-sha256sums.txt         # Linux
+shasum -a 256 -c --ignore-missing offerowl-0.17.0-sha256sums.txt     # macOS
 gh attestation verify offerowl-0.17.0-linux-x64.tar.gz --repo kanggu12/offerowl
 ```
 
@@ -96,7 +99,7 @@ On Windows, compare `Get-FileHash Offerowl.exe` with its line. The files are bui
 silicon and Intel) and on Linux. The image has no line in the checksums file; GitHub's record of where it was built is checked by
 name: `gh attestation verify oci://ghcr.io/kanggu12/offerowl-app:0.17.0 --repo kanggu12/offerowl`.
 
-**Options.** `--no-browser`, `--no-tray` (no notification area), `--port N`, and `--check` (a throwaway copy with a stand-in
+**Options.** `--no-browser`, `--no-tray` (no notification area), `--port N`, `--stop` (quit the app that runs), and `--check` (a throwaway copy with a stand-in
 agent reads one file, makes the example's documents, and stops). [APP.md](APP.md) describes the panel.
 
 **When it cannot start.** A port another program holds, a server that does not start or keeps stopping: the app says so on a
@@ -107,7 +110,8 @@ data folder). With `--no-browser` it is said in the log only.
 macOS, `~/.local/share/offerowl` on Linux (`$XDG_DATA_HOME/offerowl` when that is set). `OFFEROWL_DATA_DIR` names another
 folder.
 
-**Update.** Quit the app and paste the line again (a newer release's line installs that release). The data folder stays.
+**Update.** Paste a newer release's line: it quits the app that runs, puts the new one in its place and opens it. A newer file
+opened by hand takes the place of an older app that runs, too. The data folder stays.
 
 **Uninstall.** Quit the app from its icon and delete the file (on macOS, the app). Deleting the data folder deletes your
 profile and documents for good.
@@ -266,7 +270,8 @@ stays.
 
 ## 4. From the source
 
-The repository runs as it is, with Python 3.10 or newer and nothing to install first:
+The repository runs as it is, with Python 3.10 or newer (a Mac's own `python3` is 3.9: install one from
+[python.org](https://www.python.org/downloads/) or Homebrew) and nothing to install first:
 
 ```bash
 git clone --branch v0.17.0 https://github.com/kanggu12/offerowl && cd offerowl

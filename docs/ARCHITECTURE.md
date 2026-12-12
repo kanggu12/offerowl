@@ -258,6 +258,9 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
   (`/api/v1/jobs/<id>`, `/fit`, `/materials/<m>`) refuses it with 400 and `what` `job`, as every write does, while a
   page or a file (`/kit/<id>/...`, a material's file) answers 404, as a browser expects of an address that is not there.
   A person opening `/kit` or `/kit/` (no application named) lands in the panel itself.
+- A folder of the person's own that the system keeps shut (macOS asks before an app uses the Desktop, Documents or
+  Downloads, and remembers a no) is a 400 with `what`: `desktop_refused` when a file could not go to the Desktop,
+  `paths_refused` when nothing could be read at the paths typed.
 - A bug answers 500 `{"error": "unexpected"}`. Its trace goes to the log, never to the answer.
 - Long work runs as a task. The write answers at once with `"started"`, and `state.tasks[<key>]` follows it:
   `{state: running | done | error, step, result, error: {code}}`.
@@ -296,6 +299,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
   address for the check and another for the connection; through a proxy of the person's settings (`HTTP_PROXY`,
   `HTTPS_PROXY`) the name is checked first and the proxy resolves it. Every redirect is checked the same way. One time
   limit covers the whole fetch, the size is capped, and only the page's text is kept.
+- An https connection that leaves this PC is checked against Python's certificates, and against the system's own where Python
+  finds none (`src/tls.py`): the desktop app carries a Python whose certificates' place is absent on most Macs.
 - The panel's page loads nothing from elsewhere and frames no address at all: its policy allows its own scripts and
   styles, pictures from itself or written into the page (`data:`), media from itself and from `blob:` (a practice answer
   played back from its recording, which never leaves the page except to the kit's transcriber), no frame source
@@ -350,7 +355,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 
 | Path | Answer |
 |---|---|
-| `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1}` |
+| `/api/v1/health` (also `/health`) | `{"ok": true, "app": "offerowl", "api": 1, "version": "<the release>"}`, and `app_pid`, the desktop app's process, when the app started this server |
 | `/api/v1/state` | Everything the panel draws: Offerowl's `version`, settings, the agent card and the day's calls (`agent_calls`), materials, the facts' counts and a stamp of their rows (`facts: {counts, rev}`; the rows themselves are `/api/v1/facts`), details, problems, jobs with their fit summary (`fit: {score, counts, gaps}`, `null` while a start or a change of the profile still makes it) and editions (and `own_info`: the day of the job's own edition, the edition it was started from, the facts rewritten and sentences locked in it, the files brought in for it; null when it has none), the job in view, tasks, the finished runs (`runs`), undo (`undo`: the next step's label, `undo_id`: its name, `history`: how many steps), what the Trash holds by kind (`removed: {sources, photo, jobs, editions, materials, all}`), due reminders, where the first run stands (`onboarding: {done, step, started}`, see `/api/v1/onboarding`), whether PDFs can be made here (`engine`, with what the browser lacks in `engine_needs`) and the renderer in use (`renderer`: `html` or `container`), and the names of the portfolio copies kept on the Desktop (`desk: {kept}`). It carries an `ETag`: a request with that tag in `If-None-Match` gets `304` with no body while nothing changed, and a client that sends `Accept-Encoding: gzip` gets it compressed. Polls that come while one state is made share it, and a poll within a second of the last state made gets that state while nothing was written and no task runs or changed |
 | `/api/v1/agent?refresh=1` | The agent card, read again |
 | `/api/v1/blind` | `{table, own, counts, stamp}`: the blind edition's table as kept (your own, else the shipped one), whether it is yours, how many patterns `mask`, `mask_whole` and `leak` hold, and a short hash of yours (an edition made with another table is stale). The state carries the same summary as `blind` |
@@ -391,7 +396,7 @@ What keeps the panel whole when much is asked at once, when it is stopped, and w
 | `/api/v1/examples?lang=ko` | `{people: [{id, name, name_en, lang, langs, about}], closest}`: the fictional people "Try an example" offers ([examples/people.json](../examples/people.json)), the closest to the editions the person makes first (the setting `langs`, else the page's `lang`): those who write in one of those languages, then those with a profile in each of them. `lang` is the language they write in, `langs` the languages they have a profile in, `about` one line on who they are in the page's language; `closest` is the first |
 | `/api/v1/removed` | The Trash (apps/api/services/library/removed.py): `{rows, asides}`. `rows` is everything removed, newest first: `{id, kind, name, at, size, note, owner, restore, delete}`, with `kind` `source`, `photo`, `job`, `edition` or `material`, `at` the day it went (empty for one removed by an older Offerowl), and the routes that put it back and delete it for good. `asides` are the folders a restore kept beside the workspace, to delete only |
 | `/api/v1/ask` | `{history, running}`: the command bar's asks and answers, oldest first, and whether one runs now |
-| `/api/v1/paths?paths=` | What a run would find at the paths typed (one a line), reading and starting nothing: `{files, skipped, why}`, `why` the refusal `POST /api/v1/autopilot` would answer for these paths alone (`no_files_at_paths`, `needs_agent_files`), or empty when a run would start. Always 200. A query holds about 64 KB: `POST /api/v1/paths` takes as many as a run does, and Make's path box asks that one first |
+| `/api/v1/paths?paths=` | What a run would find at the paths typed (one a line), reading and starting nothing: `{files, skipped, why}`, `why` the refusal `POST /api/v1/autopilot` would answer for these paths alone (`no_files_at_paths`, `paths_refused`, `needs_agent_files`), or empty when a run would start. Always 200. A query holds about 64 KB: `POST /api/v1/paths` takes as many as a run does, and Make's path box asks that one first |
 | `/api/v1/schema/<name>` | A schema: `profile`, `job`, `plan`, `fit`, `resume`, `cover`, `interview`, `edition` |
 
 ### The agent card and the day's calls
@@ -623,7 +628,7 @@ number of pixels. Line heights are written as numbers, never `normal`, which the
 
 1. `OFFEROWL_BROWSER`, a path the person chose;
 2. Edge and Chrome where their installers put them on Windows (`Program Files`, `Program Files (x86)`, `LOCALAPPDATA`),
-   Chrome, Edge and Chromium in `/Applications` and `~/Applications` on macOS, and `google-chrome`, `chromium`,
+   Chrome, Edge and Chromium in `/Applications` and `~/Applications` on macOS (then their Beta, Dev and Canary), and `google-chrome`, `chromium`,
    `microsoft-edge` on PATH elsewhere;
 3. the Chromium that Playwright keeps (`PLAYWRIGHT_BROWSERS_PATH`, else its cache folder of each system): its headless
    shell first, then the full build, the newest of each first. `python -m playwright install chromium` puts both there.

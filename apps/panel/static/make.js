@@ -103,7 +103,8 @@ function problemWords(code) {                                                   
   const STEP = { failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: t("No AI agent"),   // the steps' own codes
     needs_draft: t("Needs the resume first"), not_written: t("Not written"), bad_link: t("The link did not open"), unreachable: t("The link did not open"),
     not_text: t("The link did not open"), too_large: t("The link did not open"), empty: t("The posting is too short"), posting: t("The posting is too short"),
-    answers_need_attention: t("An answer needs your fix"), checks_failed: t("Not sent: it did not pass its checks"), changed: t("Not sent: it changed after its checks"), copy_unreadable: t("Not sent: the copy did not read back") };
+    answers_need_attention: t("An answer needs your fix"), checks_failed: t("Not sent: it did not pass its checks"), changed: t("Not sent: it changed after its checks"), copy_unreadable: t("Not sent: the copy did not read back"),
+    desktop_refused: t("Not sent: this PC did not let Offerowl use the Desktop") };
   if (STEP[code]) return STEP[code];                                                // said plainly
   if (refusedWords(code)) return refusedWords(code);                                // a Word or PowerPoint file kept home by its own check
   if (/^blind_leak:\d+$/.test(code)) return t("Not sent: a name the blind edition covers still shows");   // the blind edition's check, with its count
@@ -128,7 +129,7 @@ function problemWhy(p) {                                                        
   if (/^blind_leak:\d+$/.test(code)) return t("A name the blind edition covers still shows.");
   if (/^parity:\d+$/.test(code) || code === "parity_unchecked") return t("It says otherwise than the edition in your facts' language. Documents shows where.");
   const SAID = { checks_failed: t("They did not pass their checks. Documents shows which."), changed: t("They changed after their checks."),
-    copy_unreadable: t("The copy did not read back."), blind_unread: t("The blind edition's text could not be read."), answers_need_attention: t("An answer still needs your fix."),
+    copy_unreadable: t("The copy did not read back."), desktop_refused: shutWords("desktop_refused"), blind_unread: t("The blind edition's text could not be read."), answers_need_attention: t("An answer still needs your fix."),
     failed: t("The agent stopped part way."), agent_stopped: t("The agent stopped part way."), needs_agent: errorInfo("agent_unavailable").msg, agent_unavailable: errorInfo("agent_unavailable").msg,
     needs_draft: t("The slides use the resume's sentences."), not_written: t("No agent wrote it."), no_files: runError("no_files").msg, no_roles: runError("no_roles").msg, no_record: runError("no_record").msg };
   if (SAID[code]) return SAID[code];                                                // the run's own codes
@@ -459,7 +460,7 @@ function inCard(running, lead = true) {                                         
     // nothing readable is said under its box in words, and files only the agent reads with its key, never as a request refused
     let found; try { found = await api("/api/v1/paths?state=0", { paths: lines }); } catch (e) { actFailed("/api/v1/paths", e); return; }
     const box = document.querySelector('[data-key="mk-paths"]');                    // the box as it is drawn now
-    if (found.why === "no_files_at_paths") { if (box) fieldNote(box, t("Nothing readable was found at those paths.")); return; }
+    if (found.why === "no_files_at_paths" || found.why === "paths_refused") { if (box) fieldNote(box, errorText({ message: found.why })); return; }
     if (found.why === "needs_agent_files") { toast(t("The agent is off, so these files cannot be read yet. Turn it on, then drop them again."), { words: t("Turn on the agent"), run: () => openAgentMenu() }, "bad"); return; }   // as dropped files are told
     makeFrom({ paths: lines });                                                     // a run from them
   };
@@ -639,7 +640,7 @@ function resultCard(run) {                                                      
   const grid = docTiles(run);                                                       // the PDFs, by language and document
   const tiles = grid.rows.length && grid.kinds.length;                              // anything to show
   const files = run.files || [];                                                    // the copies on the Desktop
-  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "answers_need_attention", "blind_unread"].includes(p.why) || /^blind_leak:\d+$/.test(p.why) || /^parity:\d+$/.test(p.why) || p.why === "parity_unchecked" || refusedWords(p.why))   // what went wrong; the copying only when it was refused, a Word or PowerPoint file too
+  const probs = (run.problems || []).filter((p) => p.step !== "export" || ["checks_failed", "changed", "copy_unreadable", "desktop_refused", "answers_need_attention", "blind_unread"].includes(p.why) || /^blind_leak:\d+$/.test(p.why) || /^parity:\d+$/.test(p.why) || p.why === "parity_unchecked" || refusedWords(p.why))   // what went wrong; the copying only when it was refused, a Word or PowerPoint file too
     .filter((p, i, all) => p.lang || !all.some((q) => q.step === p.step && q.lang))   // a step's line with no language beside its lines per language says the same thing again
     .filter((p, i, all) => all.findIndex((q) => q.step === p.step && q.lang === p.lang && q.why === p.why) === i);   // and once each
   const det = S.details || {};                                                      // what "Your details" holds now

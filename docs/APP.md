@@ -30,7 +30,7 @@ Options of `apps/panel/server.py`:
 - `--open`: open the panel in the browser.
 
 The panel serves each job's interview kit at its own address, `/kit/<job>/` (the kit's own search page), `/kit/<job>/deck`, `/kit/<job>/cue` and `/kit/<job>/talk` (the talk's script and its two PDFs), and its similarity and practice API under `/kit/<job>/api/`, so one address holds everything: the interview tab draws its parts itself and reads the kit there, the print keys open its printable pages, and each job's kit runs on a free port of its own inside the panel (the last four kept), so two tabs on two jobs never swap one kit under the other. The desktop app takes `--no-browser`,
-`--no-tray`, `--port N` and `--check`.
+`--no-tray`, `--port N`, `--stop` and `--check`.
 
 ## The data folder
 
@@ -72,7 +72,8 @@ The panel serves each job's interview kit at its own address, `/kit/<job>/` (the
     lists these folders and deletes them.
 - `logs/`. Each log is capped with one older file kept: `panel.log` (2 MB), `app.log` (2 MB) and
   `server-console.log` (2 MB).
-- `app.lock`: one copy of the app at a time.
+- `app.lock`: one copy of the app at a time. A second start opens the panel of the copy that runs, or, when that copy is an
+  older version, quits it and takes its place. `--stop` quits the copy that runs, as the installers do before they replace it.
 
 ## Make
 
@@ -720,6 +721,11 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   after the removal stays), copied to the Desktop and read back, left out of a backup's pictures, and previewed by kind; a deck
   and a Word file are printed in the render container where its image is built (skipped elsewhere), and the converter's command
   is checked without Docker.
+- `test_app_update.py`: the desktop app beside a copy of itself that runs, as real processes: a newer one takes an older one's
+  place, the same version opens the panel that is there, `--stop` ends the running copy with its server, and a kill is heard
+  while the icon's loop runs.
+- `test_tls.py`: an https address reached with the system's certificates where Python finds none, against a server with a
+  made-up certificate on this PC.
 - `test_mcp.py`: the MCP server of `offerowl mcp` against a real panel on the fictional example: the protocol over stdio through
   the launcher, every reading tool, tailoring, the kit and its search, board moves and reminders, the procedure, the depth
   review's tools and a rule kept, read-only mode, the address check, and the error a missing panel gives ([MCP.md](MCP.md)).
