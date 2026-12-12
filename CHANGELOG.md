@@ -6,6 +6,67 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-12
+
+Fixes for macOS: the desktop app starts in seconds instead of half a minute, an update takes the place of the version
+that runs, and Korean names, iPhone photos and screenshots are read as they come from a Mac.
+
+### Added
+
+- On a Mac, screenshots and scans are read by the system's own text recognition, Korean included, with nothing to install.
+- iPhone photos (HEIC) are taken on a Mac wherever a picture is: the resume's photo, postings, forms, letters and
+  materials. On Windows and Linux the panel says to save them as JPEG or PNG.
+- `offerowl --stop` quits the desktop app that runs on this computer.
+- A double-click on Offerowl while it runs opens the panel (macOS).
+- On a Mac with Safari alone, the app says that making PDFs needs Chrome or Edge, with a key to get one. Chromium in your
+  own Applications folder and the Beta, Dev and Canary releases of Chrome and Edge typeset too.
+
+### Changed
+
+- The panel says "this Mac" on a Mac, and names the keys as its keyboard does (⌘K, ⌥1). The app's menu and messages are in
+  the Mac's language.
+- macOS says why Offerowl asks for the Desktop, Documents or Downloads. A refusal is said in words, with the place in
+  System Settings to change it.
+- The menu bar icon takes the bar's own colour, light or dark, and is sharp on a Retina screen.
+
+### Fixed
+
+- The app took more than half a minute to start on many Macs, and macOS asked whether Offerowl may find devices on the
+  local network. It asked the network for this computer's name; it no longer does.
+- Installing a newer Offerowl while it ran left the older one running, on macOS, Windows and Linux. The newer one now takes
+  its place. A newer app opened by hand does the same.
+- macOS removed files of an app left open for several days, and parts of it stopped working until it was started again.
+- The macOS installer deleted the old app before the new one was whole, installed the Intel app from a Rosetta terminal on
+  Apple silicon, and could leave a second copy.
+- Links to postings and model servers on the web could not be read by the macOS app, which found no certificates. A refused
+  certificate was called a bad link, on every system.
+- Korean file names and text from a Mac (each syllable kept as its letters) lost a posting's closing day, an application's
+  name and quotes from your files. Zips made by the Finder had unreadable names.
+- In Safari, an Enter that only confirms an input method's word (Japanese, Chinese) sent the request or the form, and an
+  Escape that takes it back closed the sheet.
+- The panel's shortcuts did nothing on a Korean keyboard layout, and the ones with Option nothing on a Mac.
+- The panel and the interview kit did not open in Safari older than 16.4.
+- In Safari, the columns of the cue cards and of the scripts' contents began at different heights, the cross that clears a
+  search stood too high, and a phone's page slid sideways.
+- Typing after a click on the scripts went nowhere, and Tab left an open sheet on a Mac.
+- Your own Word file could not be printed with the LibreOffice installed on a Mac or a Windows PC, and previews of Word and
+  PowerPoint files made by LibreOffice on a Mac came out with the Korean left out.
+- A phone photo stored on its side printed on its side in the Word file and in PDFs made with LibreOffice.
+- One password-protected Word file stopped a whole run, or cost the other files of a zip.
+- The backup of a workspace with no profile yet could not be restored, nor one that Safari had unpacked and the Finder
+  compressed again.
+- Pictures inside a Pages document or a photo library were read as your files, and the Finder's own files went into backups
+  and interview kits.
+- A `file://` address and a path dragged from Terminal were not found, and files that are only in iCloud were passed over
+  without a word.
+- Claude Code or Codex installed while the app runs was not found until the app was started again.
+- Rules files whose names differ only in capitals replaced one another without asking.
+- The setup guide could open again right after it was closed, and the settings lost the keyboard when the bar was drawn
+  again.
+- A request's box did not grow with its words in Safari older than 26.2.
+- From the source: a Python older than 3.10 stopped with a traceback instead of saying what to install, and typesetting with
+  Docker failed on a Mac with no `md5sum`.
+
 ## [0.17.0] - 2026-12-11
 
 Offerowl for any job seeker: a new graduate, a nurse, a designer applying abroad or a person changing fields now gets
@@ -1433,7 +1494,8 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/kanggu12/offerowl/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/kanggu12/offerowl/compare/v0.16.8...v0.17.0
 [0.16.8]: https://github.com/kanggu12/offerowl/compare/v0.16.7...v0.16.8
 [0.16.7]: https://github.com/kanggu12/offerowl/compare/v0.16.6...v0.16.7
