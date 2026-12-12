@@ -486,6 +486,8 @@ function errorText(e) {                                                         
     scenes_kind: t("That file is not .md or .txt."),   // 0.16.2: scenes come as the kit's markdown or plain text
     scenes_many: t("That file holds more than 1,000 scenes."), scene_long: t("That file has a scene longer than 50,000 characters."),   // 0.16.5: what one file of scenes holds
     no_files_at_paths: t("Nothing readable was found at those paths."),
+    paths_no_access: t("This computer does not let Offerowl open that folder. Drop the files here instead."),   // macOS asks once for Documents, Desktop and Downloads; a dropped file needs no leave
+    paths_in_icloud: t("Those files are in iCloud and not on this Mac yet. Download them in the Finder, then try again."),
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing
     agent_off: t("Requests need an AI agent, switched on and signed in."),          // the command bar's refusals (ask.js askNeed): no agent's name stands for all of them

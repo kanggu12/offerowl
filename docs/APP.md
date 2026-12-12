@@ -722,7 +722,8 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   is checked without Docker.
 - `test_intake.py`: what a Mac hands over, at every door it comes in by (`src/intake.py`): names and words with each Korean
   syllable as its letters, a posting pasted or sent as a file that still names its application and its closing day, a zip the
-  Finder made, a workspace brought over from a Mac's disk, and a path opened as the disk gave it.
+  Finder made, a workspace brought over from a Mac's disk, and a path opened as the disk gave it; a folder the system
+  keeps shut and a file in iCloud alone said.
 - `test_mcp.py`: the MCP server of `offerowl mcp` against a real panel on the fictional example: the protocol over stdio through
   the launcher, every reading tool, tailoring, the kit and its search, board moves and reminders, the procedure, the depth
   review's tools and a rule kept, read-only mode, the address check, and the error a missing panel gives ([MCP.md](MCP.md)).

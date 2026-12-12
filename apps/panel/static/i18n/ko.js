@@ -576,6 +576,8 @@ CATALOGS.ko = {
   "The photo was changed. The old one is in the Trash.": "사진을 바꿨습니다. 이전 사진은 휴지통에 있습니다.",
   "Your own facts are kept, so the example was not added: it would replace your profile.": "남긴 내 사실이 있어서 예시를 넣지 않았습니다. 넣으면 내 프로필이 예시로 바뀝니다.",
   "Nothing readable was found at those paths.": "그 경로에서 읽을 수 있는 파일을 찾지 못했습니다.",
+  "This computer does not let Offerowl open that folder. Drop the files here instead.": "이 컴퓨터가 Offerowl에 그 폴더를 열어 주지 않습니다. 파일을 여기에 끌어다 놓아 주세요.",
+  "Those files are in iCloud and not on this Mac yet. Download them in the Finder, then try again.": "그 파일들은 iCloud에만 있고 이 Mac에는 아직 없습니다. Finder에서 내려받은 뒤 다시 해 주세요.",
   "The agent is off, so these files cannot be read yet. Turn it on, then add them again.": "에이전트가 꺼져 있어서 이 파일들은 아직 읽을 수 없습니다. 켠 뒤 다시 넣으세요.",
   "Search": "검색",
   "Deck": "덱",

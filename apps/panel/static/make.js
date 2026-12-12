@@ -10,7 +10,7 @@ const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages
   "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it
 const MAX_BYTES = 60e6;                                                             // one file's bytes, as an upload is capped (web.py MAX_UPLOAD, core.js postFile)
-const PATHLIKE = /^\s*("?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/)[^\n]*\1\s*$/;              // a line that is a path: C:\..., \\wsl..., /..., ~/...
+const PATHLIKE = /^\s*(["']?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|file:\/\/)[^\n]*\1\s*$/;   // a line that is a path: C:\..., \\wsl..., /..., ~/..., file:///...
 
 function wanted(f) {                                                                // a file worth sending: a kind the readers know, not hidden, not in a code folder
   const path = (f.webkitRelativePath || f._path || f.name || "").split("/");        // its folders, when it came with a folder
@@ -459,7 +459,7 @@ function inCard(running, lead = true) {                                         
     // nothing readable is said under its box in words, and files only the agent reads with its key, never as a request refused
     let found; try { found = await api("/api/v1/paths?state=0", { paths: lines }); } catch (e) { actFailed("/api/v1/paths", e); return; }
     const box = document.querySelector('[data-key="mk-paths"]');                    // the box as it is drawn now
-    if (found.why === "no_files_at_paths") { if (box) fieldNote(box, t("Nothing readable was found at those paths.")); return; }
+    if (/^(no_files_at_paths|paths_no_access|paths_in_icloud)$/.test(found.why)) { if (box) fieldNote(box, errorText({ message: found.why })); return; }   // nothing readable there, or the system keeps it shut
     if (found.why === "needs_agent_files") { toast(t("The agent is off, so these files cannot be read yet. Turn it on, then drop them again."), { words: t("Turn on the agent"), run: () => openAgentMenu() }, "bad"); return; }   // as dropped files are told
     makeFrom({ paths: lines });                                                     // a run from them
   };

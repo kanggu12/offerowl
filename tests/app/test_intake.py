@@ -131,6 +131,47 @@ class Words(unittest.TestCase):
             self.assertEqual("gone.txt", intake.on_disk(pathlib.Path(tmp) / "gone.txt").name)  # none of that name: the path itself
 
 
+class Folders(unittest.TestCase):
+    """A folder as a Mac holds it, under the paths a run and `offerowl ingest` are given."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.top = pathlib.Path(tmp.name) / mac("내 서류")
+        self.top.mkdir()
+        for f, data in ((self.top / mac("이력서.txt"), mac(CV).encode()), (self.top / ".DS_Store", b"Bud1"), (self.top / mac("._이력서.txt"), b"\0\5\x16\7")):
+            f.write_bytes(data)
+
+    def names(self, files) -> list:
+        """These files by their place in the folder, in one spelling."""
+        return [intake.nfc(f.relative_to(self.top).as_posix()) for f in files]
+
+    def test_a_path_as_a_mac_copies_it(self):
+        want = [self.top / mac("이력서.txt")]
+        self.assertEqual(want, autopilot.collect([self.top.as_uri()])[0])  # file:///.../%E1%84%82...
+        if os.sep == "/":  # a terminal's way to write a space
+            self.assertEqual(want, autopilot.collect([str(self.top).replace(" ", "\\ ")])[0])
+
+    def test_a_folder_the_system_keeps_shut_is_said(self):
+        """macOS asks once before a program opens Documents, Desktop or Downloads; after a No the folder lists nothing."""
+        def shut(top, onerror=None):  # what os.walk does then
+            onerror(PermissionError(1, "Operation not permitted", str(top)))
+            return iter(())
+        with mock.patch.object(autopilot.os, "walk", side_effect=shut):
+            files, skipped = autopilot.collect([str(self.top)])
+        self.assertEqual(([], [{"path": str(self.top), "why": "no_access"}]), (files, skipped))
+        self.assertEqual("paths_no_access", autopilot.nothing_there(skipped))
+        with mock.patch.object(pathlib.Path, "open", side_effect=PermissionError(1, "Operation not permitted")):  # its names are shown, its files stay shut
+            self.assertEqual("no_access", autopilot.collect([str(self.top / mac("이력서.txt"))])[1][0]["why"])
+
+    def test_a_file_that_is_in_icloud_alone_is_said(self):
+        (self.top / mac("이력서.txt")).unlink()
+        (self.top / mac(".경력기술서.pdf.icloud")).write_bytes(b"bplist00")  # what macOS up to 13 leaves in its place
+        files, skipped = autopilot.collect([str(self.top)])
+        self.assertEqual(([], "in_icloud"), (files, skipped[0]["why"]))
+        self.assertEqual("paths_in_icloud", autopilot.nothing_there(skipped))
+
+
 class Doors(PanelCase):
     """Every door of the panel, given what a Mac gives."""
 

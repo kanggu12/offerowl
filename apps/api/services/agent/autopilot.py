@@ -19,6 +19,8 @@ import os  # the home folder
 import re  # paths written the Windows way
 import sys  # the platform
 import time  # the clock of each step
+import urllib.parse  # a path written as a file:// address
+import urllib.request  # and back as this system writes it
 from collections import Counter  # the address a person's files write most
 from pathlib import Path  # paths
 
@@ -37,6 +39,7 @@ SKIP_DIRS = {"node_modules", "__pycache__", "venv", "site-packages", "dist", "bu
              # and the folders a system keeps for its programs: a home folder pasted whole must not send their settings to the agent
              "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)",
              "windows", "$recycle.bin", "system volume information"}
+ICLOUD = re.compile(r"\.(.+)\.icloud")  # what macOS up to 13 leaves in place of a file it moved to iCloud: .<name>.icloud
 MAX_FILES = 80  # files one run reads: a career's documents fit, a whole drive does not
 MAX_SEEN = 4000  # files looked at under the paths of one run: a career's folders hold far fewer, and a whole drive stops here
 RANK = {".pdf": 0, ".docx": 0, ".pptx": 0, ".md": 1, ".txt": 1, ".json": 1, ".yaml": 2, ".yml": 2, ".csv": 2}  # documents first, then notes; pictures last
@@ -64,18 +67,23 @@ def local_path(text: str) -> Path:
     """A path as the person pasted it, in this machine's form. Under WSL a Windows path (C:\\Users\\...) and a path into
     the Linux side (\\\\wsl.localhost\\<distro>\\root\\...) are turned into the paths this server sees."""
     s = text.strip().strip('"').strip("'")  # quotes from a copied path
+    if re.match(r"^file://(?:localhost)?/", s, re.I):  # a file's address, as a Mac's browser and some editors copy it
+        return Path(urllib.request.url2pathname(urllib.parse.urlsplit(s).path))  # its path, spaces and Hangul decoded
     m = re.match(r"^\\\\(?:wsl\$|wsl\.localhost)\\[^\\]+\\(.*)$", s, re.I)  # \\wsl.localhost\Ubuntu\root\x
     if m:  # a path into this Linux system, seen from Windows
         return Path("/" + m.group(1).replace("\\", "/"))  # /root/x
     m = re.match(r"^([A-Za-z]):[\\/](.*)$", s)  # C:\Users\x or C:/Users/x
     if m and sys.platform != "win32" and Path("/mnt", m.group(1).lower()).is_dir():  # a Windows drive, seen from WSL
         return Path("/mnt", m.group(1).lower(), m.group(2).replace("\\", "/"))  # /mnt/c/Users/x
-    return Path(os.path.expanduser(s))  # a path of this machine; ~ is the home folder
+    p = Path(os.path.expanduser(s))  # a path of this machine; ~ is the home folder
+    if os.sep == "/" and "\\" in s and not p.exists():  # a path a terminal wrote, with a backslash before each space (a file dragged into it)
+        p = Path(os.path.expanduser(re.sub(r"\\(.)", r"\1", s)))
+    return p
 
 
 def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
     """The readable files under the paths the person gave, in a stable order, and what was left out and why. A folder
-    is walked with its subfolders, past hidden folders and the folders that hold code or caches."""
+    is walked with its subfolders, past hidden folders and the folders that hold code or caches. What the system would not open and what is still in iCloud alone is said."""
     files, skipped, seen = [], [], set()  # results, notes, files already taken
     looked = [0]  # files looked at: the walk stops at MAX_SEEN
 
@@ -85,8 +93,10 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
             return
         try:
             size = p.stat().st_size  # its size
-        except OSError:  # gone or not readable
-            skipped.append({"path": str(p), "why": "unreadable"})
+            with p.open("rb"):  # macOS shows a folder's names and sizes before it lets a program open what is in it
+                pass
+        except OSError as exc:  # gone, or not to be opened
+            skipped.append({"path": str(p), "why": "no_access" if isinstance(exc, PermissionError) else "unreadable"})
             return
         if size == 0 or size > MAX_FILE_BYTES:  # empty, or larger than an upload may be
             skipped.append({"path": str(p), "why": "empty" if size == 0 else "too_large"})
@@ -96,6 +106,9 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
             seen.add(key)
             files.append(p)
 
+    def shut(exc: OSError) -> None:  # a folder the system would not list (macOS asks once, and a No stays)
+        skipped.append({"path": str(exc.filename or ""), "why": "no_access" if isinstance(exc, PermissionError) else "unreadable"})
+
     for text in texts:  # each path the person gave
         if not str(text).strip():  # an empty line
             continue
@@ -103,13 +116,15 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
         if p.is_file():  # one file
             take(p)
         elif p.is_dir():  # a folder: everything under it
-            for root, dirs, names in os.walk(p):  # top down, so folders can be pruned
+            for root, dirs, names in os.walk(p, onerror=shut):  # top down, so folders can be pruned
                 dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS)  # past hidden, code and system folders
                 for n in sorted(names):  # files in name order
                     if looked[0] >= MAX_SEEN:  # a whole drive: what was found so far is enough
                         break
                     if not n.startswith(("~$", ".")):  # Office lock files and hidden files
                         take(Path(root) / n)
+                    elif (m := ICLOUD.fullmatch(n)) and Path(m.group(1)).suffix.lower() in READABLE:  # a file that is in iCloud and not on this Mac
+                        skipped.append({"path": str(Path(root) / m.group(1)), "why": "in_icloud"})
                 if looked[0] >= MAX_SEEN:  # and no other folder either
                     dirs[:] = []  # no deeper
                     break  # and no further
@@ -253,17 +268,25 @@ def merge_requests(old: tuple | None, new: tuple) -> tuple:
     return (mids, paths, posting, url, new[4] or old[4], new[5], new[6], new[7] or old[7])  # the newer choices
 
 
+def nothing_there(skipped: list[dict]) -> str:
+    """Why the paths gave no file, as the refusal says it: the system would not open what is there, it is in iCloud alone, or
+    nothing readable is there."""
+    why = {s["why"] for s in skipped}  # every reason met
+    return "paths_no_access" if "no_access" in why else "paths_in_icloud" if "in_icloud" in why else "no_files_at_paths"
+
+
 def paths_check(api, paths: list[str]) -> dict:
     """What a run would find at the paths a person typed, read and started nothing (GET /api/v1/paths): how many files it
     would read, what it would leave out and why, and the refusal POST /api/v1/autopilot answers for these paths alone
-    ("no_files_at_paths": nothing readable there; "needs_agent_files": files only the agent reads, with none chosen; ""
+    ("no_files_at_paths": nothing readable there, "paths_no_access": the system would not open it, "paths_in_icloud": it is in
+    iCloud and not on this Mac; "needs_agent_files": files only the agent reads, with none chosen; ""
     when a run would start). The panel asks it first, so a path that holds nothing is said under its box in words, never a
     refused request (the 400 was a console error on a first try)."""
     paths = [x for x in paths if x.strip()][:50]  # as start() takes them
     files, skipped = collect(paths)  # what is there (the walk stops at MAX_SEEN files, as a run's does)
     why = ""  # a run would start
     if paths and not files:  # nothing readable where the person pointed
-        why = "no_files_at_paths"
+        why = nothing_there(skipped)
     elif (api.card.chosen() or "none") == "none" and any(not Path(str(f)).name.lower().endswith(".json") for f in files):  # only a profile file reads with no agent
         why = "needs_agent_files"
     return {"files": len(files), "skipped": skipped[:20], "why": why}  # the count, the first of what is left out, and the refusal
@@ -290,7 +313,7 @@ def start(api, req: dict) -> dict:
         raise ValueError("no_files")
     files, skipped = collect(paths)  # what the paths hold (walked once: the run reads this list)
     if paths and not files and not mids and not again and not job and not (with_job and record.has_record(api.facts.profile())):
-        raise ValueError("no_files_at_paths")  # nothing readable where the person pointed: said now, not by a run that stops at once
+        raise ValueError(nothing_there(skipped))  # nothing readable where the person pointed: said now, not by a run that stops at once
     if (api.card.chosen() or "none") == "none":  # no agent: only Offerowl's own profile files can be read
         names = [Path(str(f)).name for f in files] + [m.get("name") or "" for m in api.ws.materials() if m["id"] in mids]
         if any(not n.lower().endswith(".json") for n in names):
