@@ -721,6 +721,11 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   after the removal stays), copied to the Desktop and read back, left out of a backup's pictures, and previewed by kind; a deck
   and a Word file are printed in the render container where its image is built (skipped elsewhere), and the converter's command
   is checked without Docker.
+- `test_app_update.py`: the desktop app beside a copy of itself that runs, as real processes: a newer one takes an older one's
+  place, the same version opens the panel that is there, `--stop` ends the running copy with its server, and a kill is heard
+  while the icon's loop runs.
+- `test_tls.py`: an https address reached with the system's certificates where Python finds none, against a server with a
+  made-up certificate on this PC.
 - `test_mcp.py`: the MCP server of `offerowl mcp` against a real panel on the fictional example: the protocol over stdio through
   the launcher, every reading tool, tailoring, the kit and its search, board moves and reminders, the procedure, the depth
   review's tools and a rule kept, read-only mode, the address check, and the error a missing panel gives ([MCP.md](MCP.md)).

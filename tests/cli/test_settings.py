@@ -98,6 +98,16 @@ class WindowsCommandTest(unittest.TestCase):
         self.assertNotIn("--system-prompt", seen["cmd"])
 
 
+@unittest.skipIf(os.name == "nt", "Windows has no process groups to signal")
+class TimeoutTest(unittest.TestCase):
+    def test_a_group_macos_refuses_to_signal_still_ends_as_a_timeout(self):
+        """A group whose last process has just ended answers EPERM on macOS, where Linux says there is none: the step failed
+        with that error and not with the words of a timeout."""
+        with mock.patch.object(llm.os, "killpg", side_effect=PermissionError(1, "Operation not permitted")), self.assertRaises(llm.LLMUnavailable) as e:
+            llm._run(["sleep", "20"], None, 0.3)
+        self.assertEqual("timeout", e.exception.code)
+
+
 class LocalServerProxyTest(unittest.TestCase):
     """A model server on this PC is asked directly: a web proxy set in the environment never receives the prompts."""
 

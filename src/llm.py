@@ -288,8 +288,8 @@ def _kill_tree(p: subprocess.Popen) -> None:
         return
     try:
         os.killpg(p.pid, signal.SIGKILL)  # the group of its own session
-    except ProcessLookupError:  # it ended between the timeout and the kill
-        pass
+    except (ProcessLookupError, PermissionError):  # it ended between the timeout and the kill: macOS answers "not permitted" then, not "no such process"
+        p.kill()  # nothing to a process that is gone
 
 
 def _run(cmd: list, text_in: str | None, timeout: int, cwd: str | None = None) -> subprocess.CompletedProcess:
