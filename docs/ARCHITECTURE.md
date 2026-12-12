@@ -628,7 +628,7 @@ number of pixels. Line heights are written as numbers, never `normal`, which the
 
 1. `OFFEROWL_BROWSER`, a path the person chose;
 2. Edge and Chrome where their installers put them on Windows (`Program Files`, `Program Files (x86)`, `LOCALAPPDATA`),
-   Chrome, Edge and Chromium in `/Applications` and `~/Applications` on macOS, and `google-chrome`, `chromium`,
+   Chrome, Edge and Chromium in `/Applications` and `~/Applications` on macOS (then their Beta, Dev and Canary), and `google-chrome`, `chromium`,
    `microsoft-edge` on PATH elsewhere;
 3. the Chromium that Playwright keeps (`PLAYWRIGHT_BROWSERS_PATH`, else its cache folder of each system): its headless
    shell first, then the full build, the newest of each first. `python -m playwright install chromium` puts both there.
