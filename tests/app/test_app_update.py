@@ -24,7 +24,7 @@ APP = ROOT / "apps" / "desktop" / "app.py"  # the app from a checkout
 # A copy of the app as another release left it running: it holds the lock, and a server on the port answers for it. `said` is
 # what its health answer adds, `state` its state; `deaf` ignores SIGTERM, as a release up to 0.17.0 did on macOS.
 OLD_COPY = textwrap.dedent("""
-    import http.server, importlib.util, json, os, pathlib, signal, sys
+    import http.server, importlib.util, json, os, pathlib, signal, socketserver, sys
     data, port, said, state, deaf = pathlib.Path(sys.argv[1]), int(sys.argv[2]), json.loads(sys.argv[3]), json.loads(sys.argv[4]), sys.argv[5] == "deaf"
     spec = importlib.util.spec_from_file_location("old_copy", sys.argv[6])
     app = importlib.util.module_from_spec(spec)
@@ -39,7 +39,9 @@ OLD_COPY = textwrap.dedent("""
             self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
         def log_message(self, *a):
             pass
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    class Server(http.server.ThreadingHTTPServer):
+        server_bind = socketserver.TCPServer.server_bind  # http.server's own asks the network for this PC's name: 35 s on a Mac
+    Server(("127.0.0.1", port), H).serve_forever()
 """)
 
 
