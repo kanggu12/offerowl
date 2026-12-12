@@ -449,7 +449,7 @@ MAC_FONTS = ("/System/Library/Fonts", "/Library/Fonts", "~/Library/Fonts", "/Sys
              "/System/Library/AssetsV2/com_apple_MobileAsset_Font8", "/Applications/Microsoft Word.app/Contents/Resources/DFonts",
              "/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts")
 
-MAC_SERIF = ("바탕", "Batang", "바탕체", "BatangChe", "궁서", "Gungsuh", "함초롬바탕", "HCR Batang", "Noto Serif KR", "serif")  # Korean faces with serifs, which a Mac stands in for with its own
+MAC_SERIF = ("바탕", "Batang", "바탕체", "BatangChe", "궁서", "Gungsuh", "함초롬바탕", "HCR Batang", "Noto Serif KR")  # Korean faces with serifs, which a Mac stands in for with its own
 
 def office_env(work: pathlib.Path) -> dict | None:
     """The environment this PC's LibreOffice runs in without a window; None for this process's own. On a Mac, LibreOffice 26.8
@@ -468,7 +468,8 @@ def office_env(work: pathlib.Path) -> dict | None:
                     + f"  <cachedir>{escape(str(cache))}</cachedir>\n"
                     # a face this Mac does not have, or one with no Korean: the Mac's own Korean faces, or each letter came in
                     # whichever of its fonts was found first (a Japanese one, a Chinese one) in the same line
-                    + "".join(f'  <alias binding="same"><family>{f}</family><accept><family>AppleMyungjo</family></accept></alias>\n' for f in MAC_SERIF)
+                    + "".join(f'  <match target="pattern"><test name="family"><string>{f}</string></test><edit name="family" mode="assign" binding="strong">'
+                              '<string>AppleMyungjo</string></edit></match>\n' for f in MAC_SERIF)
                     + '  <match target="pattern"><edit name="family" mode="append" binding="strong"><string>Apple SD Gothic Neo</string></edit></match>\n'
                     + "</fontconfig>\n", encoding="utf-8")
     return {**os.environ, "FONTCONFIG_FILE": str(conf)}
