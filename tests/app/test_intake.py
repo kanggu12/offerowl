@@ -170,6 +170,15 @@ class Folders(unittest.TestCase):
             got = ws.add_materials("a.zip", finder_zip([("서류/이력서.txt", CV.encode()), ("서류/자기소개.pages/preview.jpg", b"\xff\xd8\xff0")]))
             self.assertEqual(["a - 이력서.txt"], [m["name"] for m in got])
 
+    def test_a_locked_word_file_in_a_zip_costs_no_other(self):
+        locked = ("서류/잠긴 이력서.docx", b"\xd0\xcf\x11\xe0 an encrypted Word file")  # not the zip its name says
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(pathlib.Path(tmp) / "workspace")
+            got = ws.add_materials("a.zip", finder_zip([("서류/가.txt", CV.encode()), locked, ("서류/나.txt", CV.encode())]))
+            self.assertEqual(["a - 가.txt", "a - 나.txt"], [m["name"] for m in got])  # the zip was refused with its first file kept and the rest lost
+            with self.assertRaisesRegex(ValueError, "not_that_kind"):  # nothing else in it: why is said
+                ws.add_materials("b.zip", finder_zip([locked]))
+
     def test_a_path_as_a_mac_copies_it(self):
         want = [self.top / mac("이력서.txt")]
         self.assertEqual(want, autopilot.collect([self.top.as_uri()])[0])  # file:///.../%E1%84%82...

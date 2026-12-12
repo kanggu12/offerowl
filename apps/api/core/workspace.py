@@ -718,7 +718,7 @@ class Workspace:
         import zipfile  # its members
         if not (Path(name).suffix.lower() == ".zip" and zipfile.is_zipfile(io.BytesIO(data))):  # one ordinary file
             return [self.add_material(name, data)]
-        out, total = [], 0  # the records, the bytes unpacked so far
+        out, total, refused = [], 0, None  # the records, the bytes unpacked so far, the first refusal of a member
         kinds = self.ARCHIVE_KINDS | set(HEIC if heic_here() else ())  # an iPhone's pictures too, where they can be read
         stem = Path(nfc(name)).stem[:60]  # the zip's name, before each file's: composed first, or 60 letters could be twenty syllables and a piece of one
         with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -740,8 +740,14 @@ class Workspace:
                 if len(body) > info.file_size:  # it holds more than it said
                     continue
                 total += len(body)
-                if body:  # an empty member is nothing to read
+                if not body:  # an empty member is nothing to read
+                    continue
+                try:
                     out.append(self.add_material(f"{stem} - {inner.name}", body))
+                except ValueError as exc:  # one member is not what its name says (a Word file with a password): the others come in
+                    refused = refused or exc
+        if refused and not out:  # none came in: why is said, as for one file
+            raise refused
         return out
 
     def update_material(self, mid: str, **values) -> None:
