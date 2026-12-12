@@ -411,5 +411,41 @@ class SetupGuide(unittest.TestCase):
         self.assertTrue(p.evaluate(f"document.querySelector('{card} .ag-more').open"))  # stays open
 
 
+@unittest.skipIf(shutil.which("node") is None, "the page's words are read with Node.js")
+class ComputerWords(unittest.TestCase):
+    """The page calls the computer what its person calls it: this PC, and on a Mac this Mac."""
+
+    def words(self, platform: str, system: str, lang: str, texts: list) -> list:
+        """Each text as the page shows it: the browser's platform first, then the state's word for where Offerowl runs."""
+        js = r"""
+const fs = require("fs"), vm = require("vm"), [dir, platform, system, lang, texts] = process.argv.slice(1);
+const page = { navigator: { platform, language: lang, languages: [lang] }, localStorage: { getItem: () => null }, location: { search: "" }, URLSearchParams,
+  document: { documentElement: {} }, UI: {} };
+vm.createContext(page);
+for (const f of ["i18n.js", "i18n/ko.js"]) vm.runInContext(fs.readFileSync(dir + "/" + f, "utf8"), page);
+const core = fs.readFileSync(dir + "/core.js", "utf8"), at = core.indexOf("function ownJob(");
+vm.runInContext(core.slice(at, core.indexOf("\n}", at) + 2), page);
+if (system) vm.runInContext("ownJob({ system: " + JSON.stringify(system) + ", jobs: [] })", page);
+process.stdout.write(JSON.stringify(JSON.parse(texts).map((x) => vm.runInContext("t", page)(...x))));
+"""
+        static = ROOT / "apps" / "panel" / "static"
+        out = subprocess.run(["node", "-e", js, str(static), platform, system, lang, json.dumps(texts)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual("", out.stderr)
+        return json.loads(out.stdout)
+
+    def test_a_mac_is_called_a_mac_in_both_languages(self):
+        texts = [["Stays on this PC"], ["This PC ran out of memory while typesetting."], ["This PC did not let a file of the documents be written."], ["GPU & HPC"],
+                 ["The PDFs are made on this PC."]]
+        self.assertEqual(["이 Mac에만 둠", "조판하는 동안 이 Mac의 메모리가 모자랐습니다.", "이 Mac이 서류 파일을 쓰지 못하게 막았습니다.", "GPU·HPC", "PDF를 이 Mac에서 만듭니다."],
+                         self.words("MacIntel", "mac", "ko", texts))
+        self.assertEqual(["Stays on this Mac", "This Mac ran out of memory while typesetting.", "This Mac did not let a file of the documents be written.", "GPU & HPC",
+                          "The PDFs are made on this Mac."], self.words("MacIntel", "mac", "en", texts))
+
+    def test_the_word_follows_where_offerowl_runs_and_never_a_persons_own_words(self):
+        self.assertEqual(["이 PC에만 둠"], self.words("MacIntel", "linux", "ko", [["Stays on this PC"]]))  # a Mac's browser on a panel in a container
+        self.assertEqual(["Stays on this PC"], self.words("Win32", "win", "en", [["Stays on this PC"]]))
+        self.assertEqual(["예: PC는 이 PC"], self.words("MacIntel", "mac", "ko", [["e.g. {x}", {"x": "PC는 이 PC"}]]))  # what goes into a sentence stays as written
+
+
 if __name__ == "__main__":
     unittest.main()
