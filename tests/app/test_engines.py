@@ -401,6 +401,21 @@ class Keys:
             box.remove(); return got; })""")
         self.assertEqual([["none", True, "5px"]] * 2, marks)
 
+    def test_3e_the_scripts_contents_begin_level_in_every_column(self):
+        # Safari carried the room under a section into the next column, whose first section then stood 12 px lower
+        p = self.page
+        self.kit()
+        p.evaluate("UI.kit.view.search(''); 0")                                       # the contents, not the answers to an earlier question
+        for wide in (2560, 1440):                                                       # three columns, then two
+            p.set_viewport_size({"width": wide, "height": 900})
+            p.wait_for_timeout(400)
+            tops = p.evaluate("""() => { const first = {};
+                for (const b of document.querySelectorAll("#canvas .kit-tg")) for (const r of b.getClientRects()) { const x = Math.round(r.left); first[x] = Math.min(first[x] ?? 1e9, Math.round(r.top)); }
+                return Object.values(first); }""")
+            self.assertGreater(len(tops), 1, wide)
+            self.assertEqual(1, len(set(tops)), (wide, tops))
+        p.set_viewport_size({"width": 1440, "height": 900})
+
     def test_9_no_page_errors(self):
         self.assertEqual([], self.errors)
 

@@ -2052,7 +2052,11 @@ body::before { background: radial-gradient(1100px 780px at 3% -12%, var(--lamp-w
 /* the contents: every section a sheet of the panel's paper, its rows the scripts */
 .kit-toc { column-gap: 16px; column-fill: balance; font-size: var(--kit-fs); }
 .kit-tg { break-inside: auto; margin: 0 0 12px; padding: 10px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 2px; }
-.kit-tg.keep { break-inside: avoid; }                                                  /* a short section stays whole in its column */
+:is(.kit-tg, .kit-place).keep { break-inside: avoid; }                                  /* a short section stays whole in its column */
+@supports (hanging-punctuation: first) {                                               /* Safari carries the room under a section over into the next column, which then began 12 px lower: there it is the place's own, and moves with it */
+  .kit-place { padding-bottom: 12px; }
+  .kit-place > .kit-tg { margin-bottom: 0; }
+}
 .kit-tg h3.kit-cont { break-before: column; color: var(--ink-3); }                     /* a section's name again at the top of the column it runs on into: the break stays where it was */
 .kit-tg h3 { break-inside: avoid; break-after: avoid; margin: 0 0 6px; padding: 0 8px; font-size: 1em; font-weight: 650; letter-spacing: -.005em; color: var(--h, var(--ink)); }
 .kit-tg button { break-inside: avoid; display: flex; gap: .6em; width: 100%; padding: var(--row-pad, .16em) 8px; border: 0; border-radius: 2px; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer;

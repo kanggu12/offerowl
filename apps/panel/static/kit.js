@@ -700,10 +700,11 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
       const label = g.role === "terms" ? fmt("toc_terms") : isRow(g) ? (says ? short : fmt("toc_deep", { name: short })) : isRef(g) ? refName(g) : short;
       return `<button type="button" data-g="${esc(g.name)}" data-c="${cat(k)}"><span class="kit-id">${esc(k)}</span><span>${esc(fmt("toc_count", { name: label, n: g.items.length }))}</span></button>`;
     };
-    el.innerHTML = `<div class="kit-toc">${tocBoxes(folded).map((b) => `<div class="kit-tg${(b.items || b.rows).length <= 12 ? " keep" : ""}"${b.items ? ` data-c="${cat(ITEMS[b.items[0]].id)}"` : ""}><h3>${esc(b.name)}</h3>` +
+    const short = (b) => ((b.items || b.rows).length <= 12 ? " keep" : "");          // a section that stays whole in its column
+    el.innerHTML = `<div class="kit-toc">${tocBoxes(folded).map((b) => `<div class="kit-place${short(b)}"><div class="kit-tg${short(b)}"${b.items ? ` data-c="${cat(ITEMS[b.items[0]].id)}"` : ""}><h3>${esc(b.name)}</h3>` +
         (b.rows ? b.rows.map(row).join("")
           : b.items.map((i) => { const it = ITEMS[i]; return `<button type="button" data-id="${esc(it.id)}" data-src="${esc(it.src)}" data-c="${cat(it.id)}"><span class="kit-id">${esc(it.id)}</span><span>${esc(title(it, b.name))}</span></button>`; }).join("")) +
-        `</div>`).join("")}</div>`;
+        `</div></div>`).join("")}</div>`;                                           // the section, and the place it stands in
   }
   function headContinued(el) {                                                      // a section that runs on into the next column says its name again at that column's top (B11 started a column with no B above it)
     const toc = el.querySelector(".kit-toc"); if (!toc) return;
