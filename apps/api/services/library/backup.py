@@ -265,7 +265,7 @@ def restore(ws: Workspace, data) -> str:
         try:
             z.extractall(new)  # the names were checked above
             (new / MARK).unlink()  # the mark is not part of a workspace
-            if not (new / "profile").is_dir():  # a mark without a workspace behind it
+            if not any((new / d).is_dir() for d in ("profile", "sources", "jobs")):  # a mark without a workspace behind it; one with files and no profile yet is a workspace too (a zip holds no empty folder)
                 raise ValueError("not_a_backup")  # the current files stay as they are
             shutil.rmtree(new / ".history", ignore_errors=True)  # undo steps name files of the workspace they came from: a backup carries none
             Workspace(new)  # the layout, for a backup made before a folder was added: a file where a folder belongs stops here
