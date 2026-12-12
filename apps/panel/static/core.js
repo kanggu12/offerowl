@@ -406,7 +406,8 @@ function errorInfo(code, ctx = {}) {                                            
 }
 // A failed build's reason in the person's words, for the causes a PC is known to give; the engine's own line stays on the
 // band's hover (the band read "서류를 만들지 못했습니다. Cannot find module 'docx'", English after the Korean sentence)
-const BUILD_CAUSES = [[/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
+const BUILD_CAUSES = [[/no LibreOffice/, "A Word file of your own needs LibreOffice on this PC. Install it, or bring the file in as a PDF."],
+  [/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
   [/Failed to launch|browser process|Target closed|Protocol error|Navigation failed/i, "The browser that typesets the PDFs stopped."],
   [/timed? ?out|Timeout|ETIMEDOUT/i, "Typesetting took too long and was stopped."],
   [/heap out of memory|ENOMEM|Allocation failed/i, "This PC ran out of memory while typesetting."],

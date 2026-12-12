@@ -22,6 +22,7 @@ import re  # make output names safe
 import shutil  # copy the example, look for docker
 import subprocess  # the container and the other scripts
 import sys  # arguments, and the module search path
+import tempfile  # LibreOffice's own profile, for one conversion
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
 sys.path.insert(0, str(ROOT / "src"))  # sibling modules import the same way however this file was started
@@ -427,6 +428,24 @@ def build(profile: str, cfg: str | None = None, env: dict | None = None) -> path
     return pdf
 
 
+def soffice_path() -> str | None:
+    """This PC's own LibreOffice: on PATH, else where its installer puts it on Windows and macOS (neither adds it to PATH)."""
+    found = shutil.which("soffice") or shutil.which("libreoffice")  # Linux packages, or a PATH the person set
+    if found:  # on PATH
+        return found
+    for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):  # Windows: both program folders
+        if base and (pathlib.Path(base) / "LibreOffice" / "program" / "soffice.exe").is_file():  # its installer's place
+            return str(pathlib.Path(base) / "LibreOffice" / "program" / "soffice.exe")
+    for base in (pathlib.Path("/"), pathlib.Path.home()):  # macOS: dragged into Applications, or into the person's own where they may not write to the first
+        mac = base / "Applications" / "LibreOffice.app" / "Contents" / "MacOS" / "soffice"
+        if mac.is_file():
+            return str(mac)
+    return None  # none here
+
+
+OWN_DOCX_S = 180  # seconds LibreOffice may take for a person's Word file before it is stopped
+
+
 def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
     """A Word file the person made, as a PDF: LibreOffice in the renderer's toolchain (the container, or this PC's). The
     output goes to output/ under the staged file's name; the old one is removed first."""
@@ -434,11 +453,15 @@ def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
     out = ROOT / "output" / (pathlib.Path(src).stem + ".pdf")  # where LibreOffice writes it
     out.unlink(missing_ok=True)  # an old file must not pass for a new one
     if local():  # the PC's own LibreOffice
-        soffice = shutil.which("soffice") or shutil.which("libreoffice")  # its command
+        soffice = soffice_path()  # its command, on PATH or where its installer put it
         if not soffice:
-            raise SystemExit(t("build_failed") + "\nLibreOffice")
-        r = subprocess.run([soffice, "--headless", "--convert-to", PDF_EXPORT, "--outdir", str(ROOT / "output"), str(ROOT / src)], cwd=ROOT,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+            raise SystemExit(t("build_failed") + "\nError: no LibreOffice")  # the panel says what to do
+        with tempfile.TemporaryDirectory(prefix="offerowl-lo-", ignore_cleanup_errors=True) as lo:  # a profile of its own: one that is open on the desktop takes the file over and nothing is written
+            try:
+                r = subprocess.run([soffice, f"-env:UserInstallation={pathlib.Path(lo).as_uri()}", "--headless", "--convert-to", PDF_EXPORT, "--outdir", str(ROOT / "output"), str(ROOT / src)],
+                                   cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=OWN_DOCX_S)
+            except subprocess.TimeoutExpired as exc:  # hung on the file: the build ends, and says so
+                raise SystemExit(t("build_failed") + "\nError: Timeout, LibreOffice") from exc
     else:
         r = sh(["bash", "-c", FONTS + 'soffice --headless --convert-to "$2" --outdir output "$1" >/dev/null', "_", src, PDF_EXPORT])  # in the container
     if r.returncode != 0 or not out.exists():

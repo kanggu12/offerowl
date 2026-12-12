@@ -827,6 +827,36 @@ class OwnFileTests(Base):
         self.assertTrue(got.is_file() and (out_dir / "own_resume.docx").is_file())  # the edition has its own copies
         self.assertEqual([], [str(f) for f in left if f.exists()])  # and the engine's folder has none
 
+    def test_this_pcs_libreoffice_prints_it(self):
+        """The browser renderer's own LibreOffice: found where its installer put it, and never taken over by one that is open."""
+        import resume  # src/resume.py: the conversion
+        home = pathlib.Path(tempfile.mkdtemp())  # a person who keeps their programs in their own Applications folder
+        self.addCleanup(shutil.rmtree, home, True)
+        app = home / "Applications" / "LibreOffice.app" / "Contents" / "MacOS" / "soffice"
+        f = home / "내 이력서.docx"
+        f.write_bytes(b"PK\x03\x04 a fictional zip")
+        ran = []  # LibreOffice's command lines
+
+        def run(cmd, **kw):  # it writes the PDF beside the outputs, under the file's name
+            ran.append((cmd, kw))
+            (pathlib.Path(cmd[cmd.index("--outdir") + 1]) / (pathlib.Path(cmd[-1]).stem + ".pdf")).write_bytes(b"%PDF-1.4 fictional")
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(resume, "local", return_value=True), mock.patch.object(resume.shutil, "which", return_value=None), \
+                mock.patch.object(resume.pathlib.Path, "home", return_value=home), mock.patch.object(resume.subprocess, "run", side_effect=run), \
+                mock.patch.dict(os.environ, {"ProgramFiles": "", "ProgramFiles(x86)": ""}):
+            if resume.soffice_path() is None:  # none on this PC
+                with self.assertRaisesRegex(SystemExit, "Error: no LibreOffice"):  # the reason the page has words for
+                    resume.docx_to_pdf(f)
+                app.parent.mkdir(parents=True)
+                app.write_bytes(b"")
+                self.assertEqual(str(app), resume.soffice_path())
+            made = resume.docx_to_pdf(f)
+        staged = ROOT / resume.rel(str(f))
+        self.addCleanup(lambda: [x.unlink(missing_ok=True) for x in (made, staged)])
+        self.assertTrue(made.is_file())
+        self.assertTrue(any(a.startswith("-env:UserInstallation=file:") for a in ran[0][0]))  # a profile of its own
+        self.assertGreater(ran[0][1]["timeout"], 0)  # and never left hanging
+
     def test_own_files_and_sent_copies(self):
         import hashlib  # byte for byte
         a = self.make()  # the PC

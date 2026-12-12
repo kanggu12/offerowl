@@ -1094,6 +1094,7 @@ CATALOGS.ko = {
   "This Mac could not read that HEIC picture. Save it as JPEG or PNG, then add that.": "이 Mac에서 그 HEIC 사진을 읽지 못했습니다. JPEG나 PNG로 저장해서 다시 넣어 주세요.",
   "Use a picture, a PDF, or a Word, HWP or HWPX file.": "그림, PDF, Word, HWP, HWPX 파일을 넣어 주세요.",
   "That file has no text Offerowl can read. Paste its text instead.": "Offerowl이 읽을 수 있는 글자가 없는 파일입니다. 내용을 붙여 넣어 주세요.",
+  "A Word file of your own needs LibreOffice on this PC. Install it, or bring the file in as a PDF.": "직접 만든 Word 파일을 쓰려면 이 PC에 LibreOffice가 있어야 합니다. LibreOffice를 설치하거나 PDF로 넣어 주세요.",
   "Reading an HWP file needs LibreOffice on this PC. Save it as HWPX or PDF, or paste its text.": "HWP 파일을 읽으려면 이 PC에 LibreOffice가 있어야 합니다. HWPX나 PDF로 저장하거나 내용을 붙여 넣어 주세요.",
   "LibreOffice could not read that HWP file. Save it as HWPX or PDF, or paste its text.": "LibreOffice가 이 HWP 파일을 읽지 못했습니다. HWPX나 PDF로 저장하거나 내용을 붙여 넣어 주세요.",
   "Applications close": "지원 마감", "Applications close on {day}": "{day} 지원 마감", "Reply to the offer by {day}": "{day}까지 입사 여부 회신",

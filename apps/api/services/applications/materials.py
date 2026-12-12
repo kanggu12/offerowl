@@ -602,15 +602,9 @@ def resume_local() -> bool:
 
 
 def soffice_path() -> str | None:
-    """This PC's own LibreOffice: on PATH, else where its installer puts it on Windows and macOS (neither adds it to PATH)."""
-    found = shutil.which("soffice") or shutil.which("libreoffice")  # Linux packages, or a PATH the person set
-    if found:  # on PATH
-        return found
-    for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):  # Windows: both program folders
-        if base and (Path(base) / "LibreOffice" / "program" / "soffice.exe").is_file():  # its installer's place
-            return str(Path(base) / "LibreOffice" / "program" / "soffice.exe")
-    mac = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")  # macOS: the app as dragged into Applications
-    return str(mac) if mac.is_file() else None  # none here
+    """This PC's own LibreOffice, or None (src/resume.py knows the places)."""
+    import resume  # the engine: it prints a person's own Word file with the same LibreOffice
+    return resume.soffice_path()
 
 
 def convert(src: Path, dest: Path) -> str:
