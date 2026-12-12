@@ -704,6 +704,16 @@ class EngineFolder(Base):
 class Hosts(unittest.TestCase):
     """The panel listens on this PC only, outside a container."""
 
+    def test_a_start_asks_the_network_for_no_name(self):
+        import http.server  # a request's class
+        import socket  # where the question would go out
+        import ownport  # noqa: E402  src/ownport.py
+        asked = mock.Mock(side_effect=AssertionError("the network was asked"))  # on a Mac: the system's question about local networks, and 35 seconds
+        with mock.patch.object(socket, "getfqdn", asked), mock.patch.object(socket, "gethostbyaddr", asked):
+            srv = ownport.Server(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)  # bound, as the panel and the kit's view bind
+        self.addCleanup(srv.server_close)
+        self.assertEqual(("127.0.0.1", srv.server_address[1]), (srv.server_name, srv.server_port))  # what http.server keeps of the bind
+
     def test_a_host_other_than_this_pc_is_refused_outside_a_container(self):
         import ownport  # noqa: E402  src/ownport.py
         with mock.patch.object(ownport, "in_container", return_value=False):

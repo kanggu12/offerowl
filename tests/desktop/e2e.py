@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""The one-file app, end to end, on a PC with no Docker, no Node.js, no Python and no poppler: start the built file in a
+"""The desktop app, end to end, on a PC with no Docker, no Node.js, no Python and no poppler: start the built file in a
 clean environment with a temporary home, make the example person's resume, deck and cover letter through the panel's HTTP
 API the way the panel does, stop it, start it again, and keep the files.
 
   python3 tests/desktop/e2e.py --app dist/offerowl --out <folder>
   python3 tests/desktop/e2e.py --app dist/offerowl --out <folder> --poppler   # with poppler on the PATH too
+  python3 tests/desktop/e2e.py --app <folder>/Offerowl.app --out <folder>      # on macOS, the app as its zip unpacks
   python3 tests/desktop/e2e.py compare --run <folder> --repo <checkout with node_modules> # the container build of the same inputs
 
 What it checks, each printed as `ok`, `FAIL` or `note` (the last line is `e2e: N checks, M failed`):
@@ -185,13 +186,42 @@ def cover_stub():
 
 
 def pdf_pages(path: pathlib.Path) -> int:
+    if not shutil.which("pdfinfo"):  # a Mac has no poppler of its own: the library the app was built with counts them
+        import pypdfium2  # from apps/desktop/requirements-build.txt
+        doc = pypdfium2.PdfDocument(str(path))
+        try:
+            return len(doc)
+        finally:
+            doc.close()
     out = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True).stdout
     m = re.search(r"Pages:\s+(\d+)", out)
     return int(m.group(1)) if m else -1
 
 
+def program(path: pathlib.Path) -> pathlib.Path:
+    """The program itself: the file given, or the one a macOS bundle's description names."""
+    if path.suffix != ".app":  # Linux: the file is the program
+        return path
+    import plistlib  # the bundle's Info.plist
+    return path / "Contents" / "MacOS" / plistlib.loads((path / "Contents" / "Info.plist").read_bytes())["CFBundleExecutable"]
+
+
+def app_size(path: pathlib.Path) -> int:
+    """The bytes of the app: the one file's, or every file's of a macOS bundle, its links not counted twice."""
+    if path.is_file():
+        return path.stat().st_size
+    return sum(f.lstat().st_size for f in path.rglob("*") if f.is_file() and not f.is_symlink())
+
+
+def data_folder(home: pathlib.Path) -> pathlib.Path:
+    """The app's default data folder under a home folder, as docs/APP.md names it for each system."""
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "Offerowl"
+    return home / ".local" / "share" / "offerowl"
+
+
 def run(args) -> int:
-    exe = pathlib.Path(args.app).resolve()
+    exe = program(pathlib.Path(args.app).resolve())
     out = pathlib.Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="offerowl-e2e-"))  # the private world of the app: home, tools, temporary folder
@@ -201,10 +231,11 @@ def run(args) -> int:
     env = clean_env(home, tools, tmp)
     check("the PATH holds no docker, node or python", not any(shutil.which(n, path=str(tools)) for n in ("docker", "node", "python3", "python")), str(sorted(p.name for p in tools.iterdir())))
     check("poppler is on the PATH only when asked for", bool(shutil.which("pdftotext", path=str(tools))) == bool(args.poppler))
-    check("the app is one file", exe.is_file(), f"{exe.stat().st_size / 1e6:.1f} MB")
+    size = app_size(pathlib.Path(args.app).resolve())  # the one file, or every file of the bundle
+    check("the app is there, with its program", exe.is_file(), f"{size / 1e6:.1f} MB")
     port = free_port()
     app = App(exe, env, home, port, out / "app-stdout.log")
-    data = home / ".local" / "share" / "offerowl"  # the default data folder under the temporary home
+    data = data_folder(home)  # the default data folder under the temporary home
     stub = None
     try:
         first = app.start()
@@ -313,6 +344,7 @@ def run(args) -> int:
     try:
         second = app2.start()
         check("the second start answers /health", True, f"{second:.1f} s, the first took {first:.1f} s")
+        check("a start waits for nothing", second < 20, f"{second:.1f} s")  # a Mac's took 36 s each time, 35 of them asking the network for a name nobody used
         log2 = (data / "logs" / "app.log").read_text(encoding="utf-8")
         starts = [i for i in range(len(log2)) if log2.startswith("unpacking Node.js", i)]
         check("the second start did not unpack again", len(starts) == 1, f"{len(starts)} unpack lines in the log")
@@ -321,7 +353,7 @@ def run(args) -> int:
     runtime_size = sum(f.stat().st_size for f in (data / "runtime").rglob("*") if f.is_file()) if (data / "runtime").is_dir() else 0
     note(f"the data folder's runtime/ holds {runtime_size / 1e6:.1f} MB")
     (out / "e2e.json").write_text(json.dumps({"checks": [{"name": n, "ok": ok, "detail": d} for n, ok, d in RESULTS], "first_start_s": first,
-                                              "second_start_s": second, "runtime_mb": round(runtime_size / 1e6, 1), "app_mb": round(exe.stat().st_size / 1e6, 1)},
+                                              "second_start_s": second, "runtime_mb": round(runtime_size / 1e6, 1), "app_mb": round(size / 1e6, 1)},
                                              ensure_ascii=False, indent=1), encoding="utf-8")
     if not args.keep:
         shutil.rmtree(tmp, ignore_errors=True)

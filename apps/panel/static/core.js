@@ -230,6 +230,7 @@ async function saveNext(el, jid) {
 // panel's other windows keep theirs, and the server's choice stays the plain panel's. It lasts until an application is
 // chosen in this window (api above) or that one is gone
 function ownJob(st) {                                                               // a state with this window's own application in view
+  if (st && st.system) ON_MAC = st.system === "mac";                               // the computer Offerowl runs on: its words say "this Mac" there
   if (!st || !UI.ownJob) return st;                                                 // a plain window: the server's choice
   if (!(st.jobs || []).some((j) => j.id === UI.ownJob)) { UI.ownJob = null; return st; }   // removed meanwhile: the server's choice again (the note says it went)
   if (st.job !== UI.ownJob && S && S.job === UI.ownJob) st.english = S.english;    // a write's state is the server's view: its translation flag as the last poll gave it for this one
