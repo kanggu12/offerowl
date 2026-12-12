@@ -422,8 +422,8 @@ class Run:
         for f in files:  # each into the workspace's sources, as an upload would be
             try:
                 mids.extend(m["id"] for m in api.ws.add_materials(f.name, f.read_bytes()))  # its id; a zip gives one per file in it
-            except OSError as exc:  # unreadable after all
-                skipped.append({"path": str(f), "why": "unreadable"})
+            except (OSError, ValueError) as exc:  # unreadable after all, or not what its name says (a Word file with a password): the others are read
+                skipped.append({"path": str(f), "why": str(exc) if isinstance(exc, ValueError) else "unreadable"})
                 log.info("autopilot: %s unreadable: %s", f, exc)
         if not mids:  # nothing to read
             self.step("collect", "failed", "no_files")

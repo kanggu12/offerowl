@@ -183,6 +183,14 @@ class Doors(PanelCase):
         self.assertEqual("ko", self.srv.RequestHandlerClass.panel.tasks.profile_lang())  # its letters were counted as no Korean: the Korean edition was an English one's copy
         self.assertTrue(composed(json.dumps(self.get("/api/v1/profile"), ensure_ascii=False)))
 
+    def test_a_word_file_with_a_password_stops_no_run(self):
+        f = self.tmp / "잠긴 이력서.docx"
+        f.write_bytes(b"\xd0\xcf\x11\xe0 an encrypted Word file")  # not the zip its name says
+        run = autopilot.Run(self.srv.RequestHandlerClass.panel)
+        run.plan(False)
+        end = run.read_files([], [str(f)])  # it was the run's end, with a traceback in the log
+        self.assertEqual(("no_files", [{"path": str(f), "why": "not_that_kind"}]), (end["error"]["code"], end["skipped"]))
+
     def test_a_path_is_opened_as_the_disk_gave_it(self):
         with mock.patch.object(autopilot, "collect", return_value=([], [])) as walk:
             self.post("/api/v1/paths", {"paths": [mac("/서류/이력서.pdf")]})
