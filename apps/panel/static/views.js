@@ -122,7 +122,7 @@ function detailsSheet(d) {
     } }, t("Emphasize"));
     return h("div", { class: "field wide" }, h("span", { class: "rich-head" }, h("span", { text: t(label) }), mark), box, said, view);
   };
-  const closeOnEsc = (e) => { if (e.key !== "Escape" || !any) return;              // Esc is Done, as in a fact's edit form (with nothing to read yet the fields are the card)
+  const closeOnEsc = (e) => { if (e.key !== "Escape" || !any || imeKey(e)) return;   // Esc is Done, as in a fact's edit form (with nothing to read yet the fields are the card)
     e.stopPropagation(); closeDetails(); };                                         // each word is saved as it is typed: nothing waits
   return h("section", { class: "paper viewsheet", "aria-label": t("Your details"), onkeydown: closeOnEsc }, head,
     h("div", { class: "details-wrap" }, photoCell(),
@@ -188,7 +188,7 @@ function factsSheet(rows, c) {                                                  
 }
 function factForm(shown) {                                                         // a fact typed by the person: its own evidence, kept at once (shown: the kind the list is filtered to)
   const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];  // the kinds the profile knows
-  const form = h("form", { class: "add-fact", "aria-label": t("Add a fact"), onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); closeFactForm(); } },   // Esc closes it, as its key does (its words wait in the boxes, as they do then)
+  const form = h("form", { class: "add-fact", "aria-label": t("Add a fact"), onkeydown: (e) => { if (e.key === "Escape" && !imeKey(e)) { e.stopPropagation(); closeFactForm(); } },   // Esc closes it, as its key does (its words wait in the boxes, as they do then)
     onsubmit: (e) => { e.preventDefault(); const f = e.target.elements;
     if (!f.title.value.trim() && !f.statement.value.trim()) { toast(t("Write a title or what it says first."), null, "info"); f.title.focus(); return; }   // a fact needs words: said here, never a request refused
     act("/api/v1/facts/add", { kind: f.kind.value, title: f.title.value, org: f.org.value, period: f.period.value, statement: f.statement.value }, t("Added. Undo takes it back."))
@@ -247,7 +247,7 @@ function factRow(r) {                                                           
   // too, for a fact read from a file or typed (the profile files them by kind); an item imported from a profile file keeps
   // its place in that profile, so its kind is not offered
   const kinds = ["role", "project", "education", "skill", "certificate", "award", "paper", "patent", "other"];
-  const body = editing ? h("div", { class: "add-fact", onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); UI.factEdit = null; forget("f-"); render(); } } },   // Esc closes it, as Cancel
+  const body = editing ? h("div", { class: "add-fact", onkeydown: (e) => { if (e.key === "Escape" && !imeKey(e)) { e.stopPropagation(); UI.factEdit = null; forget("f-"); render(); } } },   // Esc closes it, as Cancel
     h("div", { class: "details" },
       r.origin !== "profile" ? h("label", { class: "field" }, h("span", { text: t("Kind") }), h("select", { "data-key": "f-kind" },
         kinds.map((k) => h("option", { value: k, selected: (v.kind || "other") === k || null, text: t(KIND[k]) })))) : null,
@@ -743,7 +743,14 @@ function boardOf(jid) {                                                         
 function speech(text) {                                                             // a scripted line with its speech marks drawn as the interview view draws them
   const thought = (part) => {                                                       // one thought: stress, the key phrase and breaths
     const out = [];                                                                 // nodes
-    part.split(/(\s\/\s|==[^=]+==|\*\*[^*]+\*\*|`[^`]+`|(?<=^|\s)\([^()A-Za-z]*[\uac00-\ud7a3][^()A-Za-z]*\))/).forEach((p) => {   // breath, key phrase, stress, code, a stage note (standing apart, no Latin: a gloss joined to its word is said, as kit.js reads it)
+    const marks = /\s\/\s|==[^=]+==|\*\*[^*]+\*\*|`[^`]+`|\([^()A-Za-z]*[\uac00-\ud7a3][^()A-Za-z]*\)/g, cut = [];   // breath, key phrase, stress, code, a stage note (no Latin)
+    let at = 0;                                                                     // how far the line is cut
+    for (let m; (m = marks.exec(part));) {
+      if (m[0][0] === "(" && m.index && !/\s/.test(part[m.index - 1])) { marks.lastIndex = m.index + 1; continue; }   // a gloss joined to its word is said, as kit.js reads it. Asked here: a pattern that looks behind stops the whole script in Safari before 16.4
+      cut.push(part.slice(at, m.index), m[0]); at = marks.lastIndex;                // the words before it, then the mark
+    }
+    cut.push(part.slice(at));                                                       // the words after the last one
+    cut.forEach((p) => {
       if (p === " / ") out.push(" ", h("span", { class: "br", "aria-hidden": "true", text: "/" }), " ");  // a short breath: a faint slash
       else if (/^==[^=]+==$/.test(p)) out.push(h("mark", { class: "hl" }, thought(p.slice(2, -2))));   // the key phrase: its stress and breaths drawn too, never its marks
       else if (/^\*\*[^*]+\*\*$/.test(p)) out.push(h("strong", { text: p.slice(2, -2) }));         // stress
@@ -1251,6 +1258,7 @@ function trackBoard(jobs) {                                                     
             if (UI.nextEdit === j.id) { UI.nextEdit = null; render(); }
           }, 0),
           onkeydown: (e) => {
+            if (imeKey(e)) return;                                                  // the syllable's own Enter or Escape, not the box's
             if (e.key === "Escape") { e.preventDefault(); if (e.target.value !== (UI.nextOrig ?? "")) { e.target.value = UI.nextOrig ?? ""; e.target.dispatchEvent(new Event("input")); } }   // Esc puts the words back, as the sentence editor's does
             if (e.key === "Enter" || e.key === "Escape") e.target.blur();
           } })

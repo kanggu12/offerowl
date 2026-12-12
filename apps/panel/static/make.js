@@ -548,7 +548,7 @@ async function seeExample() {                                                   
 }
 function field(key, placeholder, send, onPaste, tall, ai) {                         // a text box with its start key (ai: what it takes goes to the agent: the rainbow rim)
   const box = h("textarea", { "data-key": key, rows: tall ? 3 : 1, placeholder, "aria-label": placeholder,
-    onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (e.target.value.trim()) send(); } },   // Enter sends what is typed, Shift+Enter is a new line; an empty box sends nothing (its key says so by waiting)
+    onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !imeKey(e)) { e.preventDefault(); if (e.target.value.trim()) send(); } },   // Enter sends what is typed, Shift+Enter is a new line; an empty box sends nothing (its key says so by waiting)
     onpaste: (e) => { const text = (e.clipboardData || window.clipboardData).getData("text"); if (onPaste && onPaste(text)) e.preventDefault(); } });  // some pastes start at once
   box.value = UI.typed[key] || "";                                                  // the words survive a redraw
   const go = h("button", { class: "btn icon", type: "button", "aria-label": t("Start"), title: t("Start"), disabled: !box.value.trim() || null, onclick: send }, icon("send"));   // nothing typed: the key waits

@@ -142,7 +142,7 @@ function inline(s) {  // highlight, bold, italic, inline code on escaped text, w
   h = h.replace(/`([^`]+)`/g, "<code>$1</code>");  // inline code
   h = h.replace(/==(.+?)==/g, '<mark class="hl">$1</mark>');  // the phrase to say, in yellow
   h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");  // bold
-  h = h.replace(/(^|[\s(“"'])\*(?!\s)(.+?)(?<!\s)\*(?=$|[\s).,!?;:”"'])/g, "$1<i>$2</i>");  // italic
+  h = h.replace(/(^|[\s(“"'])\*(?!\s)(.*?\S)\*(?=$|[\s).,!?;:”"'])/g, "$1<i>$2</i>");  // italic
   return h;
 }
 function joinLines(lines) {  // source lines are wrapped for the editor: run them on, except a quoted line, which keeps its own line
@@ -274,7 +274,7 @@ function scriptHtml(html) {  // script lines: ' // ' ends a thought (a new line)
   const whole = (t) => ["b", "i", "mark", "code", "span"].every((k) => (t.match(new RegExp(`<${k}[ >]`, "g")) || []).length === (t.match(new RegExp(`</${k}>`, "g")) || []).length);  // no tag left open
   let parts = /\s\/\/\s/.test(html) ? html.split(/\s+\/\/\s+/) : [html];  // the writer's own breaks between thoughts
   if (parts.length === 1 && html.replace(/<[^>]+>/g, "").length >= 80) {  // a long line without them: one sentence a line, as a script reads
-    const said = html.split(/(?<=[.?!](?:<\/[a-z]+>)*)\s+(?=\S)/);
+    const said = html.replace(/([.?!](?:<\/[a-z]+>)*)\s+(?=\S)/g, "$1\u0000").split("\u0000");  // cut after a sentence's end (a pattern that looks behind stops the whole script in Safari before 16.4)
     if (said.length > 1 && said.every(whole)) parts = said;  // never inside a highlight or a stressed run
   }
   if (parts.length === 1 && !/\s\/\s/.test(html)) return dir(html);  // a short line without marks stays prose
@@ -338,7 +338,7 @@ function menuLabel(name) {  // "D. Behavioral, career, HR" -> "D" + short name
   if (phWatch) phWatch.observe(qIn);                                               // fitted at its first layout and each change after
   const homeKey = h("button", { class: "btn kit-home", type: "button", title: fmt("home_title") }, icon("grid"), fmt("home"));   // back to the contents
   const langSeg = h("div", { class: "seg kit-lang", role: "group", "aria-label": fmt("lang_group") },
-    [["both", fmt("lang_both"), "Alt+1"], ["ko", "KO", "Alt+2"], ["en", "EN", "Alt+3"]].map(([v, w, key]) =>
+    [["both", fmt("lang_both"), keyName("Alt", "1")], ["ko", "KO", keyName("Alt", "2")], ["en", "EN", keyName("Alt", "3")]].map(([v, w, key]) =>
       h("button", { type: "button", "data-lang": v, "aria-pressed": "false", title: key, text: w })));
   const prefsKey = h("button", { class: "btn icon kit-prefs-key", type: "button", "aria-expanded": "false", title: fmt("prefs"), "aria-label": fmt("prefs") }, icon("sliders"));
   const prefsRow = h("div", { class: "kit-prefs", hidden: true },                    // the one type size and the column width, in a row under the keys (nothing floats over the scripts)
@@ -355,7 +355,7 @@ function menuLabel(name) {  // "D. Behavioral, career, HR" -> "D" + short name
   const elRank = h("nav", { class: "kit-rank", "aria-label": fmt("rank_aria") });   // the answers on the board, in reading order
   const elCards = h("section", { class: "kit-cards", "aria-live": "polite" });      // the contents, or the answers
   const elMain = h("div", { class: "kit-main" }, elRank, elCards);
-  const root = h("section", { class: "kit", "aria-label": t("Search the scripts") },
+  const root = h("section", { class: "kit", "data-key": "kit-" + host.job, tabindex: "-1", "aria-label": t("Search the scripts") },   // a click on its words, or in Safari on its keys (which take no focus there), leaves the keyboard in the view and not on the page around it: typing still goes to the box
     h("div", { class: "kit-bar" }, homeKey,
       h("label", { class: "field lib-q kit-search" }, icon("search"), qIn),
       langSeg,
@@ -700,10 +700,11 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
       const label = g.role === "terms" ? fmt("toc_terms") : isRow(g) ? (says ? short : fmt("toc_deep", { name: short })) : isRef(g) ? refName(g) : short;
       return `<button type="button" data-g="${esc(g.name)}" data-c="${cat(k)}"><span class="kit-id">${esc(k)}</span><span>${esc(fmt("toc_count", { name: label, n: g.items.length }))}</span></button>`;
     };
-    el.innerHTML = `<div class="kit-toc">${tocBoxes(folded).map((b) => `<div class="kit-tg${(b.items || b.rows).length <= 12 ? " keep" : ""}"${b.items ? ` data-c="${cat(ITEMS[b.items[0]].id)}"` : ""}><h3>${esc(b.name)}</h3>` +
+    const short = (b) => ((b.items || b.rows).length <= 12 ? " keep" : "");          // a section that stays whole in its column
+    el.innerHTML = `<div class="kit-toc">${tocBoxes(folded).map((b) => `<div class="kit-place${short(b)}"><div class="kit-tg${short(b)}"${b.items ? ` data-c="${cat(ITEMS[b.items[0]].id)}"` : ""}><h3>${esc(b.name)}</h3>` +
         (b.rows ? b.rows.map(row).join("")
           : b.items.map((i) => { const it = ITEMS[i]; return `<button type="button" data-id="${esc(it.id)}" data-src="${esc(it.src)}" data-c="${cat(it.id)}"><span class="kit-id">${esc(it.id)}</span><span>${esc(title(it, b.name))}</span></button>`; }).join("")) +
-        `</div>`).join("")}</div>`;
+        `</div></div>`).join("")}</div>`;                                           // the section, and the place it stands in
   }
   function headContinued(el) {                                                      // a section that runs on into the next column says its name again at that column's top (B11 started a column with no B above it)
     const toc = el.querySelector(".kit-toc"); if (!toc) return;
@@ -900,6 +901,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
       if (v) { setLang(v); e.preventDefault(); e.stopPropagation(); } return;           // the view's own keys: the panel's Alt+1 and on (its views) do not also run
     }
     const inBox = document.activeElement === qIn;
+    if (inBox && imeKey(e)) return;                                                 // a syllable being put together in the box: its Enter, arrows and Escape are the input method's
     if (e.key === "Enter" && inBox && current) {                                    // Enter: search now (after pasting a question)
       clearTimeout(tKey); clearTimeout(tDense); if (engine === "on") fetchDense(current); else show(); e.preventDefault(); return;
     }
@@ -911,7 +913,7 @@ function rank(q) {  // fused ranking for a query: {list: [{i, score, kn, dn, sim
       e.preventDefault(); e.stopPropagation(); return;
     }
     if (e.key === "/" && !inBox) { qIn.focus({ preventScroll: true }); qIn.select(); e.preventDefault(); return; }
-    const typed = e.key.length === 1 || e.key === "Process" || e.isComposing || e.keyCode === 229;   // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
+    const typed = e.key.length === 1 || e.key === "Process" || imeKey(e);   // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
     if (!inBox && typed && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.target.closest("input, textarea, select")) { qIn.focus({ preventScroll: true }); qIn.select(); }   // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
   });
   let lastW = 0, lastH = 0, tSize = 0;                                              // the room last fitted, and the wait before fitting again
