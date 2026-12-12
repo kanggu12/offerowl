@@ -15,8 +15,10 @@ file, 500 for a bug (logged, never shown).
 from __future__ import annotations
 
 import logging  # bugs go to the log
+import os  # the desktop app's process id, in the health answer
 import re  # the schemas' path
 
+from .app import app_version  # the release that answers
 from .core.routing import JSON, NotFound, matches, text_field  # the answers' shapes, how a route's matcher is read, a request's text
 from .core.workspace import HISTORY_MAX  # the undo steps a workspace keeps: the most one request can take back
 from .services import agent, applications, documents, insights, interview, library, profile  # the services, each with its table
@@ -28,8 +30,11 @@ log = logging.getLogger("offerowl.api")  # the API's log
 
 
 def get_health(a, q, m):
-    """GET /api/v1/health (also /health): liveness; "app" tells Offerowl from another server on the port."""
-    return 200, {"ok": True, "app": "offerowl", "api": 1}, JSON  # the desktop app's check reads it
+    """GET /api/v1/health (also /health): liveness; "app" tells Offerowl from another server on the port, "version" which
+    release answers, and "app_pid" the desktop app that started this server, when one did: a newer app stops that one first."""
+    parent = os.environ.get("OFFEROWL_APP_PARENT", "")  # set by the desktop app alone
+    return 200, {"ok": True, "app": "offerowl", "api": 1, "version": app_version(),  # the desktop app's check reads it
+                 **({"app_pid": int(parent)} if parent.isdigit() else {})}, JSON
 
 
 def get_state(a, q, m):
