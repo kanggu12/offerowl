@@ -375,6 +375,23 @@ class Keys:
         finally:
             p.close()
 
+    def test_3c_a_list_s_longest_words_never_widen_the_page(self):
+        # the browser's own list waits unseen behind each of the panel's; in Safari its words reached out of it when they
+        # changed with the language, and a phone's page slid sideways by as much
+        p = self.page
+        self.view("make")
+        p.set_viewport_size({"width": 390, "height": 844})
+        try:
+            wide = p.evaluate("""async () => {
+                const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const list = h("select", { class: "input" }, h("option", { value: "a", text: "a" })), at = h("div", { style: "padding-left:120px" }, list);
+                $("canvas").prepend(at); window.comboDress(at); await drawn();
+                list.options[0].textContent = "Haneul Lee, a new graduate in marketing: two internships and a capstone"; await drawn();   // its words in the other language
+                const w = document.documentElement.scrollWidth; at.remove(); return w; }""")
+            self.assertEqual(390, wide)
+        finally:
+            p.set_viewport_size({"width": 1440, "height": 900})
+
     def test_9_no_page_errors(self):
         self.assertEqual([], self.errors)
 
