@@ -1285,7 +1285,7 @@ class DesktopDataFolderTests(unittest.TestCase):
             (home / ".local" / "bin").mkdir(parents=True)  # where an agent's installer writes
             (home / "tools").mkdir()  # a folder only the person's shell knows
             shell = home / "shell"  # a stand-in for the login shell, chatty as real ones are
-            shell.write_text(f'#!/bin/sh\necho "welcome back"\nexport PATH="{home}/tools:$PATH"\nshift\nexec /bin/sh -c "$@"\n', encoding="utf-8")  # it adds a folder
+            shell.write_text(f'#!/bin/sh\necho "welcome back"\nexport PATH="{home}/tools:{home}/gone:$PATH"\nshift\nexec /bin/sh -c "$@"\n', encoding="utf-8")  # it adds a folder
             shell.chmod(0o755)  # a program
             env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "SHELL": str(shell)}  # what Finder hands over
             with mock.patch.object(app.sys, "stdin", None):  # no terminal, as from Finder
@@ -1293,7 +1293,15 @@ class DesktopDataFolderTests(unittest.TestCase):
             self.assertEqual(["/usr/bin", "/bin"], path[:2])  # what this start was given stays first
             self.assertIn(str(home / "tools"), path)  # the login shell's folder, past its greeting
             self.assertIn(str(home / ".local" / "bin"), path)  # the installer's folder
-            self.assertNotIn(str(home / ".bun" / "bin"), path)  # a folder that is not there is not added
+            self.assertNotIn(str(home / "gone"), path)  # a folder the shell names and that is not there is not added
+            claude = home / ".claude" / "local" / "claude"  # Claude Code installed while Offerowl runs, its folder made by its installer
+            self.assertIsNone(shutil.which("claude", path=os.pathsep.join(path)))
+            claude.parent.mkdir(parents=True)
+            claude.write_text("#!/bin/sh\n", encoding="utf-8")
+            claude.chmod(0o755)
+            self.assertEqual(str(claude), shutil.which("claude", path=os.pathsep.join(path)))  # the card's next look finds it, with no new start
+            with mock.patch.object(app.sys, "platform", "darwin"), mock.patch.object(app, "login_path", return_value=""):  # a Mac Homebrew comes to later
+                self.assertIn("/opt/homebrew/bin", app.widen_path({"HOME": str(home), "PATH": "/usr/bin:/bin"}).split(os.pathsep))
             quiet = {"HOME": str(home), "PATH": "/usr/bin", "SHELL": str(home / "no-such-shell")}  # a shell that cannot start
             with mock.patch.object(app.sys, "stdin", None):  # no terminal, as from Finder
                 self.assertIn(str(home / ".local" / "bin"), app.widen_path(quiet).split(os.pathsep))  # the usual folders still count

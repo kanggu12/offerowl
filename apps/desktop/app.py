@@ -700,17 +700,20 @@ def login_path(env: dict | None = None) -> str:
 
 
 def widen_path(env: dict | None = None) -> str:
-    """Add to PATH the folders of the login shell and the usual folders of an agent's installer that exist, after what PATH
-    already holds. Windows keeps the person's PATH for a double-click, so it is left alone. Returns the new PATH."""
+    """Add to PATH the folders of the login shell that exist and the usual folders of an agent's installer, after what PATH
+    already holds. The usual ones are added before they exist too: a new PC has none of them, and for the person who installs
+    Claude Code because the panel asks for it the card said Not found until the next start. Windows keeps the person's PATH
+    for a double-click, so it is left alone. Returns the new PATH."""
     env = os.environ if env is None else env  # tests pass their own
     if sys.platform == "win32":  # a double-click there has the whole PATH
         return env.get("PATH", "")  # as it is
     home = Path(env.get("HOME") or Path.home())  # the person's folder
     have = [p for p in env.get("PATH", "").split(os.pathsep) if p]  # what this start was given, first
     started_in_a_terminal = bool(sys.stdin and sys.stdin.isatty())  # then PATH is the shell's already
-    more = ([] if started_in_a_terminal else login_path(env).split(os.pathsep)) + [str(home / f) for f in AGENT_FOLDERS] + ["/opt/homebrew/bin", "/usr/local/bin"]  # the shell's, then the usual ones
-    for p in more:  # in that order
-        if p and p not in have and os.path.isdir(p):  # new, and there
+    shells = [p for p in ([] if started_in_a_terminal else login_path(env).split(os.pathsep)) if p and os.path.isdir(p)]  # an old line of a start-up file may name a folder long gone
+    usual = [str(home / f) for f in AGENT_FOLDERS] + (["/opt/homebrew/bin"] if sys.platform == "darwin" else []) + ["/usr/local/bin"]  # Homebrew's on Apple silicon, then the one both systems have
+    for p in shells + usual:  # in that order
+        if p not in have:  # new
             have.append(p)  # after what was there, so a program this start chose stays first
     env["PATH"] = os.pathsep.join(have)  # the agents' cards and the engine look here
     return env["PATH"]  # for the tests and the log
