@@ -633,7 +633,8 @@ def convert(src: Path, dest: Path) -> str:
             cmd, limit = ["bash", "-c", script, "_", str(work), str(staged), (work / "lo").as_uri()], CONVERT_S + 30
         else:  # this PC's LibreOffice, without the container's font step
             cmd, limit = [soffice, f"-env:UserInstallation={(work / 'lo').as_uri()}", "--headless", "--convert-to", "pdf", "--outdir", str(work), str(staged)], CONVERT_S
-        code, out = run(cmd, limit)  # bounded in time
+        here = not inside and not container  # this PC's own LibreOffice, which on a Mac is told where the fonts are
+        code, out = run(cmd, limit, *([resume.office_env(work / "lo")] if here else []))  # bounded in time
         made = work / "in.pdf"  # LibreOffice names it after the file
         if code != 0 or not made.is_file() or made.stat().st_size == 0:  # it did not print
             log.warning("material conversion failed (%s): %s", code, out[-2000:])  # the tool's words, for the log only
@@ -667,11 +668,11 @@ def sweep_stale() -> None:
                 log.info("removed a conversion's folder left behind: %s", kid.name)  # the folder's random name, never the file's
 
 
-def run(cmd: list[str], timeout: float) -> tuple[int | None, str]:
+def run(cmd: list[str], timeout: float, env: dict | None = None) -> tuple[int | None, str]:
     """(exit code, output) of a converter, in a process group of its own so that one that hangs is stopped whole. None for
     the code when it ran out of time."""
     p = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,  # one stream for the log
-                         start_new_session=True)  # its own group: LibreOffice starts a child of its own
+                         env=env, start_new_session=True)  # its own group: LibreOffice starts a child of its own
     try:
         out, _ = p.communicate(timeout=timeout)  # waits, with a limit
     except subprocess.TimeoutExpired:  # hung on a file

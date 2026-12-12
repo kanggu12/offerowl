@@ -443,6 +443,33 @@ def soffice_path() -> str | None:
     return None  # none here
 
 
+# Where a Mac keeps its fonts: the system's, the ones added for everyone and for the person, the ones macOS fetched when a
+# document asked for them, and those Microsoft's programs carry inside (a Word file made on Windows names 맑은 고딕)
+MAC_FONTS = ("/System/Library/Fonts", "/Library/Fonts", "~/Library/Fonts", "/System/Library/AssetsV2/com_apple_MobileAsset_Font7",
+             "/System/Library/AssetsV2/com_apple_MobileAsset_Font8", "/Applications/Microsoft Word.app/Contents/Resources/DFonts",
+             "/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts")
+
+
+def office_env(work: pathlib.Path) -> dict | None:
+    """The environment this PC's LibreOffice runs in without a window; None for this process's own. On a Mac, LibreOffice 26.8
+    looks for fonts through a fontconfig of its own there, which knows none of the Mac's folders: every Korean letter of a
+    Word file was left out of its PDF, and nothing said so. The folders are named to it here, in a file beside its profile.
+    An older LibreOffice asks macOS itself and never reads the file."""
+    if sys.platform != "darwin":
+        return None
+    from xml.sax.saxutils import escape  # a home folder's name may hold an ampersand
+    dirs = [ROOT / "fonts", *(pathlib.Path(d).expanduser() for d in MAC_FONTS)]  # Pretendard first: a Word file Offerowl made names it
+    cache = pathlib.Path(tempfile.gettempdir()) / "offerowl-fontcache"  # kept between conversions: reading a Mac's fonts takes a while
+    conf = work / "fonts.conf"
+    work.mkdir(parents=True, exist_ok=True)
+    conf.write_text('<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n'
+                    + "".join(f"  <dir>{escape(str(d))}</dir>\n" for d in dirs if d.is_dir())
+                    + f"  <cachedir>{escape(str(cache))}</cachedir>\n"
+                    + "".join(f"  <alias><family>{f}</family><prefer><family>{to}</family></prefer></alias>\n" for f, to in
+                              (("sans-serif", "Apple SD Gothic Neo"), ("serif", "AppleMyungjo"))) + "</fontconfig>\n", encoding="utf-8")
+    return {**os.environ, "FONTCONFIG_FILE": str(conf)}
+
+
 OWN_DOCX_S = 180  # seconds LibreOffice may take for a person's Word file before it is stopped
 
 
@@ -459,7 +486,7 @@ def docx_to_pdf(docx: pathlib.Path) -> pathlib.Path:
         with tempfile.TemporaryDirectory(prefix="offerowl-lo-", ignore_cleanup_errors=True) as lo:  # a profile of its own: one that is open on the desktop takes the file over and nothing is written
             try:
                 r = subprocess.run([soffice, f"-env:UserInstallation={pathlib.Path(lo).as_uri()}", "--headless", "--convert-to", PDF_EXPORT, "--outdir", str(ROOT / "output"), str(ROOT / src)],
-                                   cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=OWN_DOCX_S)
+                                   cwd=ROOT, env=office_env(pathlib.Path(lo)), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=OWN_DOCX_S)
             except subprocess.TimeoutExpired as exc:  # hung on the file: the build ends, and says so
                 raise SystemExit(t("build_failed") + "\nError: Timeout, LibreOffice") from exc
     else:

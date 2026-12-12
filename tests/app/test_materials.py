@@ -501,7 +501,7 @@ class ConverterCommand(unittest.TestCase):
         """(the command started, the answer) for a deck, with the renderer and the tools found stood in for."""
         import resume  # src/resume.py: the switches stood in for
         seen = []  # the commands started
-        def fake_run(cmd, timeout):  # LibreOffice's stand-in: it writes the PDF where it was asked to
+        def fake_run(cmd, timeout, env=None):  # LibreOffice's stand-in: it writes the PDF where it was asked to
             seen.append((cmd, timeout))
             out = pathlib.Path(cmd[cmd.index("--outdir") + 1]) if "--outdir" in cmd else None  # this PC's soffice
             if out is None:  # the script: the folder is its first argument

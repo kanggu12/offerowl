@@ -872,6 +872,26 @@ class OwnFileTests(Base):
         self.assertTrue(made.is_file())
         self.assertTrue(any(a.startswith("-env:UserInstallation=file:") for a in ran[0][0]))  # a profile of its own
         self.assertGreater(ran[0][1]["timeout"], 0)  # and never left hanging
+        self.assertIn("env", ran[0][1])  # with a Mac's fonts named to it (the next test)
+
+    def test_a_macs_libreoffice_is_told_where_the_fonts_are(self):
+        """LibreOffice 26.8 on a Mac, with no window, finds no font of the system's: a Korean Word file printed with its letters left out."""
+        import resume  # src/resume.py: the environment it runs in
+        import xml.etree.ElementTree as ET  # the file it reads
+        with tempfile.TemporaryDirectory() as tmp:
+            home = pathlib.Path(tmp) / "R&D"  # a home folder with a letter XML would read as its own
+            (home / "Library" / "Fonts").mkdir(parents=True)
+            with mock.patch.object(resume.sys, "platform", "darwin"), mock.patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}):
+                env = resume.office_env(home / "lo")
+            conf = pathlib.Path(env["FONTCONFIG_FILE"])
+            said = ET.fromstring(conf.read_text(encoding="utf-8").split("?>", 1)[1].split(">", 1)[1])  # past the declaration and the document type
+            dirs = [d.text for d in said.findall("dir")]
+            self.assertIn(str(home / "Library" / "Fonts"), dirs)  # the person's own
+            self.assertEqual(str(ROOT / "fonts"), dirs[0])  # Pretendard, which a Word file Offerowl made names
+            self.assertEqual([], [d for d in dirs if not pathlib.Path(d).is_dir()])  # none that is not there
+            self.assertTrue(said.findtext("cachedir"))
+        with mock.patch.object(resume.sys, "platform", "linux"):
+            self.assertIsNone(resume.office_env(pathlib.Path("unused")))  # nothing changes elsewhere
 
     def test_own_files_and_sent_copies(self):
         import hashlib  # byte for byte
