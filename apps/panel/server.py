@@ -32,6 +32,9 @@ if __package__ in (None, ""):  # started as a file (python3 apps/panel/server.py
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the repository root, which holds apps/
     __package__ = "apps.panel"  # noqa: A001  the package this file belongs to
     __import__("apps.panel")  # the package itself, so its modules can be found
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))  # the engine's modules, for the next line
+import oldpython  # noqa: E402  a Mac's own python3 is 3.9
+oldpython.check()  # before the modules an old Python cannot read
 
 from apps.api.app import Api, data_dir  # noqa: E402  the API object and the data folder rule
 from apps.api.services.profile import FACT_FILES  # noqa: E402,F401  apps/panel/review.py reads it from here

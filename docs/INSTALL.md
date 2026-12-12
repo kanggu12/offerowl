@@ -90,7 +90,8 @@ code-signed yet, so the system asks once:
 was built:
 
 ```bash
-sha256sum -c --ignore-missing offerowl-0.17.0-sha256sums.txt
+sha256sum -c --ignore-missing offerowl-0.17.0-sha256sums.txt         # Linux
+shasum -a 256 -c --ignore-missing offerowl-0.17.0-sha256sums.txt     # macOS
 gh attestation verify offerowl-0.17.0-linux-x64.tar.gz --repo kanggu12/offerowl
 ```
 
@@ -269,7 +270,8 @@ stays.
 
 ## 4. From the source
 
-The repository runs as it is, with Python 3.10 or newer and nothing to install first:
+The repository runs as it is, with Python 3.10 or newer (a Mac's own `python3` is 3.9: install one from
+[python.org](https://www.python.org/downloads/) or Homebrew) and nothing to install first:
 
 ```bash
 git clone --branch v0.17.0 https://github.com/kanggu12/offerowl && cd offerowl

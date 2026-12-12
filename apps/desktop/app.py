@@ -1190,4 +1190,8 @@ def roles(argv: list[str]) -> int:  # one process plays one of these
 
 
 if __name__ == "__main__":  # run as a script from a checkout
+    if not FROZEN:  # the built app carries its own Python
+        sys.path.insert(0, str(ROOT / "src"))
+        import oldpython  # src/oldpython.py: a Mac's own python3 is 3.9
+        oldpython.check()  # said in words, in the terminal it was started from
     raise SystemExit(main())  # the return value becomes the process exit code
