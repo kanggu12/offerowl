@@ -459,7 +459,7 @@ async function questionsFromFile(jid, f) {                                      
   try {
     const r = await postFile(`/api/v1/jobs/questions/file?job=${enc(jid)}`, f);
     const j = await r.json().catch(() => ({}));                                     // its answer
-    if (r.ok) questionsSaid(j); else toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad");   // counted as a paste is (views.js)
+    if (r.ok) questionsSaid(j); else toast(/^heic/.test(j.what || "") ? errorText({ message: j.what }) : t("No question was found in it. Paste the form's questions as they appear."), null, "bad");   // counted as a paste is (views.js)
   } catch (_) { toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad"); }
   refresh();                                                                        // the card shows them
 }
@@ -467,8 +467,8 @@ $("photopick").addEventListener("change", async (e) => {                        
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one picture
   try {
     const r = await postFile("/api/v1/photo", f);
-    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : t("Use a JPEG or PNG photo."), null, "bad"); return; }   // refused
-    const j = await r.json().catch(() => ({}));                                    // the old photo's place in the Trash, if there was one
+    const j = await r.json().catch(() => ({}));                                    // the old photo's place in the Trash, if there was one, or why not
+    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : /^heic/.test(j.what || "") ? errorText({ message: j.what }) : t("Use a JPEG or PNG photo."), null, "bad"); return; }   // refused
     if (j.replaced) {                                                               // changed: the one before waits in the Trash, and Undo puts it back
       UI.trashUndo = { id: j.replaced, step: S.undo_id || null, what: t("Your photo"), done: t("Photo put back.") };
       toast(t("The photo was changed. The old one is in the Trash."), { words: t("Undo"), run: () => { UI.trashUndo = null; return act("/api/v1/removed/restore", { id: j.replaced }, t("Photo put back.")); } }, "done");
@@ -481,9 +481,10 @@ $("stylepick").addEventListener("change", async (e) => {                        
   let pack = null;                                                                  // its rules
   try { pack = JSON.parse(await f.text()); } catch (_) { /* not JSON */ }
   if (!pack || typeof pack !== "object" || Array.isArray(pack)) { toast(t("That file is not a rules file."), null, "bad"); return; }
-  const name = f.name.replace(/\.json$/i, "");                                       // the name it is kept under, as the server makes it
+  const name = f.name.normalize("NFC").replace(/\.json$/i, "");                      // the name it is kept under, as the server makes it: a Mac names files with each Korean syllable as its letters
   const kept = name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 60).replace(/^[-.]+|[-.]+$/g, "") || "mine";   // a safe file name, "mine" when nothing is left
-  if ((S.styles || []).includes(kept === "default" ? "mine" : kept) && !await askFirst({ title: t("Replace the rules {name}?", { name: kept === "default" ? "mine" : kept }), text: t("The rules kept under that name are replaced by this file. Undo brings them back."), ok: t("Replace") })) return;   // a pack of that name is there: asked first
+  const there = (S.styles || []).find((s) => s.toLowerCase() === (kept === "default" ? "mine" : kept).toLowerCase());   // one kept already, in any case: a Mac's disk and Windows' hold them as one file
+  if (there && !await askFirst({ title: t("Replace the rules {name}?", { name: there }), text: t("The rules kept under that name are replaced by this file. Undo brings them back."), ok: t("Replace") })) return;   // a pack of that name is there: asked first
   const r = await act("/api/v1/style", { name, pack });                            // checked and kept, then in use
   if (r) toast(t("The rules {name} are in use.", { name: r.style }), null, "done");
 });

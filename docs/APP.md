@@ -183,7 +183,7 @@ scaled down to the width (a pinch enlarges them).
   language), phone, location, links (one a line), the headline and the introduction, and what you want from an offer (the
   salary's range, currency and basis, when you can start, the notice period, work authorization, places and way of
   working), saved as you type (one
-  undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, kept as
+  undo step per field and pause), and the resume's photo in a 3:4 cell (a JPEG or a PNG by its bytes, or on a Mac an iPhone's HEIC, which goes on as a JPEG; kept as
   `profile/photo.*`, a PNG's transparency kept, so the theme's header colour shows behind a cut-out photo; "On the resume" takes it off without removing it, and "Remove" puts it in the Trash, its note holding
   Undo). They stay on this PC.
 - **Your files**: drop them or choose them, or try the example person. Each file shows its reading state and how many
@@ -442,7 +442,7 @@ every dated step.
 - The kit's printable pages (the talk, the deck and the cue cards at `/kit/<job>/...`) answer a page of the panel's own while
   there is nothing on them yet (no talk made, no script), with the key back to the Interview tab.
 - **Your materials** (`apps/api/services/applications/materials.py`), under the scripts: files prepared for the job with other tools, kept byte for
-  byte with their SHA-256: PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG and JPG, 50 MB each at most; any other kind is
+  byte with their SHA-256: PDF, PowerPoint, Word, Markdown, HTML, text, Python, PNG and JPG (a HEIC picture on a Mac is kept as a JPEG), 50 MB each at most; any other kind is
   refused with `material_kind`, and a file whose bytes are not the kind its name says (a PDF that is no PDF) with `not_that_kind`.
   Drop them on the part (a folder is walked) or choose them. A name loses the characters a disk
   refuses, and a name already there gets a number. A row (name, kind, size, the day it came) opens on its preview: the page
@@ -726,6 +726,14 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   while the icon's loop runs.
 - `test_tls.py`: an https address reached with the system's certificates where Python finds none, against a server with a
   made-up certificate on this PC.
+- `test_intake.py`: what a Mac hands over, at every door it comes in by (`src/intake.py`): names and words with each Korean
+  syllable as its letters, a posting pasted or sent as a file that still names its application and its closing day, a zip the
+  Finder made, a workspace brought over from a Mac's disk, and a path opened as the disk gave it; folders a Mac shows as one
+  document (a Pages file, a photo library) never walked, a folder the system keeps shut and a file in iCloud alone said; a
+  screenshot and a scan read by the Mac's own recognition (`apps/api/macocr.js`, run by Node with the Mac's parts stood in for); an
+  iPhone's HEIC at every door that takes a picture, upright, and the words it is refused with away from a Mac; a
+  photo a phone stored on its side, staged upright for Word and LibreOffice; a
+  backup Safari unpacked by itself and the Finder zipped again, restored.
 - `test_mcp.py`: the MCP server of `offerowl mcp` against a real panel on the fictional example: the protocol over stdio through
   the launcher, every reading tool, tailoring, the kit and its search, board moves and reminders, the procedure, the depth
   review's tools and a rule kept, read-only mode, the address check, and the error a missing panel gives ([MCP.md](MCP.md)).

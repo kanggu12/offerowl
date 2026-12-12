@@ -10,7 +10,7 @@ maker's server cannot work there, and this page says which parts those are.
 | Panel, canvas, deck, plain resume, typesetting, every check, tracker, backup | Works, with nothing else to set up |
 | Reading your files, writing the resume, letter and scripts, drawing figures | Works with [a model server inside the network](#a-model-inside-the-network). With none, you fill in the facts yourself, and an Offerowl profile file is still read |
 | Search and practice in the interview kit | Works. A spoken answer needs faster-whisper and its model folder on that PC; without them you type the answer |
-| OCR for scanned files and screenshots | In the container, and on Windows with its own OCR. On macOS and Linux it needs Tesseract installed |
+| OCR for scanned files and screenshots | In the container, and on Windows and macOS with the system's own OCR. On Linux it needs Tesseract installed |
 | **Claude Code and Codex** | **Not possible.** They answer from their makers' servers. Use a model server, or no AI |
 | **A posting's link** | **Not possible.** Paste the posting's text instead |
 | **Building the image, `npm ci`, downloading a release** | **Not possible on the closed side.** Do them on a connected PC and carry the result |

@@ -411,7 +411,8 @@ function errorInfo(code, ctx = {}) {                                            
 }
 // A failed build's reason in the person's words, for the causes a PC is known to give; the engine's own line stays on the
 // band's hover (the band read "서류를 만들지 못했습니다. Cannot find module 'docx'", English after the Korean sentence)
-const BUILD_CAUSES = [[/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
+const BUILD_CAUSES = [[/no LibreOffice/, "A Word file of your own needs LibreOffice on this PC. Install it, or bring the file in as a PDF."],
+  [/Cannot find module|MODULE_NOT_FOUND/i, "A part of the typesetting tools is missing on this PC."],
   [/Failed to launch|browser process|Target closed|Protocol error|Navigation failed/i, "The browser that typesets the PDFs stopped."],
   [/timed? ?out|Timeout|ETIMEDOUT/i, "Typesetting took too long and was stopped."],
   [/heap out of memory|ENOMEM|Allocation failed/i, "This PC ran out of memory while typesetting."],
@@ -431,9 +432,9 @@ function refusedWords(why) {                                                    
 }
 function shutWords(code) {                                                          // a folder this PC's system did not let Offerowl use: which, and where to allow it
   const read = code === "paths_refused";                                            // what the person pointed at, else the Desktop
-  if (MAC) return read ? t("macOS did not let Offerowl read what is there. Allow it in System Settings, Privacy & Security, Files & Folders, then try again.")
+  if (MAC) return read ? t("macOS did not let Offerowl read what is there. Allow it in System Settings, Privacy & Security, Files & Folders, or drop the files here.")
     : t("macOS did not let Offerowl use the Desktop, so nothing was saved there. Allow it in System Settings, Privacy & Security, Files & Folders, then try again.");
-  return read ? t("This PC did not let Offerowl read what is there. Allow reading it, then try again.")
+  return read ? t("This PC did not let Offerowl read what is there. Allow reading it, or drop the files here.")
     : t("This PC did not let Offerowl use the Desktop, so nothing was saved there. Allow writing to that folder, then try again.");
 }
 function errorText(e) {                                                             // a refused request as one sentence
@@ -499,6 +500,7 @@ function errorText(e) {                                                         
     scenes_kind: t("That file is not .md or .txt."),   // 0.16.2: scenes come as the kit's markdown or plain text
     scenes_many: t("That file holds more than 1,000 scenes."), scene_long: t("That file has a scene longer than 50,000 characters."),   // 0.16.5: what one file of scenes holds
     no_files_at_paths: t("Nothing readable was found at those paths."),
+    paths_in_icloud: t("Those files are in iCloud and not on this Mac yet. Download them in the Finder, then try again."),
     needs_agent_files: t("The agent is off, so these files cannot be read yet. Turn it on, then add them again."),
     needs_agent_posting: t("No AI agent is ready, so the posting was not read."),   // 0.16.1: a posting refused before a run made an application of nothing
     agent_off: t("Requests need an AI agent, switched on and signed in."),          // the command bar's refusals (ask.js askNeed): no agent's name stands for all of them
@@ -518,6 +520,8 @@ function errorText(e) {                                                         
     // 0.17.0: a posting or an offer letter brought in as a file, the offer's terms and the mails (apps/api/services/applications)
     file_kind: t("Use a picture, a PDF, or a Word, HWP or HWPX file."),
     file_empty: t("That file has no text Offerowl can read. Paste its text instead."),
+    heic: t("Only a Mac reads a HEIC picture. Save it as JPEG or PNG, then add that."),   // an iPhone's picture, where the system has no converter of its own (src/intake.py)
+    heic_unreadable: t("This Mac could not read that HEIC picture. Save it as JPEG or PNG, then add that."),
     hwp_office: t("Reading an HWP file needs LibreOffice on this PC. Save it as HWPX or PDF, or paste its text."),
     hwp_unreadable: t("LibreOffice could not read that HWP file. Save it as HWPX or PDF, or paste its text."),
     offer: t("Those terms could not be kept. Open the application again."),

@@ -5,33 +5,38 @@
 // right: your files go in, the progress of the run, your documents come out.
 "use strict";                                                                       // catches undeclared names and silent writes early
 
-const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp|zip)$/i;   // what the readers take: the server's own list (apps/api/services/agent/autopilot.py READABLE), a zip too: the server opens it into its files
+const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp|heic|heif|zip)$/i;   // what the readers take: the server's own list (apps/api/services/agent/autopilot.py READABLE), a zip too: the server opens it into its files
 const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",  // folders that hold no career
   "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
+// Folders a Mac shows as one document or one program: what is inside is its own (a Pages file's preview picture), as the server skips them (src/intake.py PACKAGES)
+const PACKAGES = /\.(pages|numbers|key|rtfd|app|bundle|framework|photoslibrary|photolibrary|musiclibrary|tvlibrary|imovielibrary|fcpbundle|band|logicx|xcodeproj|xcworkspace|playground|sparsebundle|download)$/i;
+const HEIC = /\.hei[cf]$/i;                                                           // an iPhone's pictures: a Mac turns them into JPEGs, another computer says what to do with one
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it
 const MAX_BYTES = 60e6;                                                             // one file's bytes, as an upload is capped (web.py MAX_UPLOAD, core.js postFile)
-const PATHLIKE = /^\s*("?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/)[^\n]*\1\s*$/;              // a line that is a path: C:\..., \\wsl..., /..., ~/...
+const PATHLIKE = /^\s*(["']?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|file:\/\/)[^\n]*\1\s*$/;   // a line that is a path: C:\..., \\wsl..., /..., ~/..., file:///...
 
 function wanted(f) {                                                                // a file worth sending: a kind the readers know, not hidden, not in a code folder
   const path = (f.webkitRelativePath || f._path || f.name || "").split("/");        // its folders, when it came with a folder
-  if (path.some((p, i) => p.startsWith(".") || (i < path.length - 1 && SKIP_DIRS.has(p.toLowerCase())))) return false;  // hidden, or under node_modules and the like
+  if (path.some((p, i) => p.startsWith(".") || (i < path.length - 1 && (SKIP_DIRS.has(p.toLowerCase()) || PACKAGES.test(p))))) return false;  // hidden, under node_modules and the like, or inside a document that is a folder
   if (f.name.startsWith("~$")) return false;                                        // an Office lock file
+  if (HEIC.test(f.name) && path.length > 1 && !MAC) return false;                   // a folder's iPhone pictures away from a Mac: left out as any kind without a reader is, one handed in itself is answered
   return READABLE.test(f.name) && f.size > 0 && f.size <= MAX_BYTES;                // readable and of a size an upload takes
 }
 async function droppedFiles(dt, kinds = READABLE, keep = wanted) {                  // the files of a drop, with every file inside a dropped folder: those of `kinds` that `keep` takes (a job's materials pass their own)
   const entries = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);  // files and folders
   if (!entries.length) return [...dt.files];                                        // a browser without folders: the files as they are
   const out = [];                                                                   // the readable files found
-  let more = 0;                                                                     // readable files past the cap: only counted
+  let more = 0, left = 0;                                                           // readable files past the cap, and things dropped that no reader knows: only counted
   const walk = async (e, path, depth) => {                                          // one entry, and what is under it
     if (depth > 12) return;                                                         // a folder too deep to be a career's
     if (e.isFile) {                                                                 // a file
-      if (!kinds.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) return;   // not a kind asked for: never counted
+      if (!kinds.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) { if (!depth) left++; return; }   // not a kind asked for: counted when it was dropped itself, not in a folder
       if (out.length >= MAX_FILES) { more++; return; }                              // enough: the rest are counted for the note
       const f = await new Promise((ok) => e.file(ok, () => ok(null)));              // the file itself
       if (f) { f._path = path + f.name; if (keep(f)) out.push(f); }                 // with its folders, when it is one to send
       return;
     }
+    if (e.isDirectory && PACKAGES.test(e.name)) { if (!depth) left++; return; }     // a Pages document of an older Mac: a folder to the browser, one file to the person
     if (!e.isDirectory || e.name.startsWith(".") || SKIP_DIRS.has(e.name.toLowerCase())) return;   // hidden, code and system folders are skipped
     const reader = e.createReader();                                                // the folder's list comes in batches
     const all = [];                                                                 // the whole list, to read in name order
@@ -44,23 +49,23 @@ async function droppedFiles(dt, kinds = READABLE, keep = wanted) {              
     for (const x of all) await walk(x, path + e.name + "/", depth + 1);             // each, in turn
   };
   for (const e of entries) await walk(e, "", 0);                                    // each dropped thing
-  out.more = more;                                                                  // said with the start
+  out.more = more; out.left = left;                                                 // said with the start
   return out;                                                                       // filtered again by makeFrom
 }
 async function sendFiles(files) {                                                   // the files into the workspace, one request each; their ids
-  const ids = [], missed = [];                                                      // the new materials, and the files that did not get in
+  const ids = [], missed = []; let why = "";                                        // the new materials, the files that did not get in, and the first one's reason when it has words
   UI.sending = { done: 0, total: files.length }; render();                          // the sheet says how far
   for (const f of files) {                                                          // in order
     try {
       const r = await postFile("/api/v1/materials", f);                             // the raw file and its own name, asked again while the server is busy
       const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
       if (r.ok && j.material) ids.push(...(j.materials || [j.material]).map((m) => m.id));   // kept; a zip gives several
-      else missed.push(f.name);                                                     // refused, or the server still busy after two tries
+      else { missed.push(f.name); if (!why && /^(heic|heic_unreadable|not_that_kind|program)$/.test(j.what || "")) why = errorText({ message: j.what, info: j }); }   // refused, or the server still busy after two tries
     } catch (_) { missed.push(f.name); }                                            // the server stopped: the band says so too
     UI.sending.done++; $("canvas")._key = null; render();                           // one more
   }
   UI.sending = null;                                                                // done
-  if (missed.length) toast(tn(missed.length, "{n} file could not be added: {names}", "{n} files could not be added: {names}", { names: missed.slice(0, 3).join(", ") + (missed.length > 3 ? ` +${missed.length - 3}` : "") }), null, "warn");   // never left out unsaid
+  if (missed.length) toast(tn(missed.length, "{n} file could not be added: {names}", "{n} files could not be added: {names}", { names: missed.slice(0, 3).join(", ") + (missed.length > 3 ? ` +${missed.length - 3}` : "") }) + (why ? " · " + why : ""), null, "warn");   // never left out unsaid, and why
   return ids;                                                                       // for the run
 }
 function postingParts(text) {                                                       // a posting as the person gave it: a link, or its words
@@ -70,10 +75,11 @@ function postingParts(text) {                                                   
 async function makeFrom({ files = [], paths = [], posting } = {}) {                 // one run from what the person gave
   if (UI.sending) { toast(t("Wait until the files are sent.")); return; }           // one send at a time
   const take = files.filter(wanted).slice(0, MAX_FILES);                            // the files worth reading
-  const left = files.length - take.length + (files.more || 0);                      // the ones skipped, and the readable ones past the cap
+  const given0 = files.length + (files.left || 0);                                  // what the person dropped or picked
+  const left = given0 - take.length + (files.more || 0);                            // the ones skipped, and the readable ones past the cap
   const given = posting === undefined ? (UI.typed["mk-posting"] || "") : posting;   // a posting typed in its box goes with the files
   if (!take.length && !paths.length && !given.trim()) {                             // nothing to read
-    toast(files.length ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."), null, files.length ? "bad" : "info");
+    toast(given0 ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."), null, given0 ? "bad" : "info");
     return;
   }
   const unread = S.agent && S.agent.state === "ready" ? [] : take.filter((f) => !/\.json$/i.test(f.name));   // with the agent off only a profile file (.json) can be read
@@ -88,6 +94,7 @@ async function makeFrom({ files = [], paths = [], posting } = {}) {             
   if (UI.view !== "make") go("make");                                               // the run is followed here
   closeSetup();                                                                     // files dropped over the setup guide start the run it leads to: the run in sight
   const ids = take.length ? await sendFiles(take) : [];                             // sent first
+  if (take.length && !ids.length && !paths.length && !given.trim()) return;         // none got in: why is said already, and a run of nothing would only be refused over it
   const r = await act("/api/v1/autopilot", { ids, paths, ...postingParts(given), theme: UI.theme, max_pages: pagesAsked() });  // then the run, in the colour and length picked on the canvas
   if (!r) return;                                                                   // refused: the toast said why
   const typing = document.activeElement;                                            // a box still holding what was sent
@@ -460,7 +467,7 @@ function inCard(running, lead = true) {                                         
     // nothing readable is said under its box in words, and files only the agent reads with its key, never as a request refused
     let found; try { found = await api("/api/v1/paths?state=0", { paths: lines }); } catch (e) { actFailed("/api/v1/paths", e); return; }
     const box = document.querySelector('[data-key="mk-paths"]');                    // the box as it is drawn now
-    if (found.why === "no_files_at_paths" || found.why === "paths_refused") { if (box) fieldNote(box, errorText({ message: found.why })); return; }
+    if (/^(no_files_at_paths|paths_refused|paths_in_icloud|heic)$/.test(found.why)) { if (box) fieldNote(box, errorText({ message: found.why })); return; }   // nothing readable there, or the system keeps it shut
     if (found.why === "needs_agent_files") { toast(t("The agent is off, so these files cannot be read yet. Turn it on, then drop them again."), { words: t("Turn on the agent"), run: () => openAgentMenu() }, "bad"); return; }   // as dropped files are told
     makeFrom({ paths: lines });                                                     // a run from them
   };

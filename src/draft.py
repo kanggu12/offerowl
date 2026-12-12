@@ -36,6 +36,7 @@ import re  # pattern rules
 import sys  # command-line arguments
 
 import factcheck as F  # the fact-checking rules, kept in one place
+import intake  # a posting's words in one spelling
 import llm  # the LLM connection
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # repository root
@@ -583,7 +584,7 @@ def main() -> int:
         if task == "write":
             result, log = task_write(prof, cands, style)
         elif task == "jd":
-            result, log = task_jd(prof, pathlib.Path(a[2]).read_text(encoding="utf-8"))
+            result, log = task_jd(prof, intake.nfc(pathlib.Path(a[2]).read_text(encoding="utf-8")))  # the posting's words in one spelling
         elif task == "translate":
             result, log = task_translate(prof, style)
         else:

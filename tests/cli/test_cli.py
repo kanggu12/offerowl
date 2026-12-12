@@ -188,10 +188,10 @@ class LaterPhaseProgramsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
-        # The launcher and the modules it imports: enough to run every command that does not need the example.
+        # The launcher and the four modules it imports: enough to run every command that does not need the example.
         shutil.copy(LAUNCHER, self.root / "offerowl")
         (self.root / "src").mkdir()
-        for name in ("oldpython.py", "resume.py", "llm.py"):
+        for name in ("oldpython.py", "resume.py", "llm.py", "intake.py"):
             shutil.copy(ROOT / "src" / name, self.root / "src" / name)
 
     def write(self, rel: str, text: str) -> None:

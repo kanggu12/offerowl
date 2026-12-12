@@ -1354,6 +1354,21 @@ class TestForms(PanelCase):
         self.post("/api/v1/settings", {"form": "detailed", "deck_style": "classic"})  # as it was, for the class
 
 
+class BackupBeforeAProfile(unittest.TestCase):
+    """The backup of a workspace whose files are not read yet goes back in."""
+
+    def test_files_and_no_profile(self):
+        from apps.api.core.workspace import Workspace
+        from apps.api.services.library import backup
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(pathlib.Path(tmp) / "workspace")
+            rec = ws.add_material("이력서.txt", "한지우".encode())  # a first file, nothing read from it
+            made = backup.write(ws)
+            ws.material_path(rec).unlink()
+            backup.restore(ws, made)  # its own backup was refused as not one
+            self.assertEqual("한지우", ws.material_path(ws.all_materials()[0]).read_text(encoding="utf-8"))
+
+
 class TestBackup(PanelCase):
     """The whole workspace as one file: out, in again, and refused when it is not a backup."""
 

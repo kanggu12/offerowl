@@ -18,6 +18,7 @@ from collections import Counter  # questions by how the scripts cover them
 from pathlib import Path  # paths
 
 from ...core.workspace import read_json, write_json, write_text  # files, each written whole
+from intake import litter, nfc, notes, on_disk  # src/intake.py: a script's words in one spelling, a kit's file found by either, macOS's own files left out
 
 KIT = Path(__file__).resolve().parents[4] / "src" / "interview"  # the interview kit's code
 
@@ -174,7 +175,7 @@ def kit_file(ws, jid: str, name: str, out: bool = False) -> Path | None:
     if out:  # the made deck and plan, and the agent's drafted scripts
         f = ws.path("out", "interview", jid, name) if name in KIT_OUT else ws.path("out", "interview", jid, "drafts", name) if DRAFT_FILE.match(name) else None
     else:  # the kit's own notes
-        f = ws.job_dir(jid) / "interview" / name if KIT_FILE.match(name) and Path(name).name == name else None
+        f = on_disk(ws.job_dir(jid) / "interview" / name) if KIT_FILE.match(name) and Path(name).name == name else None  # a kit brought over from a Mac may spell its files' names the other way
     return f if f is not None and f.is_file() else None
 
 
@@ -185,7 +186,7 @@ def library_files(ws, jid: str) -> list[tuple[str, Path]]:
     kd = ws.job_dir(jid) / "interview"  # the interview kit's notes
     if not kd.is_dir():
         return []
-    out = [("note", f) for f in sorted(kd.iterdir()) if f.is_file() and KIT_FILE.match(f.name) and f.name not in KIT_MADE]  # the person's scripts and notes
+    out = [("note", f) for f in sorted(kd.iterdir()) if f.is_file() and KIT_FILE.match(f.name) and not litter(f.name) and f.name not in KIT_MADE]  # the person's scripts and notes
     dd = ws.path("out", "interview", jid, "drafts")  # the scripts the agent drafted for this job
     out += [("draft", f) for f in (sorted(dd.glob("drafts-*.md")) if dd.is_dir() else []) if f.is_file() and DRAFT_FILE.match(f.name)]  # in the order they were written, never the rejected scenes beside them
     out += [("made", f) for f in (kit_file(ws, jid, name, out=True) for name in KIT_OUT) if f]  # the deck and plan the kit's maker wrote
@@ -232,7 +233,7 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
     if Path(name).suffix.lower() not in SCENE_KINDS:  # a document of another kind is not read as scenes, whatever its bytes
         raise ValueError("scenes_kind")  # 400 with its own words
     try:
-        text = data.decode("utf-8-sig")  # the kit's files are UTF-8
+        text = nfc(data.decode("utf-8-sig"))  # the kit's files are UTF-8, their headings found by their words (핵심, 면접관)
     except UnicodeDecodeError as exc:
         raise ValueError("not_scenes") from exc
     stem = re.sub(r"[^\w가-힣-]+", "_", Path(name).stem).strip("_")[:60] or "scenes"  # a safe name
@@ -246,7 +247,7 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
         raise ValueError("scene_long")
     iv = api.ws.job_dir(jid) / "interview"  # the job's kit folder
     fold = lambda x: re.sub(r"\s+", " ", x).strip()  # the same words with other spacing are the same file
-    for f in sorted(iv.glob("*.md")) if iv.is_dir() else []:  # a file already in the kit with these very words
+    for f in notes(iv) if iv.is_dir() else []:  # a file already in the kit with these very words
         if fold(f.read_text(encoding="utf-8", errors="replace")) == fold(text):  # sent twice: its scenes would be there twice
             raise ValueError("already_there")  # refused, with its own reason
     api.ws.forget_mine()  # this upload's own undo step, if it makes one, is named in its answer (an upload is no POST of the router's)
@@ -273,7 +274,7 @@ def add_scenes(api, jid: str, name: str, data: bytes, join: str | None = None) -
         if kit.get("sources") is not None:  # a kit that names its files: this one joins with its role
             kit["sources"] = list(kit["sources"]) + [{"file": dest.name, "role": role}]
         elif role != "scenes":  # the default reads every file as scenes: name the roles once
-            kit["sources"] = [{"file": f.name, "role": next((r for start, r in SCENE_ROLES if f.stem.lower().startswith(start)), "scenes")} for f in sorted(iv.glob("*.md"))]
+            kit["sources"] = [{"file": f.name, "role": next((r for start, r in SCENE_ROLES if f.stem.lower().startswith(start)), "scenes")} for f in notes(iv)]
             kit["sources"].append({"file": "@stories", "role": "reference"})  # the workspace's stories stay searchable
         added = kit.get("added") if isinstance(kit.get("added"), list) else []  # the files the person added, as the board counts them
         kit["added"] = [x for x in added if isinstance(x, str)] + [dest.name]  # this one joins them

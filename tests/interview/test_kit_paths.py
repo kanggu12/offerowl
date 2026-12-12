@@ -65,6 +65,23 @@ class ConfinedKit(unittest.TestCase):
 
 
 
+class MacsOwnFiles(unittest.TestCase):
+    """The ._name.md a Mac keeps beside every file on a USB disk or a network share is no scene and no material."""
+
+    def test_a_kit_on_such_a_disk(self):
+        tmp, folder = helpers.copy_workspace()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        notes = folder / "interview"
+        kit = json.loads((notes / "kit.json").read_text(encoding="utf-8"))
+        kit.pop("sources")  # a kit that reads every markdown file as scenes
+        (notes / "kit.json").write_text(json.dumps(kit, ensure_ascii=False), encoding="utf-8")
+        before = [str(s[0]) for s in Job(folder).sources()], Job(folder).material_files()
+        for f in list(notes.glob("*.md")):  # the start of such a file, as the system writes it: not text
+            (notes / ("._" + f.name)).write_bytes(b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        \x00\x02\x00\x00\x00\x09\x00\x00\x002\x00\x00\x0e\xb0\x00\x00\x00\x02")
+        corpus.load(Job(folder))  # reading one as a scene stopped the whole kit: it is no UTF-8
+        self.assertEqual(before, ([str(s[0]) for s in Job(folder).sources()], Job(folder).material_files()))
+
+
 class PdfTextMemory(unittest.TestCase):
     """The text of a PDF is converted once per change of the file, and only the texts read last are kept: a panel runs for
     days, and every kit's PDFs, and every change of them, stayed in memory."""

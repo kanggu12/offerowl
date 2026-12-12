@@ -128,7 +128,7 @@ Everything Offerowl writes comes from here.
   <img alt="The profile: your details and your files on the left, and the kept facts on the right, each with the source's own words and buttons to keep, edit or drop it" src="assets/guide-profile-light.png">
 </picture>
 
-- **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG or a PNG,
+- **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG, a PNG or, on a Mac, an iPhone's HEIC,
   printed in a 3:4 cell beside your name on a Korean edition. An English edition, written for employers who expect none,
   leaves it out unless you turn it on for that edition. A PNG with a transparent background is set on a studio
   backdrop in the colour of the theme you choose, lit from behind your head, so the photo follows every theme; a photo
@@ -165,7 +165,7 @@ in a posting, **Fit** takes the part that lists them: paste it and **Read the po
   edition, the PDFs on your Desktop and the first interview scripts.
 - **Application questions**, on their tab, are read, not typed. A posting that lists its essay questions brings them in with it. For the rest,
   paste the form's questions as the form shows them, or give **Read from a screenshot or a file** a screenshot, a PDF or a saved page of
-  the form (a screenshot is read on your PC: on Windows by its own OCR, elsewhere by Tesseract). Each question's limit is read beside it: "700자 이내", "최대 1,000자",
+  the form (a screenshot is read on your PC: on Windows and macOS by the system's own OCR, on Linux by Tesseract). Each question's limit is read beside it: "700자 이내", "최대 1,000자",
   "300 words", and a limit in bytes counts as half that many characters. You can pick another limit from the list under the
   question. **Write the answers** has the agent write each one from the facts that speak
   to that question, within its limit, and name the facts it used. Each answer is checked like every sentence: a number, name or tool its
@@ -412,7 +412,8 @@ delete that folder ([INSTALL.md](INSTALL.md#4-from-the-source)). [ARCHITECTURE.m
 
 In **Settings**, **Back up my files** has your browser save the whole workspace as one file. **Restore a backup** puts such a
 file in its place. The files you had stay in a folder beside it, so nothing is lost; the Trash lists that folder, to delete once
-you no longer need it. A backup holds everything you added, including what waits in the Trash.
+you no longer need it. A backup holds everything you added, including what waits in the Trash. Safari may unpack it when it
+arrives: compress that folder in the Finder, and it is the same backup.
 
 ## 10. Keys, screens and languages
 
@@ -452,7 +453,7 @@ Run `offerowl doctor` first if you installed the package. It says what is missin
 | "Port in use" | Another program holds 8797. Stop it, or use `--port N` |
 | The panel answers 403 | The address bar must say `127.0.0.1` or `localhost`, and the panel's own port |
 | Windows warns about an unknown publisher | The files are not code-signed yet. Choose **More info**, then **Run anyway**, after checking the file against the release's `offerowl-<version>-sha256sums.txt` |
-| A file gives no facts and says it has no text | It is probably a scan. Use the container, install Tesseract, or copy its text into a text file |
+| A file gives no facts and says it has no text | It is probably a scan. Windows and macOS read one themselves; on Linux use the container or install Tesseract. Or copy its text into a text file |
 | A page runs long or a figure is cut | The check names the page. Shorten the sentence on the canvas or raise the page limit under **Style** |
 
 [INSTALL.md](INSTALL.md#if-something-does-not-work) has more. If it still does not work, [open an issue](https://github.com/kanggu12/offerowl/issues/new/choose).

@@ -18,6 +18,8 @@ import time  # the kept folder's name
 import zipfile  # the file
 from pathlib import Path, PurePosixPath  # paths on disk, and names in a zip
 
+from intake import litter, zip_name  # src/intake.py (on the path apps/api sets): a Mac's own files, and the names in a zip the Finder made
+
 from ...core.workspace import Workspace, retried  # the layout, and moves waited for on Windows
 from ..applications import MATERIAL_PREVIEWS  # where a job's materials keep their page pictures, as the applications name it
 from ..documents import LIVE  # a job's working folder of the live canvas, as the documents name it
@@ -36,13 +38,15 @@ PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (workspace.tmp_
 def _kept(rel: Path) -> bool:
     """Is this file of the workspace part of a backup? Not the undo steps, which hold whole files under names they choose, not a
     job's working folder, not the page pictures of its materials (made again when they are looked at), not what a deletion
-    for good has yet to sweep (.gone), and not a write in progress. The folders of a job it leaves out are named by the
+    for good has yet to sweep (.gone), not what macOS writes for itself (.DS_Store, ._name), and not a write in progress. The folders of a job it leaves out are named by the
     services that make them."""
     parts = rel.parts  # its folders and name
     if parts[0] in (".history", ".gone") or (parts[0] == "jobs" and len(parts) > 2 and parts[2] == LIVE):  # undo steps, deleted jobs, jobs/<job>/live
         return False  # nothing to keep
     if parts[0] == "jobs" and len(parts) > 4 and parts[2:4] == MATERIAL_PREVIEWS:  # jobs/<job>/materials/.preview: the files themselves are kept
         return False  # pictures of what the backup holds anyway
+    if any(litter(p) for p in parts):  # the Finder's own, once the folder was looked at
+        return False  # nobody's work
     return not PASSING.search(rel.name)  # a person's own notes.tmp stays
 
 
@@ -218,15 +222,35 @@ def write(ws: Workspace, version: int = 1) -> bytes:
         path.unlink(missing_ok=True)
 
 
-def _checked(z: zipfile.ZipFile) -> int:
-    """Refuse a file that is not a backup, or one that could write outside the folder it is unpacked in. Returns the bytes
-    it unpacks to."""
-    if MARK not in z.namelist():  # any other zip
-        raise ValueError("not_a_backup")  # the page says so
+def _entries(z: zipfile.ZipFile) -> list:
+    """The backup's entries, each under its name in the workspace. Safari unpacks a download by itself, so the backup a person
+    has on a Mac is a folder, and the Finder's Compress makes it a zip again with everything one folder deeper, macOS's own
+    files among it, and names that do not say they are UTF-8: the same backup, taken as it was. ValueError not_a_backup for
+    any other zip."""
+    found = []  # (entry, its name)
+    for info in z.infolist():
+        name = info.filename if info.flag_bits & 0x800 else zip_name(info)  # as Offerowl wrote it, or as the Finder meant it
+        if not any(litter(p) for p in PurePosixPath(name).parts):  # __MACOSX, .DS_Store
+            found.append((info, name))
+    names = {name for _, name in found}
+    if MARK not in names:  # not at the top: one folder down, when that folder is all there is
+        tops = {name.split("/", 1)[0] for name in names}
+        if len(tops) != 1 or f"{next(iter(tops))}/{MARK}" not in names:  # any other zip
+            raise ValueError("not_a_backup")  # the page says so
+        found = [(info, name.split("/", 1)[1]) for info, name in found if "/" in name and name.split("/", 1)[1]]  # without that folder
+    for info, name in found:  # the zip writes an entry where its name says; it is read from where the zip holds it
+        info.filename = name
+    return [info for info, _ in found]
+
+
+def _checked(z: zipfile.ZipFile) -> tuple[list, int]:
+    """Refuse a file that is not a backup, or one that could write outside the folder it is unpacked in. Returns the entries
+    to unpack and the bytes they come to."""
     if len(z.infolist()) > MAX_ENTRIES:  # far more files than any workspace holds
         raise ValueError("too_large")  # the page says so
+    entries = _entries(z)  # under their names in the workspace
     total = 0  # what it unpacks to
-    for info in z.infolist():  # every entry
+    for info in entries:  # every one
         name = PurePosixPath(info.filename)  # as written in the file
         if name.is_absolute() or ".." in name.parts or ODD_NAME.search(info.filename):  # outside the folder on any system, or a name that could break out of a page
             raise ValueError("not_a_backup")  # nothing of it is written
@@ -235,7 +259,7 @@ def _checked(z: zipfile.ZipFile) -> int:
         total += info.file_size  # as the file says
     if total > MAX_UNPACKED:  # a zip that unpacks to more than any workspace holds
         raise ValueError("too_large")  # the page says so
-    return total  # what unpacking it writes
+    return entries, total  # what is unpacked, and what that writes
 
 
 def aside_name(root: Path) -> Path:
@@ -259,13 +283,13 @@ def restore(ws: Workspace, data) -> str:
     new = root.with_name(f"{root.name}.restoring-{os.getpid()}")  # beside it, on the same disk, so the swap is one rename
     kept = aside_name(root)  # never deleted: the person may want it back
     with z:  # closed in every case
-        unpacked = _checked(z)  # before anything is written
+        entries, unpacked = _checked(z)  # before anything is written
         shutil.rmtree(new, ignore_errors=True)  # what a stopped restore left
         room(root.parent, unpacked)  # the workspace unpacked beside the one there is: refused before a byte of it is written
         try:
-            z.extractall(new)  # the names were checked above
+            z.extractall(new, entries)  # the names were checked above
             (new / MARK).unlink()  # the mark is not part of a workspace
-            if not (new / "profile").is_dir():  # a mark without a workspace behind it
+            if not any((new / d).is_dir() for d in ("profile", "sources", "jobs")):  # a mark without a workspace behind it; one with files and no profile yet is a workspace too (a zip holds no empty folder)
                 raise ValueError("not_a_backup")  # the current files stay as they are
             shutil.rmtree(new / ".history", ignore_errors=True)  # undo steps name files of the workspace they came from: a backup carries none
             Workspace(new)  # the layout, for a backup made before a folder was added: a file where a folder belongs stops here

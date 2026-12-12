@@ -25,6 +25,7 @@ from pathlib import Path  # paths
 import tls  # src/tls.py: the certificates a page's address is checked against
 
 from ...core.stamps import _cached  # a posting's length and first line, worked out once per version of its file
+from intake import nfc  # src/intake.py: a posting's words in one spelling, however they came
 
 MAX_BYTES = 2_000_000  # a posting page is never larger than this
 CODES = ("bad_link", "unreachable", "too_large", "not_text", "empty")  # the refusals fetch() says; any other ValueError is the link's own fault
@@ -219,7 +220,7 @@ def file_text(name: str, data: bytes) -> str:
             text = ingest.ocr(f, block=True)
         else:  # a PDF's text layer (a scan by OCR), a Word or HWPX file's paragraphs, plain text
             text = ingest.to_text(f)
-    text = "\n".join(line.rstrip() for line in str(text or "").replace("\r\n", "\n").splitlines()).strip()  # one kind of line end
+    text = "\n".join(line.rstrip() for line in nfc(str(text or "")).replace("\r\n", "\n").splitlines()).strip()  # one spelling, one kind of line end
     if not text:
         raise ValueError("file_empty")
     return text
@@ -383,6 +384,7 @@ def _fetch(url: str, allow_local: bool = False) -> dict:
         body = data.decode(charset, errors="replace")  # text
     except LookupError:  # a charset Python does not know (a made-up or mistyped name): read as UTF-8, the web's usual one
         body = data.decode("utf-8", errors="replace")
+    body = nfc(body)  # a page written on a Mac may spell its Korean letter by letter
     if ctype.startswith("text/plain"):  # already text
         text, title = body.strip(), ""  # as it is
     else:  # HTML

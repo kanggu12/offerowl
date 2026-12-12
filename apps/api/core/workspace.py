@@ -27,6 +27,8 @@ import time  # undo coalescing
 import zlib  # a broken file's copy named by its content
 from pathlib import Path  # paths
 
+from intake import HEIC, heic_here, nfc, on_disk, packaged, picture, zip_name  # src/intake.py (on the path apps/api sets): names in one spelling, whatever system made them
+
 HISTORY_MAX = 50  # undo steps kept; the oldest goes first
 PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (tmp_name): <name>.<process>.<thread>.tmp
 STALE_S = 3600  # a write takes a moment: one an hour old has no writer left
@@ -683,6 +685,7 @@ class Workspace:
     def add_material(self, name: str, data: bytes) -> dict:
         """Keep one file in sources/ under a safe name and list it. Returns its record. A program, or a file whose bytes are not
         the kind its name says (a PDF that is no PDF), is refused: the page's own filter is not the API's."""
+        name, data = picture(nfc(name), data)  # a file a run found in a folder, or one in a zip, comes by its own door: a Mac's name is composed here too, and its HEIC picture a JPEG
         ext = Path(name).suffix.lower()
         if data[:2] == b"MZ" or data[:4] in (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe"):  # a Windows, Linux or Mac program
             raise ValueError("program")
@@ -715,17 +718,19 @@ class Workspace:
         import zipfile  # its members
         if not (Path(name).suffix.lower() == ".zip" and zipfile.is_zipfile(io.BytesIO(data))):  # one ordinary file
             return [self.add_material(name, data)]
-        out, total = [], 0  # the records, the bytes unpacked so far
-        stem = Path(name).stem[:60]  # the zip's name, before each file's
+        out, total, refused = [], 0, None  # the records, the bytes unpacked so far, the first refusal of a member
+        kinds = self.ARCHIVE_KINDS | set(HEIC if heic_here() else ())  # an iPhone's pictures too, where they can be read
+        stem = Path(nfc(name)).stem[:60]  # the zip's name, before each file's: composed first, or 60 letters could be twenty syllables and a piece of one
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            names = {Path(i.filename).name.lower() for i in z.infolist()}  # what the zip holds
+            names = {Path(zip_name(i)).name.lower() for i in z.infolist()}  # what the zip holds
             linkedin = "positions.csv" in names  # a LinkedIn data export: its career files are named this way
             for info in z.infolist():
-                if linkedin and Path(info.filename).name.lower() not in self.LINKEDIN_CAREER:  # connections, messages, invitations: other people's, never read
+                inner = Path(zip_name(info))  # the member's path inside the zip as its maker wrote it, never used as a path here
+                if linkedin and inner.name.lower() not in self.LINKEDIN_CAREER:  # connections, messages, invitations: other people's, never read
                     continue
-                inner = Path(info.filename)  # the member's path inside the zip, never used as a path here
-                if info.is_dir() or inner.suffix.lower() not in self.ARCHIVE_KINDS or any(part.startswith((".", "__MACOSX")) for part in inner.parts):
-                    continue  # folders, kinds no reader knows, hidden files and a Mac's resource forks
+                if info.is_dir() or inner.suffix.lower() not in kinds or any(part.startswith((".", "__MACOSX")) for part in inner.parts) \
+                        or any(packaged(part) for part in inner.parts[:-1]):
+                    continue  # folders, kinds no reader knows, hidden files, a Mac's resource forks, and the inside of a document that is a folder
                 if len(out) >= self.ARCHIVE_FILES or total + info.file_size > self.ARCHIVE_BYTES:  # a zip far larger than a career
                     break
                 if info.file_size > 60_000_000 or (info.compress_size and info.file_size / info.compress_size > 200):  # one member larger than any upload, or packed beyond any document (0.58 MB unpacked to 200 MB)
@@ -735,8 +740,14 @@ class Workspace:
                 if len(body) > info.file_size:  # it holds more than it said
                     continue
                 total += len(body)
-                if body:  # an empty member is nothing to read
+                if not body:  # an empty member is nothing to read
+                    continue
+                try:
                     out.append(self.add_material(f"{stem} - {inner.name}", body))
+                except ValueError as exc:  # one member is not what its name says (a Word file with a password): the others come in
+                    refused = refused or exc
+        if refused and not out:  # none came in: why is said, as for one file
+            raise refused
         return out
 
     def update_material(self, mid: str, **values) -> None:
@@ -751,8 +762,8 @@ class Workspace:
             write_json(self.path("sources", "materials.json"), items)  # saved
 
     def material_path(self, rec: dict) -> Path:
-        """Where a material's file is kept."""
-        return self.path("sources", Path(rec["file"]).name)  # inside sources/, whatever the record says
+        """Where a material's file is kept. A workspace brought over from a Mac may hold it under the other spelling of its name."""
+        return on_disk(self.path("sources", Path(rec["file"]).name))  # inside sources/, whatever the record says
 
     # ---------------------------------------------------------------- jobs
 
@@ -761,6 +772,8 @@ class Workspace:
         lists the named general editions instead (no posting, never on the board)."""
         out = []  # status records
         for d in sorted(self.path("jobs").iterdir()) if self.path("jobs").is_dir() else []:  # each job folder
+            if d.name.startswith("."):  # .DS_Store, once the Finder showed the folder: no job, and every poll wrote to the log that it could not be read
+                continue
             st = read_json(d / "status.json", None) if d.name not in self.gone else None  # its status (a job deleted for good has none)
             if isinstance(st, dict) and (removed or not st.get("removed")) and (st.get("kind") or "job") == kind:  # a real, visible one of that kind
                 out.append(st)

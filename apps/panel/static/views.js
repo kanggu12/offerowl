@@ -854,7 +854,7 @@ function interviewPart(j) {                                                     
 
 // ---------------------------------------------------------------- an application's own materials (apps/api/services/applications/materials.py): decks, notes, briefs, answers and code, kept as they came
 
-const MAT_KINDS = /\.(pdf|pptx|docx|md|html|txt|py|png|jpe?g)$/i;                 // what a job keeps: the server's own list (a .jpeg is kept as .jpg)
+const MAT_KINDS = /\.(pdf|pptx|docx|md|html|txt|py|png|jpe?g|heic|heif)$/i;       // what a job keeps: the server's own list (a .jpeg is kept as .jpg, an iPhone's .heic as a JPEG)
 const MAT_MAX = 50 * 1000 * 1000;                                                   // bytes of one file, as the server caps it
 const MAT_KIND = [["pdf", "PDF"], ["pptx", "PowerPoint"], ["docx", "Word"], ["md", "Markdown"], ["html", "Web page"], ["txt", "Text"], ["py", "Python"],  // each kind in words
   ["png", "Picture"], ["jpg", "Picture"]];
@@ -965,7 +965,8 @@ async function addMaterials(jid, files) {                                       
       : why === "large" ? t("{name} could not be added: it is larger than 50 MB.", { name: f.name })
         : why === "twin" ? t("{name}: the same file is in the list already.", { name: f.name })
           : why === "bytes" ? t("{name} was not added: it could not be read as a {kind} file.", { name: f.name, kind: (f.name.split(".").pop() || "").toUpperCase() })   // a corrupt or misnamed file of a kind that is kept
-            : t("{name} could not be added.", { name: f.name }));
+            : /^heic/.test(why) ? `${f.name}: ${errorText({ message: why })}`     // an iPhone's picture this computer cannot turn into a JPEG
+              : t("{name} could not be added.", { name: f.name }));
   const take = [];                                                                  // what the server keeps
   for (const f of files) {                                                          // checked here first, so nothing is sent for nothing
     if (!MAT_KINDS.test(f.name)) refused(f, "kind"); else if (!f.size) refused(f, "empty"); else if (f.size > MAT_MAX) refused(f, "large"); else take.push(f);
@@ -978,7 +979,7 @@ async function addMaterials(jid, files) {                                       
       const r = await postFile(`/api/v1/jobs/materials?job=${enc(jid)}`, f);        // the raw file and its own name, asked again while the server is busy
       const j = await r.json().catch(() => ({}));                                   // a refused upload may not answer with JSON
       const why = j.what || j.error;                                                // a refusal names it in what, a cap in error
-      if (r.ok) added++; else refused(f, why === "material_kind" ? "kind" : why === "not_that_kind" ? "bytes" : why === "empty" ? "empty" : why === "material_duplicate" ? "twin" : r.status === 413 ? "large" : "");
+      if (r.ok) added++; else refused(f, why === "material_kind" ? "kind" : why === "not_that_kind" ? "bytes" : why === "empty" ? "empty" : why === "material_duplicate" ? "twin" : r.status === 413 ? "large" : /^heic/.test(why || "") ? why : "");
     } catch (_) { refused(f, ""); }                                                 // the server stopped: the band says so
     UI.matSending.done++;                                                           // one more
     render();
