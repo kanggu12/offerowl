@@ -39,6 +39,19 @@ const letterKey = (e) => (/^[a-z]$/i.test(e.key) ? e.key : (/^Key([A-Z])$/.exec(
 // character with it ("¡" for Option+1). Not with Ctrl down: that pair is how Windows sends AltGr, which types characters
 const digitKey = (e) => (/^\d$/.test(e.key) ? e.key : e.ctrlKey ? "" : (/^Digit(\d)$/.exec(e.code || "") || ["", ""])[1]);
 const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");   // an Apple keyboard
+const GROWS = window.CSS && CSS.supports("field-sizing", "content");                // the browser itself keeps a box as tall as its words (Safari from 26.2)
+function growBoxes(root) {                                                          // the same where it does not: a long request was typed into a box two lines high, with no handle to pull
+  if (GROWS || !root) return;
+  const y = window.scrollY;                                                         // a page read at its foot moves while a box is measured
+  for (const b of root.querySelectorAll(".ask-input textarea, .field textarea.short")) {   // the boxes skin.css gives field-sizing
+    b.style.height = "0";                                                           // measured from its least height, so it shrinks again too
+    const tall = b.scrollHeight + b.offsetHeight - b.clientHeight;                  // its words and its borders
+    b.style.height = b.offsetHeight ? `${tall}px` : "";                             // the stylesheet's least and most still hold; a box not shown keeps its own
+  }
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });   // back where it was
+}
+addEventListener("input", (e) => { if (e.target.matches && e.target.matches("textarea")) growBoxes(e.target.parentElement); });   // as it is typed
+addEventListener("resize", () => growBoxes(document));                              // the words wrap anew
 const keyName = (mod, key) => (MAC ? { Ctrl: "\u2318", Alt: "\u2325" }[mod] + key : `${mod}+${key}`);   // a shortcut as this keyboard names it: ⌘K and ⌥1 on a Mac, Ctrl+K and Alt+1 elsewhere
 const SVGNS = "http://www.w3.org/2000/svg";                                         // icons are SVG
 function icon(name, w) {                                                            // a line icon in Sidenote's hand: a 24 grid, round ends, the text's colour

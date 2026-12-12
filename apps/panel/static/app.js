@@ -313,6 +313,7 @@ function drawPane(el, name, fn) {                                               
   if (same) el.style.minHeight = `${el.offsetHeight}px`;                            // held until the pages land
   fn(el);                                                                           // drawn
   if (window.comboDress) window.comboDress(el);                                     // its dropdowns dressed now (combo.js), so the keyboard can go back to one
+  growBoxes(el);                                                                    // its boxes as tall as their words, in a browser that does not see to it
   el._key = el.id === "canvas" && kitFramed() ? paneKey(name) : key;                // remembered; with a kit's frame just placed, as the key reads with the frame up, so the next poll finds nothing changed
   if (el.id === "canvas") el._at = `${UI.view}|${UI.doc}`;                          // what it shows, for the next draw
   afterDraw(el, name);                                                              // what is new in it moves, once (motion.js)

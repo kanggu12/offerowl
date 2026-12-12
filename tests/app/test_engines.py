@@ -427,6 +427,35 @@ class Keys:
             self.assertEqual(1, len(set(tops)), (wide, tops))
         p.set_viewport_size({"width": 1440, "height": 900})
 
+    def test_3f_a_request_s_box_grows_with_its_words_in_an_older_safari(self):
+        # Safari before 26.2 does not know field-sizing, so five lines were typed into a box that showed two and a half;
+        # the property is taken away here to stand in for it
+        p = self.page.context.new_page()
+        try:
+            p.add_init_script("""const knows = CSS.supports.bind(CSS); CSS.supports = (a, b) => !/field-sizing/.test(a) && (b === undefined ? knows(a) : knows(a, b));
+                addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "textarea { field-sizing: fixed !important; }"; document.head.append(s); });""")
+            p.goto(self.page.url)
+            until(p, "typeof S !== 'undefined' && !!S && !!document.querySelector('#askbar .ask-fab')")
+            p.evaluate("askToggle(true); 0")
+            until(p, "document.activeElement.id === 'askbox'")
+            one = p.evaluate("$('askbox').offsetHeight")
+            self.page.evaluate("askToggle(true); $('askbox').value = ''; 0")  # the same box where the browser sees to it
+            self.assertEqual(self.page.evaluate("$('askbox').offsetHeight"), one)
+            self.page.evaluate("askToggle(false); 0")
+            p.keyboard.type("one")
+            self.assertEqual(one, p.evaluate("$('askbox').offsetHeight"))  # one line: as it began
+            for word in ("two", "three", "four", "five"):
+                p.keyboard.press("Shift+Enter")
+                p.keyboard.type(word)
+            high, words = p.evaluate("[$('askbox').clientHeight, $('askbox').scrollHeight]")
+            self.assertGreaterEqual(high, words)  # every line in view
+            p.evaluate("drawAsk(); 0")  # an answer came: drawn again with the words kept
+            self.assertEqual([high, words], p.evaluate("[$('askbox').clientHeight, $('askbox').scrollHeight]"))
+            p.fill("#askbox", "")
+            self.assertEqual(one, p.evaluate("$('askbox').offsetHeight"))  # and small again
+        finally:
+            p.close()
+
     def test_9_no_page_errors(self):
         self.assertEqual([], self.errors)
 

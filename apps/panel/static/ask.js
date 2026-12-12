@@ -158,6 +158,7 @@ function drawAsk() {                                                            
   if (document.getElementById("askpanel")) panel.classList.add("stay");            // drawn again while open: it slides in once, on opening, never at each answer
   const f = host.contains(document.activeElement) ? keyOf(document.activeElement) : null;   // where the keyboard was, and the caret in the box
   fill(host, panel);                                                                // open: a sheet at the window's right edge, under the top bar (a phone: from the foot)
+  growBoxes(host);                                                                  // the request kept from before, whole
   if (f) restoreFocus(host, f);                                                     // an answer that came while the next request was being typed took the keyboard away
   requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });             // the newest in view
 }
