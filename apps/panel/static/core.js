@@ -242,12 +242,15 @@ async function refresh() {                                                      
   // the tag is sent only while S is still the state it came with: a write, or another read, that put a newer S in place
   // asks for the whole state again, or a 304 could keep that S beside a server that went back to the tagged one
   const tag = stateTag.of === S && S ? stateTag.tag : "";                           // "" asks for the whole state
+  const asked = S;                                                                  // the state this question goes out from
   try {
     const r = await fetch("/api/v1/state" + (UI.ownJob ? "?job=" + enc(UI.ownJob) : ""), { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {} });  // no-store: the tag is ours, not the browser cache's; a window on its own application asks for the state as it sees it
     setOffline(false);                                                              // any answer at all means the server is back
     if (r.ok) {                                                                     // a new state (a 304 is not ok: nothing changed, nothing to draw)
+      const came = await r.json();                                                  // unpacked by the browser when it came compressed
+      if (S !== asked) return refresh();                                            // a write was answered meanwhile, and this may be the state from before it (the guide just closed opened again): asked anew
       const before = S;                                                             // the state drawn until now
-      S = ownJob(await r.json());                                                   // unpacked by the browser when it came compressed
+      S = ownJob(came);
       stateTag = { tag: r.headers.get("ETag") || "", of: S };                       // for the next poll
       render();                                                                     // drawn
       noteEnded(before, S);                                                         // long work that ended out of sight says so

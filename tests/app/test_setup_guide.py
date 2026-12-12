@@ -171,6 +171,31 @@ class SetupGuide(unittest.TestCase):
         self.assertFalse(p.evaluate("document.getElementById('toast').classList.contains('show')"))  # with no note about it
         self.assertFalse([u for u in asked if "/api/v1/insights" in u])  # the remembered view was never drawn under the guide
 
+    def test_a_state_from_before_the_closing_does_not_open_it_again(self):
+        # a poll that went out before the guide was closed, answered after: "done, and now not" read as a new first run
+        p = self.page()
+        self.assertTrue(p.evaluate(OPEN))
+        held = []  # the one poll whose answer waits: its route and the real answer, read before the closing
+
+        def hold(route):
+            if held:  # every other one goes through
+                route.continue_()
+                return
+            held.append((route, route.fetch(headers={k: v for k, v in route.request.headers.items() if k != "if-none-match"})))
+        p.route("**/api/v1/state*", hold)
+        p.evaluate("void refresh()")  # the poll
+        for _ in range(100):
+            if held:
+                break
+            p.wait_for_timeout(50)
+        self.assertIs(False, held[0][1].json()["onboarding"]["done"])  # its answer is from before
+        self.closed_by(p, "esc")
+        p.wait_for_function("S.onboarding.done === true")  # the closing was answered
+        held[0][0].fulfill(response=held[0][1])  # now the late one lands
+        p.wait_for_timeout(700)
+        self.assertFalse(p.evaluate(OPEN))  # still closed
+        self.assertIs(True, p.evaluate("S.onboarding.done"))  # and the page holds the newer state
+
     def test_closing_it_records_the_first_run_for_every_browser(self):
         # closing the guide changed only this browser's flag: another browser, and this one with its storage cleared,
         # opened it again
