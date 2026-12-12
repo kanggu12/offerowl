@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""What comes in, made one kind at the door: words and file names as each system hands them over.
+"""What comes in, made one kind at the door: words, file names and folders as each system hands them over.
 
 Words. A Korean syllable has two spellings: one character (composed, NFC) or its letters one after the other (decomposed,
 NFD). macOS names files with the second one, and some PDFs and copied text carry it too. Both look the same on a screen,
@@ -8,9 +8,13 @@ but no pattern here finds [가-힣] in the second: a posting kept that way had n
 it keeps (the gateway for a request and an upload's name, the readers for the text inside a file), and everything behind
 the doors has one spelling. A path that is opened is never composed: it stays as the disk gave it.
 
+Folders. A Mac shows some folders as one document (a Pages file, a photo library). What is inside is the document's own
+parts, never the person's files.
+
     nfc(text), nfc_all(value)          a text, or every text in a JSON value, composed
     on_disk(path)                      the file a composed name means, when the disk holds it in the other spelling
     zip_name(info)                     a zip member's name as its maker wrote it, composed
+    packaged(name), litter(name)       a folder that is one document; a file macOS writes for itself
 """
 import os  # the folder a file is in
 import pathlib  # paths
@@ -65,3 +69,22 @@ def zip_name(info) -> str:
             except UnicodeDecodeError:
                 continue
     return nfc(name)
+
+
+# ---------------------------------------------------------------- folders
+
+# Folders a Mac shows as one document or one program (the Finder's "Show Package Contents"). A Pages document holds a
+# preview.jpg and an Index.zip, and a photo library thousands of pictures: none of them is a file the person put there.
+PACKAGES = {".pages", ".numbers", ".key", ".rtfd", ".app", ".bundle", ".framework", ".photoslibrary", ".photolibrary", ".musiclibrary",
+            ".tvlibrary", ".imovielibrary", ".fcpbundle", ".band", ".logicx", ".xcodeproj", ".xcworkspace", ".playground", ".sparsebundle", ".download"}
+
+
+def packaged(name: str) -> bool:
+    """Is a folder of this name one document to a Mac?"""
+    return pathlib.PurePath(name).suffix.lower() in PACKAGES
+
+
+def litter(name: str) -> bool:
+    """Is a file or folder of this name one macOS writes for itself: a folder's view (.DS_Store), a file's extra data on a
+    disk of another system (._name), the same inside a zip (__MACOSX)?"""
+    return name in (".DS_Store", "__MACOSX") or name.startswith("._")

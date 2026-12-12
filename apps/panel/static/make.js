@@ -8,13 +8,15 @@
 const READABLE = /\.(pdf|docx|pptx|txt|md|json|csv|ya?ml|png|jpe?g|tiff?|bmp|webp|zip)$/i;   // what the readers take: the server's own list (apps/api/services/agent/autopilot.py READABLE), a zip too: the server opens it into its files
 const SKIP_DIRS = new Set(["node_modules", "__pycache__", "venv", "site-packages", "dist", "build", "target", "out", "tmp", "temp", "cache", "caches",  // folders that hold no career
   "appdata", "application data", "local settings", "library", "programdata", "program files", "program files (x86)", "windows", "$recycle.bin", "system volume information"]);  // and a system's own, as the server skips them
+// Folders a Mac shows as one document or one program: what is inside is its own (a Pages file's preview picture), as the server skips them (src/intake.py PACKAGES)
+const PACKAGES = /\.(pages|numbers|key|rtfd|app|bundle|framework|photoslibrary|photolibrary|musiclibrary|tvlibrary|imovielibrary|fcpbundle|band|logicx|xcodeproj|xcworkspace|playground|sparsebundle|download)$/i;
 const MAX_FILES = 80;                                                               // files one run reads, as the server caps it
 const MAX_BYTES = 60e6;                                                             // one file's bytes, as an upload is capped (web.py MAX_UPLOAD, core.js postFile)
 const PATHLIKE = /^\s*(["']?)(?:[A-Za-z]:[\\/]|\\\\|\/|~\/|file:\/\/)[^\n]*\1\s*$/;   // a line that is a path: C:\..., \\wsl..., /..., ~/..., file:///...
 
 function wanted(f) {                                                                // a file worth sending: a kind the readers know, not hidden, not in a code folder
   const path = (f.webkitRelativePath || f._path || f.name || "").split("/");        // its folders, when it came with a folder
-  if (path.some((p, i) => p.startsWith(".") || (i < path.length - 1 && SKIP_DIRS.has(p.toLowerCase())))) return false;  // hidden, or under node_modules and the like
+  if (path.some((p, i) => p.startsWith(".") || (i < path.length - 1 && (SKIP_DIRS.has(p.toLowerCase()) || PACKAGES.test(p))))) return false;  // hidden, under node_modules and the like, or inside a document that is a folder
   if (f.name.startsWith("~$")) return false;                                        // an Office lock file
   return READABLE.test(f.name) && f.size > 0 && f.size <= MAX_BYTES;                // readable and of a size an upload takes
 }
@@ -22,16 +24,17 @@ async function droppedFiles(dt, kinds = READABLE, keep = wanted) {              
   const entries = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);  // files and folders
   if (!entries.length) return [...dt.files];                                        // a browser without folders: the files as they are
   const out = [];                                                                   // the readable files found
-  let more = 0;                                                                     // readable files past the cap: only counted
+  let more = 0, left = 0;                                                           // readable files past the cap, and things dropped that no reader knows: only counted
   const walk = async (e, path, depth) => {                                          // one entry, and what is under it
     if (depth > 12) return;                                                         // a folder too deep to be a career's
     if (e.isFile) {                                                                 // a file
-      if (!kinds.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) return;   // not a kind asked for: never counted
+      if (!kinds.test(e.name) || e.name.startsWith(".") || e.name.startsWith("~$")) { if (!depth) left++; return; }   // not a kind asked for: counted when it was dropped itself, not in a folder
       if (out.length >= MAX_FILES) { more++; return; }                              // enough: the rest are counted for the note
       const f = await new Promise((ok) => e.file(ok, () => ok(null)));              // the file itself
       if (f) { f._path = path + f.name; if (keep(f)) out.push(f); }                 // with its folders, when it is one to send
       return;
     }
+    if (e.isDirectory && PACKAGES.test(e.name)) { if (!depth) left++; return; }     // a Pages document of an older Mac: a folder to the browser, one file to the person
     if (!e.isDirectory || e.name.startsWith(".") || SKIP_DIRS.has(e.name.toLowerCase())) return;   // hidden, code and system folders are skipped
     const reader = e.createReader();                                                // the folder's list comes in batches
     const all = [];                                                                 // the whole list, to read in name order
@@ -44,7 +47,7 @@ async function droppedFiles(dt, kinds = READABLE, keep = wanted) {              
     for (const x of all) await walk(x, path + e.name + "/", depth + 1);             // each, in turn
   };
   for (const e of entries) await walk(e, "", 0);                                    // each dropped thing
-  out.more = more;                                                                  // said with the start
+  out.more = more; out.left = left;                                                 // said with the start
   return out;                                                                       // filtered again by makeFrom
 }
 async function sendFiles(files) {                                                   // the files into the workspace, one request each; their ids
@@ -70,10 +73,11 @@ function postingParts(text) {                                                   
 async function makeFrom({ files = [], paths = [], posting } = {}) {                 // one run from what the person gave
   if (UI.sending) { toast(t("Wait until the files are sent.")); return; }           // one send at a time
   const take = files.filter(wanted).slice(0, MAX_FILES);                            // the files worth reading
-  const left = files.length - take.length + (files.more || 0);                      // the ones skipped, and the readable ones past the cap
+  const given0 = files.length + (files.left || 0);                                  // what the person dropped or picked
+  const left = given0 - take.length + (files.more || 0);                            // the ones skipped, and the readable ones past the cap
   const given = posting === undefined ? (UI.typed["mk-posting"] || "") : posting;   // a posting typed in its box goes with the files
   if (!take.length && !paths.length && !given.trim()) {                             // nothing to read
-    toast(files.length ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."), null, files.length ? "bad" : "info");
+    toast(given0 ? t("None of these files can be read. Use PDF, Word, PowerPoint, pictures or text.") : t("Drop files or folders, or paste their paths."), null, given0 ? "bad" : "info");
     return;
   }
   const unread = S.agent && S.agent.state === "ready" ? [] : take.filter((f) => !/\.json$/i.test(f.name));   // with the agent off only a profile file (.json) can be read

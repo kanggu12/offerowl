@@ -138,13 +138,29 @@ class Folders(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.top = pathlib.Path(tmp.name) / mac("내 서류")
-        self.top.mkdir()
-        for f, data in ((self.top / mac("이력서.txt"), mac(CV).encode()), (self.top / ".DS_Store", b"Bud1"), (self.top / mac("._이력서.txt"), b"\0\5\x16\7")):
+        pages, rich, photos = self.top / mac("자기소개.pages"), self.top / mac("메모.rtfd"), self.top / "Photos Library.photoslibrary" / "originals"  # folders a Mac shows as one document each
+        for d in (pages / "QuickLook", rich, photos):
+            d.mkdir(parents=True)
+        for f, data in ((self.top / mac("이력서.txt"), mac(CV).encode()), (self.top / ".DS_Store", b"Bud1"), (self.top / mac("._이력서.txt"), b"\0\5\x16\7"),
+                        (pages / "preview.jpg", b"\xff\xd8\xff0"), (pages / "Index.zip", b"PK"), (pages / "QuickLook" / "Preview.pdf", b"%PDF-1"),
+                        (rich / "pic.png", b"\x89PNG0"), (photos / "a.jpg", b"\xff\xd8\xff0")):
             f.write_bytes(data)
 
     def names(self, files) -> list:
         """These files by their place in the folder, in one spelling."""
         return [intake.nfc(f.relative_to(self.top).as_posix()) for f in files]
+
+    def test_only_the_persons_own_files_are_read(self):
+        files, skipped = autopilot.collect([str(self.top)])
+        self.assertEqual((["이력서.txt"], []), (self.names(files), skipped))
+        self.assertEqual(mac("이력서.txt"), files[0].name)  # the path as the disk gave it
+        self.assertEqual(["이력서.txt"], self.names(ingest.files_in([str(self.top)])))  # offerowl ingest walks as a run does
+
+    def test_a_zip_with_a_document_that_is_a_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Workspace(pathlib.Path(tmp) / "workspace")
+            got = ws.add_materials("a.zip", finder_zip([("서류/이력서.txt", CV.encode()), ("서류/자기소개.pages/preview.jpg", b"\xff\xd8\xff0")]))
+            self.assertEqual(["a - 이력서.txt"], [m["name"] for m in got])
 
     def test_a_path_as_a_mac_copies_it(self):
         want = [self.top / mac("이력서.txt")]
@@ -232,6 +248,13 @@ class Doors(PanelCase):
         end = run.read_files([], [str(f)])  # it was the run's end, with a traceback in the log
         self.assertEqual(("no_files", [{"path": str(f), "why": "not_that_kind"}]), (end["error"]["code"], end["skipped"]))
 
+    def test_the_finders_own_file_in_the_workspace_says_nothing(self):
+        (self.ws.path("jobs") / ".DS_Store").write_bytes(b"Bud1")  # the Finder showed the folder
+        with self.assertNoLogs("offerowl.workspace") if hasattr(self, "assertNoLogs") else mock.patch("logging.Logger.warning") as log:  # 3.10 has the first
+            self.ws.jobs()
+        if log is not None:  # an older Python
+            log.assert_not_called()
+
     def test_a_path_is_opened_as_the_disk_gave_it(self):
         with mock.patch.object(autopilot, "collect", return_value=([], [])) as walk:
             self.post("/api/v1/paths", {"paths": [mac("/서류/이력서.pdf")]})
@@ -267,6 +290,24 @@ class Page(PanelCase):
 
     def tearDown(self):
         self.page.close()
+
+    def drop(self, entries: str) -> str:
+        """What the page says when these are dropped: entries is a JavaScript list of the browser's own file entries."""
+        self.page.evaluate("""async (make) => {
+          const file = (name) => ({ isFile: true, name, file: (ok) => ok(new File(["x"], name)) });
+          const folder = (name, kids) => ({ isDirectory: true, name, createReader: () => { let left = kids; return { readEntries: (ok) => { const k = left; left = []; ok(k); } }; } });
+          const entries = new Function("file", "folder", "return " + make)(file, folder);
+          const files = await droppedFiles({ items: entries.map((e) => ({ webkitGetAsEntry: () => e })), files: [] });
+          window._got = { names: files.map((f) => f.name), left: files.left };
+          await makeFrom({ files });
+        }""", entries)
+        return self.page.evaluate("document.getElementById('toast') ? document.getElementById('toast').textContent : document.body.innerText")
+
+    def test_a_pages_document_dropped_is_one_file_nobody_can_read(self):
+        for dropped in ('[folder("me.pages", [file("preview.jpg")])]', '[file("me.pages")]'):  # an older Mac's folder, a newer one's file
+            said = self.drop(dropped)
+            self.assertEqual({"names": [], "left": 1}, self.page.evaluate("window._got"), dropped)  # never its preview picture
+            self.assertIn("None of these files can be read", said, dropped)  # it said "Drop files or folders" of a file just dropped
 
     def test_rules_of_a_name_kept_already_ask_before_they_replace(self):
         pack = json.loads((ROOT / "src" / "style" / "default.json").read_text(encoding="utf-8"))

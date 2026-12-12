@@ -27,7 +27,7 @@ import time  # undo coalescing
 import zlib  # a broken file's copy named by its content
 from pathlib import Path  # paths
 
-from intake import nfc, on_disk, zip_name  # src/intake.py (on the path apps/api sets): names in one spelling, whatever system made them
+from intake import nfc, on_disk, packaged, zip_name  # src/intake.py (on the path apps/api sets): names in one spelling, whatever system made them
 
 HISTORY_MAX = 50  # undo steps kept; the oldest goes first
 PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (tmp_name): <name>.<process>.<thread>.tmp
@@ -727,8 +727,9 @@ class Workspace:
                 inner = Path(zip_name(info))  # the member's path inside the zip as its maker wrote it, never used as a path here
                 if linkedin and inner.name.lower() not in self.LINKEDIN_CAREER:  # connections, messages, invitations: other people's, never read
                     continue
-                if info.is_dir() or inner.suffix.lower() not in self.ARCHIVE_KINDS or any(part.startswith((".", "__MACOSX")) for part in inner.parts):
-                    continue  # folders, kinds no reader knows, hidden files and a Mac's resource forks
+                if info.is_dir() or inner.suffix.lower() not in self.ARCHIVE_KINDS or any(part.startswith((".", "__MACOSX")) for part in inner.parts) \
+                        or any(packaged(part) for part in inner.parts[:-1]):
+                    continue  # folders, kinds no reader knows, hidden files, a Mac's resource forks, and the inside of a document that is a folder
                 if len(out) >= self.ARCHIVE_FILES or total + info.file_size > self.ARCHIVE_BYTES:  # a zip far larger than a career
                     break
                 if info.file_size > 60_000_000 or (info.compress_size and info.file_size / info.compress_size > 200):  # one member larger than any upload, or packed beyond any document (0.58 MB unpacked to 200 MB)
@@ -764,6 +765,8 @@ class Workspace:
         lists the named general editions instead (no posting, never on the board)."""
         out = []  # status records
         for d in sorted(self.path("jobs").iterdir()) if self.path("jobs").is_dir() else []:  # each job folder
+            if d.name.startswith("."):  # .DS_Store, once the Finder showed the folder: no job, and every poll wrote to the log that it could not be read
+                continue
             st = read_json(d / "status.json", None) if d.name not in self.gone else None  # its status (a job deleted for good has none)
             if isinstance(st, dict) and (removed or not st.get("removed")) and (st.get("kind") or "job") == kind:  # a real, visible one of that kind
                 out.append(st)

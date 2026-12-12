@@ -26,6 +26,7 @@ from pathlib import Path  # paths
 
 from .. import applications, documents, profile  # a job added, a build's record, the facts kept and the details filled in, as the panel's keys do
 from ...core.routing import text_field  # a request's text, or refused
+import intake  # noqa: E402  src/intake.py: a Mac's folders that are one document
 import market  # noqa: E402  src/market.py (on the path the services set): the editions a run makes, their defaults and colour
 import record  # noqa: E402  src/record.py: a role, a school, a project or an activity make a record
 
@@ -83,7 +84,8 @@ def local_path(text: str) -> Path:
 
 def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
     """The readable files under the paths the person gave, in a stable order, and what was left out and why. A folder
-    is walked with its subfolders, past hidden folders and the folders that hold code or caches. What the system would not open and what is still in iCloud alone is said."""
+    is walked with its subfolders, past hidden folders, the folders that hold code or caches, and the ones that are one document
+    on a Mac (a Pages file, a photo library). What the system would not open and what is still in iCloud alone is said."""
     files, skipped, seen = [], [], set()  # results, notes, files already taken
     looked = [0]  # files looked at: the walk stops at MAX_SEEN
 
@@ -117,7 +119,7 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
             take(p)
         elif p.is_dir():  # a folder: everything under it
             for root, dirs, names in os.walk(p, onerror=shut):  # top down, so folders can be pruned
-                dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS)  # past hidden, code and system folders
+                dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS and not intake.packaged(d))  # past hidden, code and system folders, and a Mac's documents that are folders
                 for n in sorted(names):  # files in name order
                     if looked[0] >= MAX_SEEN:  # a whole drive: what was found so far is enough
                         break

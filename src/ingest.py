@@ -15,6 +15,7 @@ It runs on the host (the LLM CLI is on the host). Without an LLM (OFFEROWL_LLM=n
 """
 import html  # entities in docx and pptx
 import json  # saving the candidates
+import os  # walking a folder
 import pathlib  # file paths
 import re  # pulling text out of XML, tidying whitespace
 import subprocess  # tesseract, and the typesetting image
@@ -250,11 +251,19 @@ def _to_text(path: pathlib.Path) -> str:
 
 
 def files_in(args) -> list[pathlib.Path]:
-    """The files to read from the folders and files given as arguments"""
+    """The files to read from the folders and files given as arguments: everything below a folder but hidden files, Office
+    lock files, and the inside of a hidden folder or of one that is a document on a Mac (a Pages file's preview picture)"""
     out = []
     for a in args:
         p = pathlib.Path(a)
-        out += sorted(x for x in p.rglob("*") if x.is_file()) if p.is_dir() else [p]  # a folder gives everything below it
+        if not p.is_dir():  # a file named itself
+            out.append(p)
+            continue
+        found = []  # this folder's
+        for root, dirs, names in os.walk(p):  # top down, so folders can be pruned
+            dirs[:] = [d for d in dirs if not d.startswith(".") and not intake.packaged(d)]  # never into these
+            found += [pathlib.Path(root) / n for n in names]
+        out += sorted(found)  # in the order of their paths
     return [p for p in out if not p.name.startswith((".", "~$"))]  # skip hidden files and Office lock files
 
 
