@@ -26,7 +26,7 @@ EXAMPLE = ROOT / "examples" / "interview" / "jobs" / "gamma-platform"  # the fic
 POSTING = ROOT / "tests" / "app" / "fixtures" / "posting_ko.md"  # a fictional posting
 
 sys.path.insert(0, str(ROOT / "src"))  # the kit's own server
-from interview import server as kit_server  # noqa: E402
+from interview import cue, server as kit_server  # noqa: E402
 from interview.job import Job  # noqa: E402
 
 try:  # the browser driver, when it is installed
@@ -319,6 +319,18 @@ class Keys:
                 at = p.locator(box).bounding_box()
                 p.mouse.click(at["x"] + at["width"] - 8 - p.evaluate("(b) => parseFloat(getComputedStyle(document.querySelector(b)).paddingRight)", box), at["y"] + at["height"] / 2 + 3)
                 self.assertEqual("", p.input_value(box))
+
+    def test_3b_the_cue_cards_columns_begin_on_one_line(self):
+        p = self.page.context.new_page()
+        try:
+            p.set_content(cue.page(Job(EXAMPLE)))  # the page the cards are printed from
+            p.wait_for_timeout(200)
+            tops = p.evaluate("""() => { const at = {}; for (const c of document.querySelectorAll('.cue')) { const b = c.getBoundingClientRect(); at[Math.round(b.left)] = Math.min(at[Math.round(b.left)] ?? 1e9, Math.round(b.top)); }
+                return Object.values(at); }""")
+            self.assertEqual(2, len(tops))
+            self.assertEqual(tops[0], tops[1])
+        finally:
+            p.close()
 
     def test_9_no_page_errors(self):
         self.assertEqual([], self.errors)
