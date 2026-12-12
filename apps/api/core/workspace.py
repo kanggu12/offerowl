@@ -27,7 +27,7 @@ import time  # undo coalescing
 import zlib  # a broken file's copy named by its content
 from pathlib import Path  # paths
 
-from intake import nfc, on_disk, packaged, zip_name  # src/intake.py (on the path apps/api sets): names in one spelling, whatever system made them
+from intake import HEIC, heic_here, nfc, on_disk, packaged, picture, zip_name  # src/intake.py (on the path apps/api sets): names in one spelling, whatever system made them
 
 HISTORY_MAX = 50  # undo steps kept; the oldest goes first
 PASSING = re.compile(r"\.\d+\.\d+\.tmp$")  # a write in progress (tmp_name): <name>.<process>.<thread>.tmp
@@ -685,7 +685,7 @@ class Workspace:
     def add_material(self, name: str, data: bytes) -> dict:
         """Keep one file in sources/ under a safe name and list it. Returns its record. A program, or a file whose bytes are not
         the kind its name says (a PDF that is no PDF), is refused: the page's own filter is not the API's."""
-        name = nfc(name)  # a file a run found in a folder, or one in a zip, comes by its own door: a Mac's name is composed here too
+        name, data = picture(nfc(name), data)  # a file a run found in a folder, or one in a zip, comes by its own door: a Mac's name is composed here too, and its HEIC picture a JPEG
         ext = Path(name).suffix.lower()
         if data[:2] == b"MZ" or data[:4] in (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe"):  # a Windows, Linux or Mac program
             raise ValueError("program")
@@ -719,6 +719,7 @@ class Workspace:
         if not (Path(name).suffix.lower() == ".zip" and zipfile.is_zipfile(io.BytesIO(data))):  # one ordinary file
             return [self.add_material(name, data)]
         out, total = [], 0  # the records, the bytes unpacked so far
+        kinds = self.ARCHIVE_KINDS | set(HEIC if heic_here() else ())  # an iPhone's pictures too, where they can be read
         stem = Path(nfc(name)).stem[:60]  # the zip's name, before each file's: composed first, or 60 letters could be twenty syllables and a piece of one
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             names = {Path(zip_name(i)).name.lower() for i in z.infolist()}  # what the zip holds
@@ -727,7 +728,7 @@ class Workspace:
                 inner = Path(zip_name(info))  # the member's path inside the zip as its maker wrote it, never used as a path here
                 if linkedin and inner.name.lower() not in self.LINKEDIN_CAREER:  # connections, messages, invitations: other people's, never read
                     continue
-                if info.is_dir() or inner.suffix.lower() not in self.ARCHIVE_KINDS or any(part.startswith((".", "__MACOSX")) for part in inner.parts) \
+                if info.is_dir() or inner.suffix.lower() not in kinds or any(part.startswith((".", "__MACOSX")) for part in inner.parts) \
                         or any(packaged(part) for part in inner.parts[:-1]):
                     continue  # folders, kinds no reader knows, hidden files, a Mac's resource forks, and the inside of a document that is a folder
                 if len(out) >= self.ARCHIVE_FILES or total + info.file_size > self.ARCHIVE_BYTES:  # a zip far larger than a career

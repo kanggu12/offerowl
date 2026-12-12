@@ -58,7 +58,7 @@ def career_folder(root: pathlib.Path) -> pathlib.Path:
     (f / ".git" / "config.txt").write_text("not a career", encoding="utf-8")  # skipped with its folder
     (f / "node_modules" / "x" / "readme.md").write_text("a package", encoding="utf-8")  # skipped with its folder
     (f / "~$draft.docx").write_bytes(b"lock")  # an Office lock file: skipped
-    (f / "photo.heic").write_bytes(b"x")  # not a kind the readers know: skipped
+    (f / "photo.psd").write_bytes(b"x")  # not a kind the readers know: skipped
     return f
 
 

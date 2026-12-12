@@ -88,10 +88,13 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
     on a Mac (a Pages file, a photo library). What the system would not open and what is still in iCloud alone is said."""
     files, skipped, seen = [], [], set()  # results, notes, files already taken
     looked = [0]  # files looked at: the walk stops at MAX_SEEN
+    kinds = READABLE | set(intake.HEIC if intake.heic_here() else ())  # an iPhone's pictures too, where this computer can turn them into JPEGs
 
-    def take(p: Path) -> None:  # one file, if it is readable and not too large
+    def take(p: Path, named: bool = False) -> None:  # one file, if it is readable and not too large; named: the person pointed at it itself
         looked[0] += 1  # one more looked at
-        if p.suffix.lower() not in READABLE:  # not a kind the readers know
+        if p.suffix.lower() not in kinds:  # not a kind the readers know
+            if named and p.suffix.lower() in intake.HEIC:  # a picture that could be read after all: what to do is said
+                skipped.append({"path": str(p), "why": "heic"})
             return
         try:
             size = p.stat().st_size  # its size
@@ -116,7 +119,7 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
             continue
         p = local_path(str(text))  # in this machine's form
         if p.is_file():  # one file
-            take(p)
+            take(p, named=True)
         elif p.is_dir():  # a folder: everything under it
             for root, dirs, names in os.walk(p, onerror=shut):  # top down, so folders can be pruned
                 dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d.lower() not in SKIP_DIRS and not intake.packaged(d))  # past hidden, code and system folders, and a Mac's documents that are folders
@@ -125,7 +128,7 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
                         break
                     if not n.startswith(("~$", ".")):  # Office lock files and hidden files
                         take(Path(root) / n)
-                    elif (m := ICLOUD.fullmatch(n)) and Path(m.group(1)).suffix.lower() in READABLE:  # a file that is in iCloud and not on this Mac
+                    elif (m := ICLOUD.fullmatch(n)) and Path(m.group(1)).suffix.lower() in kinds:  # a file that is in iCloud and not on this Mac
                         skipped.append({"path": str(Path(root) / m.group(1)), "why": "in_icloud"})
                 if looked[0] >= MAX_SEEN:  # and no other folder either
                     dirs[:] = []  # no deeper
@@ -271,17 +274,17 @@ def merge_requests(old: tuple | None, new: tuple) -> tuple:
 
 
 def nothing_there(skipped: list[dict]) -> str:
-    """Why the paths gave no file, as the refusal says it: the system would not open what is there, it is in iCloud alone, or
-    nothing readable is there."""
+    """Why the paths gave no file, as the refusal says it: the system would not open what is there, it is in iCloud alone, it is
+    an iPhone's picture on a computer that cannot turn it, or nothing readable is there."""
     why = {s["why"] for s in skipped}  # every reason met
-    return "paths_no_access" if "no_access" in why else "paths_in_icloud" if "in_icloud" in why else "no_files_at_paths"
+    return "paths_no_access" if "no_access" in why else "paths_in_icloud" if "in_icloud" in why else "heic" if "heic" in why else "no_files_at_paths"
 
 
 def paths_check(api, paths: list[str]) -> dict:
     """What a run would find at the paths a person typed, read and started nothing (GET /api/v1/paths): how many files it
     would read, what it would leave out and why, and the refusal POST /api/v1/autopilot answers for these paths alone
     ("no_files_at_paths": nothing readable there, "paths_no_access": the system would not open it, "paths_in_icloud": it is in
-    iCloud and not on this Mac; "needs_agent_files": files only the agent reads, with none chosen; ""
+    iCloud and not on this Mac, "heic": an iPhone's picture this computer cannot turn into a JPEG; "needs_agent_files": files only the agent reads, with none chosen; ""
     when a run would start). The panel asks it first, so a path that holds nothing is said under its box in words, never a
     refused request (the 400 was a console error on a first try)."""
     paths = [x for x in paths if x.strip()][:50]  # as start() takes them

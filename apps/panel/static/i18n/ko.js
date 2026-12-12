@@ -1090,6 +1090,8 @@ CATALOGS.ko = {
   "A resume in English; with a posting, a cover letter and interview scripts too.": "영어 이력서를 만듭니다. 공고를 넣으면 자기소개서와 면접 대본도 만듭니다.",
   // 0.17.0: a posting or an offer letter brought in as a file, the closing day, the offer and its check, the mails
   "Add from a file": "파일로 추가", "Reading the file…": "파일을 읽는 중…", "The file could not be sent. Try again.": "파일을 보내지 못했습니다. 다시 해 주세요.",
+  "Only a Mac reads a HEIC picture. Save it as JPEG or PNG, then add that.": "HEIC 사진은 Mac에서만 읽습니다. JPEG나 PNG로 저장해서 다시 넣어 주세요.",
+  "This Mac could not read that HEIC picture. Save it as JPEG or PNG, then add that.": "이 Mac에서 그 HEIC 사진을 읽지 못했습니다. JPEG나 PNG로 저장해서 다시 넣어 주세요.",
   "Use a picture, a PDF, or a Word, HWP or HWPX file.": "그림, PDF, Word, HWP, HWPX 파일을 넣어 주세요.",
   "That file has no text Offerowl can read. Paste its text instead.": "Offerowl이 읽을 수 있는 글자가 없는 파일입니다. 내용을 붙여 넣어 주세요.",
   "Reading an HWP file needs LibreOffice on this PC. Save it as HWPX or PDF, or paste its text.": "HWP 파일을 읽으려면 이 PC에 LibreOffice가 있어야 합니다. HWPX나 PDF로 저장하거나 내용을 붙여 넣어 주세요.",

@@ -459,7 +459,7 @@ async function questionsFromFile(jid, f) {                                      
   try {
     const r = await postFile(`/api/v1/jobs/questions/file?job=${enc(jid)}`, f);
     const j = await r.json().catch(() => ({}));                                     // its answer
-    if (r.ok) questionsSaid(j); else toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad");   // counted as a paste is (views.js)
+    if (r.ok) questionsSaid(j); else toast(/^heic/.test(j.what || "") ? errorText({ message: j.what }) : t("No question was found in it. Paste the form's questions as they appear."), null, "bad");   // counted as a paste is (views.js)
   } catch (_) { toast(t("No question was found in it. Paste the form's questions as they appear."), null, "bad"); }
   refresh();                                                                        // the card shows them
 }
@@ -467,8 +467,8 @@ $("photopick").addEventListener("change", async (e) => {                        
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;                 // one picture
   try {
     const r = await postFile("/api/v1/photo", f);
-    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : t("Use a JPEG or PNG photo."), null, "bad"); return; }   // refused
-    const j = await r.json().catch(() => ({}));                                    // the old photo's place in the Trash, if there was one
+    const j = await r.json().catch(() => ({}));                                    // the old photo's place in the Trash, if there was one, or why not
+    if (!r.ok) { toast(r.status === 413 ? t("That picture is too large.") : /^heic/.test(j.what || "") ? errorText({ message: j.what }) : t("Use a JPEG or PNG photo."), null, "bad"); return; }   // refused
     if (j.replaced) {                                                               // changed: the one before waits in the Trash, and Undo puts it back
       UI.trashUndo = { id: j.replaced, step: S.undo_id || null, what: t("Your photo"), done: t("Photo put back.") };
       toast(t("The photo was changed. The old one is in the Trash."), { words: t("Undo"), run: () => { UI.trashUndo = null; return act("/api/v1/removed/restore", { id: j.replaced }, t("Photo put back.")); } }, "done");

@@ -161,6 +161,13 @@ def ocr(path: pathlib.Path, block: bool = False) -> str:
     since a screen's small letters read badly at their own size"""
     import tempfile  # a folder for this reading's copies, removed with it
     with tempfile.TemporaryDirectory(prefix="offerowl-ocr-") as scratch:  # the enlarged copy of a person's screenshot never stays behind
+        if path.suffix.lower() in intake.HEIC:  # an iPhone's picture: read from a JPEG of it
+            try:
+                name, data = intake.picture("picture" + path.suffix, path.read_bytes())  # turned where this computer can (a Mac)
+            except ValueError:  # it cannot, or the file is broken: no text
+                return ""
+            path = pathlib.Path(scratch) / name
+            path.write_bytes(data)
         return intake.nfc(_ocr(path, block, pathlib.Path(scratch)))  # whatever spelling the engine writes
 
 
@@ -240,7 +247,7 @@ def to_text(path: pathlib.Path) -> str:
 def _to_text(path: pathlib.Path) -> str:
     """to_text(), the words as the file spells them"""
     suf = path.suffix.lower()  # extension
-    if suf in IMAGES:  # image: OCR
+    if suf in IMAGES + intake.HEIC:  # image: OCR
         return ocr(path)
     if suf in (".md", ".txt", ".csv", ".json", ".yaml", ".yml"):  # already text
         return path.read_text(encoding="utf-8", errors="replace")

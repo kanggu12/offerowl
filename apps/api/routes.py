@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging  # bugs go to the log
 import re  # the schemas' path
 
-from intake import nfc, nfc_all  # src/intake.py (on the path apps/api sets): every word and name that comes in, in one spelling
+from intake import nfc, nfc_all, picture  # src/intake.py (on the path apps/api sets): every word and name that comes in, in one spelling
 
 from .core.routing import JSON, NotFound, matches, text_field  # the answers' shapes, how a route's matcher is read, a request's text
 from .core.workspace import HISTORY_MAX  # the undo steps a workspace keeps: the most one request can take back
@@ -215,7 +215,9 @@ class Router:
         try:
             self.api.ws.forget_mine()  # a kept-alive connection's thread served an earlier write: its step is not this one's
             try:
-                got = route.handler(self.api, query, nfc(name) if isinstance(name, str) else name, data)  # the service keeps it, its name in one spelling (a Mac's Finder hands 이력서.pdf over letter by letter)
+                if isinstance(name, str) and isinstance(data, bytes):  # one file (a backup has no name and is never in memory)
+                    name, data = picture(nfc(name), data)  # an iPhone's HEIC goes on as a JPEG, whichever door it came by; refused in its own words where this computer cannot turn it
+                got = route.handler(self.api, query, name, data)  # the service keeps it, its name in one spelling (a Mac's Finder hands 이력서.pdf over letter by letter)
             except ValueError as exc:  # a kind it does not take, a file that is not what its name says, no such job
                 return 400, {"error": "bad_request", "what": str(exc)}
             answer = {"ok": True, **(got or {})}  # what was kept: the page draws it

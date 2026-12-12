@@ -424,6 +424,9 @@ sizes, times, tokens and error codes, never text. `calls`, `median` (seconds, p5
 
 ### Writes (POST)
 
+A file sent to any of these routes that is a HEIC picture (an iPhone's, by its bytes) goes on as a JPEG on a Mac, by the
+system's own converter (`src/intake.py`). Elsewhere it is refused with `heic`, and a broken one with `heic_unreadable`.
+
 | Path | Body | What it does |
 |---|---|---|
 | `/api/v1/autopilot` | `{ids, paths, posting, url, theme, max_pages}` or `{again: job}` | `max_pages` is 1 to 7. One run from files to finished documents (task `autopilot`, apps/api/services/agent/autopilot.py): the uploaded `ids` and the files under `paths`, read, kept, written, translated, the deck's figures drawn, typeset, and copied to the Desktop; with a posting, its job, the cover letter and ten interview scripts. A posting alone tailors the facts already kept. `again` makes one edition's PDFs once more; `job` makes the documents of a job already added. While a run goes, a new one waits for it (`queued: true`), and several that wait are merged (their files together, the newer posting). Answers the files found, those skipped and an estimate of calls and minutes. The finished run's `result` names the editions it made (`langs`), the files on the Desktop and `stopped`. With no agent ready (off, not installed or signed out) a posting is refused at once with `needs_agent_posting`, before any application is made of it, as files only the agent reads are refused with `needs_agent_files` |

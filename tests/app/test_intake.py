@@ -12,6 +12,7 @@ import shutil  # is node here?
 import subprocess  # the recognition script, run by node with the Mac's parts stood in for
 import sys  # the import path, the system the code thinks it is on
 import tempfile  # a folder per check
+import types  # the system as one module sees it
 import unicodedata  # the spelling macOS uses
 import unittest  # the runner
 import urllib.error  # a refused upload
@@ -31,6 +32,11 @@ import resume  # noqa: E402  an output's name
 from apps.api.core.workspace import Workspace  # noqa: E402  the files
 from apps.api.services.agent import autopilot  # noqa: E402  a run's folder walk
 from test_panel import PanelCase, q  # noqa: E402  one server and workspace per class
+
+try:  # the pictures' turns, when it is installed
+    from PIL import Image
+except ImportError:  # no Pillow here
+    Image = None
 
 try:  # the browser driver, when it is installed
     from playwright.sync_api import sync_playwright
@@ -190,6 +196,44 @@ class Folders(unittest.TestCase):
         self.assertEqual("paths_in_icloud", autopilot.nothing_there(skipped))
 
 
+HEIC = b"\0\0\0\x24ftypheic\0\0\0\0mif1heic" + b"\0" * 40  # how an iPhone's picture starts
+
+
+def half(turn: int = 1, size=(80, 40)) -> bytes:
+    """A JPEG whose left half is red and right half blue as stored, with the camera's note that it is to be turned so."""
+    im = Image.new("RGB", size, (220, 20, 20))
+    im.paste((20, 20, 220), (size[0] // 2, 0, *size))
+    note = Image.Exif()
+    note[0x0112] = turn  # Orientation
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=95, exif=note)
+    return out.getvalue()
+
+
+def colours(data: bytes) -> tuple:
+    """(width, height, the colour at the top left, the colour at the bottom right) of a picture as stored."""
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    name = lambda p: "red" if p[0] > 150 else "blue"
+    return im.width, im.height, name(im.getpixel((3, 3))), name(im.getpixel((im.width - 4, im.height - 4)))
+
+
+def a_mac(made):
+    """src/intake.py as it runs on a Mac whose sips turns every HEIC into these bytes (None: it makes no file)."""
+    def sips(cmd, **kw):  # sips -s format jpeg ... in.heic --out out.jpg
+        assert cmd[0] == "sips" and cmd[-2] == "--out" and cmd[1:4] == ["-s", "format", "jpeg"] and str(cmd[-1]).isascii(), cmd
+        assert intake.is_heic(pathlib.Path(cmd[-3]).read_bytes()), "not the picture itself"
+        if made is not None:
+            pathlib.Path(cmd[-1]).write_bytes(made)
+        return types.SimpleNamespace(returncode=0)
+    return mock.patch.multiple(intake, sys=types.SimpleNamespace(platform="darwin"), shutil=types.SimpleNamespace(which=lambda n: "/usr/bin/" + n),
+                               subprocess=types.SimpleNamespace(run=sips, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired))
+
+
+def no_mac():
+    """src/intake.py as it runs on Windows or Linux."""
+    return mock.patch.object(intake, "sys", types.SimpleNamespace(platform="linux"))
+
+
 # macOS's script runner and its Vision framework, as apps/api/macocr.js calls them, for node: FOUND holds what the recognition
 # finds, HAS the languages this macOS reads, and what the script asked for is printed on stderr
 VISION = """
@@ -262,6 +306,64 @@ class MacOcr(unittest.TestCase):
         self.assertEqual(["en-US"], run("text", "file:///a.png", has=("en-US",))[1]["langs"])  # macOS 12 reads no Korean, and asking for it fails the whole reading
 
 
+@unittest.skipIf(Image is None, "Pillow is not installed")
+class Pictures(unittest.TestCase):
+    """An iPhone's HEIC, and a picture stored on its side."""
+
+    def test_a_heic_is_a_jpeg_by_its_bytes_not_its_name(self):
+        with a_mac(half()):
+            for name in ("IMG_0001.HEIC", "증명사진.heif", "IMG_0001.jpg"):  # the last renamed by someone
+                got, data = intake.picture(name, HEIC)
+                self.assertEqual((name.rpartition(".")[0] + ".jpg", half()), (got, data))
+        for name, data in (("a.heic", half()), ("a.HEIF", half())):  # a JPEG some program named so needs no Mac
+            with no_mac():
+                self.assertEqual(("a.jpg", data), intake.picture(name, data))
+        self.assertEqual(("이력서.pdf", b"%PDF-1"), intake.picture("이력서.pdf", b"%PDF-1"))  # anything else as it came
+
+    def test_where_it_cannot_be_turned_the_reason_is_named(self):
+        with no_mac(), self.assertRaisesRegex(ValueError, "^heic$"):
+            intake.picture("IMG_0001.HEIC", HEIC)
+        with a_mac(None), self.assertRaisesRegex(ValueError, "^heic_unreadable$"):  # a file cut short
+            intake.picture("IMG_0001.HEIC", HEIC)
+
+    def test_a_portrait_comes_out_upright(self):
+        want = {1: (80, 40, "red", "blue"), 3: (80, 40, "blue", "red"), 6: (40, 80, "red", "blue"), 8: (40, 80, "blue", "red")}  # as a browser shows each note
+        for turn, seen in want.items():
+            with a_mac(half(turn)):
+                self.assertEqual(seen, colours(intake.picture("a.heic", HEIC)[1]), turn)
+            self.assertEqual(None if turn == 1 else seen, (lambda d: d and colours(d))(intake.upright(half(turn))), turn)
+        for turn in range(2, 9):  # all eight against Pillow's own reading of the note
+            self.assertEqual(colours(self.seen(half(turn))), colours(intake.upright(half(turn))), turn)
+
+    @staticmethod
+    def seen(data: bytes) -> bytes:
+        """The picture as Pillow's exif_transpose turns it."""
+        from PIL import ImageOps
+        out = io.BytesIO()
+        ImageOps.exif_transpose(Image.open(io.BytesIO(data))).save(out, "JPEG", quality=95)
+        return out.getvalue()
+
+    def test_the_command_reads_one_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = pathlib.Path(tmp) / "IMG_0001.HEIC"
+            f.write_bytes(HEIC)
+            with a_mac(half()), mock.patch.object(ingest, "_ocr", side_effect=lambda p, block, scratch: f"{p.name} {p.read_bytes()[:2].hex()}"):
+                self.assertEqual("picture.jpg ffd8", ingest.to_text(f))
+            with no_mac():
+                self.assertEqual("", ingest.to_text(f))  # reported as a file without text, as any it cannot read
+
+    def test_a_folder_gives_them_where_they_can_be_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = pathlib.Path(tmp) / "IMG_0001.HEIC"
+            f.write_bytes(HEIC)
+            with a_mac(half()):
+                self.assertEqual(([f], []), autopilot.collect([tmp]))
+            with no_mac():
+                self.assertEqual(([], []), autopilot.collect([tmp]))  # in a folder: left out as any kind without a reader
+                files, skipped = autopilot.collect([str(f)])  # pointed at itself: what to do is said
+                self.assertEqual(([], "heic"), (files, autopilot.nothing_there(skipped)))
+
+
 class Doors(PanelCase):
     """Every door of the panel, given what a Mac gives."""
 
@@ -313,6 +415,31 @@ class Doors(PanelCase):
         self.post("/api/v1/facts/keep-all", {})
         self.assertEqual("ko", self.srv.RequestHandlerClass.panel.tasks.profile_lang())  # its letters were counted as no Korean: the Korean edition was an English one's copy
         self.assertTrue(composed(json.dumps(self.get("/api/v1/profile"), ensure_ascii=False)))
+
+    @unittest.skipIf(Image is None, "Pillow is not installed")
+    def test_an_iphones_picture_at_every_door(self):
+        jid = self.post("/api/v1/jobs", {"posting": POSTING, "company": "감마클라우드"})["job"]
+        doors = ["/api/v1/photo", "/api/v1/materials", "/api/v1/jobs/upload", f"/api/v1/jobs/questions/file?job={q(jid)}", f"/api/v1/jobs/offer/letter?job={q(jid)}", f"/api/v1/jobs/materials?job={q(jid)}"]
+        with no_mac():  # Windows, Linux: refused by a name the page has words for
+            for door in doors:
+                code, out = self.up(door, "IMG_0001.HEIC", HEIC)
+                self.assertEqual((400, "heic"), (code, out.get("what")), door)
+        read = []  # what the recognition was given
+
+        def ocr(path, block=False):
+            read.append((path.suffix, path.read_bytes()[:3]))
+            return POSTING + "\n1. 지원 동기를 써 주세요. (500자)\n"
+        with a_mac(half(6)), mock.patch.object(ingest, "ocr", side_effect=ocr):
+            answers = {door.split("?")[0]: self.up(door, mac("사진 1.HEIC"), HEIC) for door in doors}
+        self.assertEqual({200}, {code for code, _ in answers.values()}, answers)
+        self.assertEqual([(".jpg", b"\xff\xd8\xff")] * 3, read)  # the posting, the form and the letter
+        self.assertEqual((40, 80, "red", "blue"), colours(self.ws.path("profile", "photo.jpg").read_bytes()))  # upright
+        src = answers["/api/v1/materials"][1]["material"]
+        self.assertEqual(("사진 1.jpg", "image"), (src["name"], src["kind"]))
+        self.assertTrue(self.ws.material_path(src).read_bytes().startswith(b"\xff\xd8\xff"))
+        self.assertEqual("jpg", answers["/api/v1/jobs/materials"][1]["material"]["kind"])
+        with a_mac(half()):  # in a zip, and found by a run
+            self.assertEqual(["앨범 - IMG_0002.jpg"], [m["name"] for m in self.ws.add_materials("앨범.zip", finder_zip([("앨범/IMG_0002.HEIC", HEIC)]))])
 
     def test_a_word_file_with_a_password_stops_no_run(self):
         f = self.tmp / "잠긴 이력서.docx"
@@ -382,6 +509,16 @@ class Page(PanelCase):
             said = self.drop(dropped)
             self.assertEqual({"names": [], "left": 1}, self.page.evaluate("window._got"), dropped)  # never its preview picture
             self.assertIn("None of these files can be read", said, dropped)  # it said "Drop files or folders" of a file just dropped
+
+    def test_an_iphones_picture_away_from_a_mac_says_what_to_do(self):
+        self.page.evaluate("S.agent = { ...(S.agent || {}), state: 'ready' }")  # an agent, so the files are sent
+        data = json.dumps(list(HEIC))
+        with no_mac():
+            self.page.evaluate(f"makeFrom({{ files: [new File([new Uint8Array({data})], 'IMG_0001.HEIC')] }})")
+            self.page.wait_for_function("document.getElementById('toast').textContent.includes('IMG_0001.HEIC')", timeout=8000)
+            self.assertIn("Save it as JPEG or PNG", self.page.evaluate("document.getElementById('toast').textContent"))  # it said the file could not be added, and not why
+            self.page.set_input_files("#photopick", {"name": "IMG_0001.HEIC", "mimeType": "image/heic", "buffer": HEIC})
+            self.page.wait_for_function("document.getElementById('toast').textContent.startsWith('Only a Mac')", timeout=8000)
 
     def test_rules_of_a_name_kept_already_ask_before_they_replace(self):
         pack = json.loads((ROOT / "src" / "style" / "default.json").read_text(encoding="utf-8"))

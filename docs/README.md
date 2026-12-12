@@ -128,7 +128,7 @@ Everything Offerowl writes comes from here.
   <img alt="The profile: your details and your files on the left, and the kept facts on the right, each with the source's own words and buttons to keep, edit or drop it" src="assets/guide-profile-light.png">
 </picture>
 
-- **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG or a PNG,
+- **Your details**: name, contact, headline and introduction, saved as you type, and the resume's **photo**: a JPEG, a PNG or, on a Mac, an iPhone's HEIC,
   printed in a 3:4 cell beside your name on a Korean edition. An English edition, written for employers who expect none,
   leaves it out unless you turn it on for that edition. A PNG with a transparent background is set on a studio
   backdrop in the colour of the theme you choose, lit from behind your head, so the photo follows every theme; a photo

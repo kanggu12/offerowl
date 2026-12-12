@@ -507,6 +507,8 @@ function errorText(e) {                                                         
     // 0.17.0: a posting or an offer letter brought in as a file, the offer's terms and the mails (apps/api/services/applications)
     file_kind: t("Use a picture, a PDF, or a Word, HWP or HWPX file."),
     file_empty: t("That file has no text Offerowl can read. Paste its text instead."),
+    heic: t("Only a Mac reads a HEIC picture. Save it as JPEG or PNG, then add that."),   // an iPhone's picture, where the system has no converter of its own (src/intake.py)
+    heic_unreadable: t("This Mac could not read that HEIC picture. Save it as JPEG or PNG, then add that."),
     hwp_office: t("Reading an HWP file needs LibreOffice on this PC. Save it as HWPX or PDF, or paste its text."),
     hwp_unreadable: t("LibreOffice could not read that HWP file. Save it as HWPX or PDF, or paste its text."),
     offer: t("Those terms could not be kept. Open the application again."),
