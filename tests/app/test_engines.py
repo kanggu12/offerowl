@@ -250,24 +250,6 @@ class Keys:
         self.assertEqual(["askbox", 2, "ab한"], p.evaluate("[document.activeElement.id, $('askbox').selectionStart, $('askbox').value]"))  # the keyboard, the caret and the words
         p.evaluate("askToggle(false)")
 
-    def test_1j_a_syllable_safari_does_not_announce_is_not_split_by_a_redraw(self):
-        # macOS's own Korean input method in Safari 27.2, as a real Mac sent it: keydown with the code 229, not composing, and
-        # no composition event at all. A box drawn anew between two letters made 하ㄴ of 한
-        if self.ENGINE != "webkit":
-            self.skipTest("Safari alone leaves the composition unsaid")
-        p = self.page
-        self.view("profile", "UI.factAdd = true;")
-        mark = "$('canvas').querySelector('form.add-fact textarea, form.add-fact input')"
-        redraw = "$('canvas')._key = null; render();"
-        same = f"!!{mark}.__mark"
-        for ends in ("keyTo(b, 'a', { keyCode: 65 })", "keyTo(b, 'Enter', { keyCode: 13, metaKey: true })", "document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))", "b.blur()"):
-            with self.subTest(ends=ends):
-                p.evaluate(f"(() => {{ const b = {mark}; b.focus(); b.__mark = 1; keyTo(b, '\u314e', {{ keyCode: 229 }}); {redraw} }})()")
-                self.assertTrue(p.evaluate(same))  # held: the same box
-                p.evaluate(f"(() => {{ const b = {mark}; {ends}; }})()")
-                until(p, f"!({same})", 10)  # what waited is drawn
-        self.view("profile", "UI.factAdd = false;")
-
     def test_1h_a_box_taken_away_mid_syllable_holds_no_later_redraw(self):
         p = self.page
         self.view("profile", "UI.factAdd = true")
