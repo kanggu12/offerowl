@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Extracts fact candidates from a folder of source material.
 
-Turns the files in a folder (md, txt, pdf, docx, pptx, images; scanned PDFs and images go through tesseract OCR) into
+Turns the files in a folder (md, txt, pdf, docx, pptx, images; scanned PDFs and images go through OCR) into
 text and asks the LLM (src/llm.py) for fact candidates piece by piece. Every candidate comes with a verbatim quote, which
 is checked against the real source text, and a candidate whose quote is not there is dropped (the first guard against
 invented facts). A person confirms the remaining candidates before they move into the profile (docs/DOCUMENTS.md).
@@ -136,9 +136,26 @@ def win_ocr(picture) -> str:
     return ""
 
 
+def mac_ocr(pictures: list, rows: bool = False) -> str:
+    """Pictures read by the recognition macOS ships (Vision, through apps/api/macocr.js), one after the other with a blank line
+    between: one start of the engine for all the pages of a scan, since the start is most of the time one takes. rows reads a
+    form's lines from the top down instead of block by block. Empty when this Mac could not read them."""
+    script = ROOT / "apps" / "api" / "macocr.js"  # beside the API, in the repository and in the app alike
+    addresses = [pathlib.Path(p).resolve().as_uri() for p in pictures]  # plain ASCII, whatever the file is named
+    try:
+        r = subprocess.run(["osascript", "-l", "JavaScript", str(script), "rows" if rows else "text", *addresses],
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=60 + 20 * len(addresses))  # 3 s a page where it was timed; never left waiting
+        texts = json.loads(r.stdout) if r.returncode == 0 else []  # a list of texts, in the pictures' order
+    except (OSError, subprocess.TimeoutExpired, ValueError):  # no osascript, it hung, or it printed something else
+        return ""
+    if not isinstance(texts, list) or not any(isinstance(t, str) and t.strip() for t in texts):  # something else, or blank pages alone: no text
+        return ""
+    return "\n\n".join(str(t) for t in texts)
+
+
 def ocr(path: pathlib.Path, block: bool = False) -> str:
-    """Reads a scanned PDF or an image with tesseract (Korean and English): the one on this PC when there is one, else the
-    one in the typesetting image. A PDF is turned into a 300 dpi image per page and then read, an image is read directly.
+    """Reads a scanned PDF or an image (Korean and English) with what this PC has: on a Mac the system's own recognition, then
+    tesseract, then on Windows the system's own, else the tesseract in the typesetting image. A PDF is turned into a 300 dpi image per page and then read, an image is read directly.
     Pages are separated by two blank lines. Empty text when neither is here: the caller reports a file it could not read.
     block reads a screenshot of a form as one block of lines in order (tesseract's --psm 6), from a copy twice the size,
     since a screen's small letters read badly at their own size"""
@@ -151,6 +168,16 @@ def _ocr(path: pathlib.Path, block: bool, scratch: pathlib.Path) -> str:
     """ocr(), with a folder for its copies."""
     import shutil  # is tesseract here?
     import tempfile  # the page pictures
+    if sys.platform == "darwin":  # every Mac reads pictures itself, and reads Korean; a tesseract from Homebrew has no Korean until it is added
+        if path.suffix.lower() != ".pdf":  # an image is read directly, at its own size
+            text = mac_ocr([path], block)
+        elif pdftools.reader():  # a scanned PDF: its pages as pictures first
+            with tempfile.TemporaryDirectory() as tmp:
+                text = mac_ocr(pdftools.render_png(path, pathlib.Path(tmp) / "pg", dpi=300))
+        else:
+            text = ""
+        if text:  # else tesseract below, where it is installed
+            return text
     psm = ["--psm", "6"] if block else []  # a form's lines in order, never split into columns
     if block and path.suffix.lower() != ".pdf":  # a screenshot: twice the size, when Pillow is here
         try:

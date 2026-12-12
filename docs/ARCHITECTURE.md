@@ -49,7 +49,7 @@ git's two settings (`.gitignore`, `.gitattributes`).
   <img alt="How one sentence is made. A fact you confirmed carries the source&#x27;s own words. The AI backend drafts the sentence from that evidence and cites its ids. The fact check holds every number, name, tool and claim against the evidence: a sentence that fails is stopped, rewritten once from the same evidence, and dropped if it still fails. The style pack checks the wording. The page is typeset, the layout is checked, and then it can be exported" src="assets/diagram-sentence-light.svg">
 </picture>
 
-1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through Windows' own OCR or Tesseract; `apps/api/core/workspace.py` opens zip files and LinkedIn's data export into them) and asks the backend for fact
+1. **Evidence.** `src/ingest.py` turns files into text (PDF, DOCX, PPTX, images through the OCR of Windows (`apps/api/winocr.ps1`) or of macOS (`apps/api/macocr.js`), or Tesseract; `apps/api/core/workspace.py` opens zip files and LinkedIn's data export into them) and asks the backend for fact
    candidates, each with a quote. A candidate whose quote is not in the source is dropped. A person keeps, edits or drops
    the rest, and only kept facts reach the profile.
    Every word and file name that comes in is first put in one spelling (`src/intake.py`): macOS writes a Korean syllable as

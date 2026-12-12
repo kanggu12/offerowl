@@ -8,6 +8,8 @@ import io  # zips and pictures made in memory
 import json  # a profile file, the requests
 import os  # names with no Unicode of this system's own
 import pathlib  # paths
+import shutil  # is node here?
+import subprocess  # the recognition script, run by node with the Mac's parts stood in for
 import sys  # the import path, the system the code thinks it is on
 import tempfile  # a folder per check
 import unicodedata  # the spelling macOS uses
@@ -186,6 +188,78 @@ class Folders(unittest.TestCase):
         files, skipped = autopilot.collect([str(self.top)])
         self.assertEqual(([], "in_icloud"), (files, skipped[0]["why"]))
         self.assertEqual("paths_in_icloud", autopilot.nothing_there(skipped))
+
+
+# macOS's script runner and its Vision framework, as apps/api/macocr.js calls them, for node: FOUND holds what the recognition
+# finds, HAS the languages this macOS reads, and what the script asked for is printed on stderr
+VISION = """
+const fs = require("fs"), vm = require("vm"), [script, found, has, ...args] = process.argv.slice(1);
+const FOUND = JSON.parse(found), list = (a) => ({ count: a.length, objectAtIndex: (i) => a[i] }), asked = {};
+const $ = Object.assign((v) => v, {
+  NSURL: { URLWithString: (u) => u },
+  VNRecognizeTextRequest: { alloc: { get init() { return { supportedRecognitionLanguagesAndReturnError: () => JSON.parse(has), results: list([]), asked }; } } },
+  VNImageRequestHandler: { alloc: { initWithURLOptions: (url) => ({ performRequestsError: ([req]) => {
+    if (!url.startsWith("file:///") || /[^\\x00-\\x7f]/.test(url)) throw new Error("not a plain address: " + url);
+    asked.langs = req.recognitionLanguages; asked.level = req.recognitionLevel;
+    if (url.endsWith("broken.png")) return false;
+    req.results = list(FOUND.map(([string, x, y, width, height]) => ({ boundingBox: { origin: { x, y }, size: { width, height } }, topCandidates: () => list([{ string }]) })));
+    return true; } }) } },
+});
+const box = { $, ObjC: { import: () => {}, unwrap: (v) => v, deepUnwrap: (v) => v } };
+vm.createContext(box); vm.runInContext(fs.readFileSync(script, "utf8"), box);
+process.stdout.write(box.run(args)); process.stderr.write(JSON.stringify(asked));
+"""
+
+
+class MacOcr(unittest.TestCase):
+    """A picture on a Mac is read by the recognition macOS ships (src/ingest.py, apps/api/macocr.js), with nothing installed."""
+
+    def read(self, name: str, answer, block: bool = False, which=None) -> tuple:
+        """(the text, the commands started) for a file of this name on a Mac whose osascript answers so."""
+        calls = []
+
+        def run(cmd, **kw):  # osascript prints JSON in plain ASCII, and one harmless line on stderr in a virtual Mac
+            calls.append(cmd)
+            if cmd[0] != "osascript":  # a tesseract someone installed
+                return mock.Mock(returncode=0, stdout="from tesseract")
+            if isinstance(answer, Exception):
+                raise answer
+            return mock.Mock(returncode=0 if answer is not None else 1, stdout=json.dumps(answer).encode(), stderr=b"IOServiceMatchingfailed for: X\n")
+        pages = lambda path, prefix, dpi: [prefix.parent / "pg-1.png", prefix.parent / "pg-2.png"]  # a scan's two pages
+        with mock.patch.object(ingest.sys, "platform", "darwin"), mock.patch("shutil.which", side_effect=which or (lambda n: None)), \
+                mock.patch.object(ingest.subprocess, "run", side_effect=run), mock.patch.object(ingest.pdftools, "render_png", side_effect=pages), \
+                mock.patch.object(ingest.pdftools, "reader", return_value="pdfium"):
+            return ingest.ocr(pathlib.Path("/tmp") / name, block), calls
+
+    def test_a_screenshot_is_read_with_nothing_installed(self):
+        text, calls = self.read("스크린샷.png", [mac("지원 동기 (700자 이내)")], block=True)
+        self.assertEqual("지원 동기 (700자 이내)", text)  # composed
+        self.assertEqual(["osascript", "-l", "JavaScript", str(ROOT / "apps" / "api" / "macocr.js"), "rows"], calls[0][:5])
+        self.assertTrue(calls[0][5].startswith("file:///") and calls[0][5].isascii(), calls[0][5])
+        self.assertTrue((ROOT / "apps" / "api" / "macocr.js").is_file())  # the script the app carries with apps/api
+
+    def test_a_scan_is_one_start_for_all_its_pages(self):
+        text, calls = self.read("scan.pdf", ["첫 쪽", "둘째 쪽"])
+        self.assertEqual(("첫 쪽\n\n둘째 쪽", 1), (text, len(calls)))
+        self.assertEqual((["text"], 2), (calls[0][4:5], len(calls[0][5:])))
+
+    def test_what_it_cannot_read_goes_on_to_tesseract_or_is_no_text(self):
+        for answer in ([""], None, OSError("no osascript"), subprocess.TimeoutExpired("osascript", 80), {"not": "a list"}):
+            self.assertEqual("", self.read("a.png", answer)[0], answer)  # the caller says the file could not be read
+            self.assertEqual("from tesseract", self.read("a.png", answer, which=lambda n: "/opt/" + n if n == "tesseract" else None)[0], answer)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not on this PC")
+    def test_the_script_itself(self):
+        found = [["2. 협업 경험", .1, .5, .3, .04], ["(700자 이내)", .7, .801, .2, .04], ["1. 지원 동기 😀", .1, .8, .3, .04]]  # text, x, y from the bottom, width, height
+
+        def run(*args, has=("en-US", "ja-JP", "ko-KR")):
+            r = subprocess.run(["node", "-e", VISION, str(ROOT / "apps" / "api" / "macocr.js"), json.dumps(found), json.dumps(has), *args], capture_output=True, timeout=30)
+            self.assertEqual(0, r.returncode, r.stderr.decode())
+            self.assertTrue(r.stdout.isascii())  # no terminal's language can spoil it
+            return json.loads(r.stdout), json.loads(r.stderr)
+        self.assertEqual((["1. 지원 동기 😀 (700자 이내)\n2. 협업 경험"], {"langs": ["ko-KR", "en-US"], "level": 0}), run("rows", "file:///a.png"))  # a form: row by row
+        self.assertEqual(["2. 협업 경험\n(700자 이내)\n1. 지원 동기 😀", ""], run("text", "file:///a.png", "file:///broken.png")[0])  # a page: Vision's own order; one bad picture costs no other
+        self.assertEqual(["en-US"], run("text", "file:///a.png", has=("en-US",))[1]["langs"])  # macOS 12 reads no Korean, and asking for it fails the whole reading
 
 
 class Doors(PanelCase):
