@@ -596,6 +596,27 @@ def _stop_on_signals() -> None:  # a logout or a kill must still stop the server
     signal.signal(signal.SIGHUP, stop)  # sent when the terminal closes or the session ends
 
 
+def hear_signals(stop: threading.Event) -> None:
+    """Let SIGTERM and SIGHUP end the app while the icon's loop has the main thread. Python runs a signal's handler only between two
+    steps of Python code on that thread, and the system's loop (AppKit on macOS, GTK on Linux) is one long call without any: the
+    signal waited for a click on the icon, so a `kill` did nothing. Python writes the signal's number into a pipe at once
+    (set_wakeup_fd), and a thread that reads it sets `stop`, which ends the loop as Quit does."""
+    if sys.platform == "win32":  # neither signal exists there
+        return
+    read, write = socket.socketpair()  # the pipe; set_wakeup_fd wants an end that never blocks
+    write.setblocking(False)
+    asked = {signal.SIGTERM, signal.SIGHUP}  # a kill, a service manager's stop, the end of the session
+    for s in asked:
+        signal.signal(s, lambda *_: stop.set())  # no exception here: it would surface inside the system's loop
+    signal.set_wakeup_fd(write.fileno(), warn_on_full_buffer=False)
+
+    def listen(_keep=write) -> None:  # _keep: the writing end stays open as long as this thread reads
+        while not asked & set(read.recv(64)):  # each byte is a signal's number; another signal's is not a stop
+            pass
+        stop.set()
+    threading.Thread(target=listen, daemon=True, name="signals").start()  # a daemon: it ends with the app
+
+
 def open_folder(path: Path) -> None:  # for the tray's data folder item
     """Show a folder in the system's file manager."""
     if sys.platform == "win32":  # Explorer opens it through the file association
@@ -735,6 +756,7 @@ def run(args) -> int:  # the normal start, from a double-click
         tray = None if args.no_tray else make_tray(url, data, stop, log)  # the notification-area icon and what runs once it shows
         if tray is not None:  # this system has a tray
             icon, ready = tray  # the icon, and its watch on the stop
+            hear_signals(stop)  # the loop below hears none by itself
             icon.run(setup=ready)  # its loop takes this thread until Quit (it must be the main thread on macOS)
         else:  # no tray: keep the process alive another way
             while not stop.wait(1):  # no icon: wait for Ctrl+C or a stop

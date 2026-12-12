@@ -158,6 +158,44 @@ class AppUpdateTests(unittest.TestCase):
         self.assertTrue(self.app.wait_for(lambda: (self.app.health(self.port) or {}).get("app_pid") == new.pid, 30))  # it started a server of its own
         self.assertIsNone(new.poll())
 
+    def test_a_kill_ends_the_app_while_the_icons_loop_has_the_main_thread(self):
+        """AppKit's loop is one long call into the system, in which Python runs no signal handler. The icon here waits in such a
+        call (a lock of the C library, which a signal does not interrupt): the app must end all the same, its server with it."""
+        icon = textwrap.dedent("""
+            import ctypes, importlib.util, sys, types
+            libc, lock = ctypes.CDLL(None), (ctypes.c_byte * 128)()
+            libc.pthread_mutex_init(lock, None)
+            class Icon:
+                def __init__(self, *a): self.visible = False
+                def run(self, setup):
+                    import threading
+                    threading.Thread(target=setup, args=(self,), daemon=True).start()
+                    libc.pthread_mutex_lock(lock)
+                    print("the loop runs", flush=True)
+                    libc.pthread_mutex_lock(lock)  # held already: it returns when stop() lets go, and for nothing else
+                def stop(self): libc.pthread_mutex_unlock(lock)
+            sys.modules["pystray"] = types.SimpleNamespace(Icon=Icon, Menu=lambda *a: a, MenuItem=lambda *a, **k: a)
+            spec = importlib.util.spec_from_file_location("app_with_an_icon", sys.argv[1])
+            app = importlib.util.module_from_spec(spec)
+            sys.argv[0] = app.__file__ = sys.argv[1]
+            spec.loader.exec_module(app)
+            app.tray_image = lambda *a, **k: None
+            app.on_icon_loop = lambda fn, *a: fn(*a)  # this icon takes a call from any thread
+            app.dress_for_macos = lambda *a: None
+            sys.exit(app.main(["--no-browser", "--port", sys.argv[2]]))
+        """)
+        p = subprocess.Popen([sys.executable, "-c", icon, str(APP), str(self.port)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait, 20)
+        self.addCleanup(lambda: p.poll() is None and p.kill())
+        for line in p.stdout:  # its log lines, then the icon's own
+            if "the loop runs" in line:
+                break
+        time.sleep(1)  # inside the call by now
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(0, p.wait(15))  # its own clean end: a stop that was asked for
+        self.assertTrue(self.app.port_free(self.port))  # and no server left
+
     def test_versions_compare_as_numbers(self):
         n = self.app.numbers
         self.assertLess(n("0.9.0"), n("0.10.0"))
