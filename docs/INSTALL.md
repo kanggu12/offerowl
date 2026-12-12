@@ -96,7 +96,7 @@ On Windows, compare `Get-FileHash Offerowl.exe` with its line. The files are bui
 silicon and Intel) and on Linux. The image has no line in the checksums file; GitHub's record of where it was built is checked by
 name: `gh attestation verify oci://ghcr.io/kanggu12/offerowl-app:0.17.0 --repo kanggu12/offerowl`.
 
-**Options.** `--no-browser`, `--no-tray` (no notification area), `--port N`, and `--check` (a throwaway copy with a stand-in
+**Options.** `--no-browser`, `--no-tray` (no notification area), `--port N`, `--stop` (quit the app that runs), and `--check` (a throwaway copy with a stand-in
 agent reads one file, makes the example's documents, and stops). [APP.md](APP.md) describes the panel.
 
 **When it cannot start.** A port another program holds, a server that does not start or keeps stopping: the app says so on a
@@ -107,7 +107,8 @@ data folder). With `--no-browser` it is said in the log only.
 macOS, `~/.local/share/offerowl` on Linux (`$XDG_DATA_HOME/offerowl` when that is set). `OFFEROWL_DATA_DIR` names another
 folder.
 
-**Update.** Quit the app and paste the line again (a newer release's line installs that release). The data folder stays.
+**Update.** Paste a newer release's line: it quits the app that runs, puts the new one in its place and opens it. A newer file
+opened by hand takes the place of an older app that runs, too. The data folder stays.
 
 **Uninstall.** Quit the app from its icon and delete the file (on macOS, the app). Deleting the data folder deletes your
 profile and documents for good.
