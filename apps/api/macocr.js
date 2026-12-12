@@ -38,10 +38,15 @@ function read(address, rows) {                                            // one
   const found = [];
   for (let i = 0; i < req.results.count; i++) {
     const one = req.results.objectAtIndex(i);
-    const box = one.boundingBox;                                          // in parts of the picture's width and height
-    found.push({ text: ObjC.unwrap(one.topCandidates(1).objectAtIndex(0).string), x: box.origin.x, y: box.origin.y + box.size.height / 2, h: box.size.height });
+    const line = { text: ObjC.unwrap(one.topCandidates(1).objectAtIndex(0).string) };
+    try {                                                                 // where it stands, in parts of the picture's width and height
+      const box = one.boundingBox;
+      Object.assign(line, { x: box.origin.x, y: box.origin.y + box.size.height / 2, h: box.size.height });
+    } catch (e) { /* no place given: the words still count */ }
+    found.push(line);
   }
-  return (rows ? inRows(found) : found.map((f) => f.text)).join("\n");
+  const placed = found.every((f) => Number.isFinite(f.x) && Number.isFinite(f.y) && Number.isFinite(f.h));   // rows need every line's place
+  return (rows && placed ? inRows(found) : found.map((f) => f.text)).join("\n");
 }
 
 function run(argv) {                                                      // osascript calls this with the arguments, and prints what it returns

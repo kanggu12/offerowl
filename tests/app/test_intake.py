@@ -263,7 +263,7 @@ const $ = Object.assign((v) => v, {
     if (!url.startsWith("file:///") || /[^\\x00-\\x7f]/.test(url)) throw new Error("not a plain address: " + url);
     asked.langs = req.recognitionLanguages; asked.level = req.recognitionLevel;
     if (url.endsWith("broken.png")) return false;
-    req.results = list(FOUND.map(([string, x, y, width, height]) => ({ boundingBox: { origin: { x, y }, size: { width, height } }, topCandidates: () => list([{ string }]) })));
+    req.results = list(FOUND.map(([string, x, y, width, height]) => ({ boundingBox: x === undefined ? undefined : { origin: { x, y }, size: { width, height } }, topCandidates: () => list([{ string }]) })));
     return true; } }) } },
 });
 const box = { $, ObjC: { import: () => {}, unwrap: (v) => v, deepUnwrap: (v) => v } };
@@ -313,13 +313,14 @@ class MacOcr(unittest.TestCase):
     def test_the_script_itself(self):
         found = [["2. 협업 경험", .1, .5, .3, .04], ["(700자 이내)", .7, .801, .2, .04], ["1. 지원 동기 😀", .1, .8, .3, .04]]  # text, x, y from the bottom, width, height
 
-        def run(*args, has=("en-US", "ja-JP", "ko-KR")):
+        def run(*args, has=("en-US", "ja-JP", "ko-KR"), found=found):
             r = subprocess.run(["node", "-e", VISION, str(ROOT / "apps" / "api" / "macocr.js"), json.dumps(found), json.dumps(has), *args], capture_output=True, timeout=30)
             self.assertEqual(0, r.returncode, r.stderr.decode())
             self.assertTrue(r.stdout.isascii())  # no terminal's language can spoil it
             return json.loads(r.stdout), json.loads(r.stderr)
         self.assertEqual((["1. 지원 동기 😀 (700자 이내)\n2. 협업 경험"], {"langs": ["ko-KR", "en-US"], "level": 0}), run("rows", "file:///a.png"))  # a form: row by row
         self.assertEqual(["2. 협업 경험\n(700자 이내)\n1. 지원 동기 😀", ""], run("text", "file:///a.png", "file:///broken.png")[0])  # a page: Vision's own order; one bad picture costs no other
+        self.assertEqual(["가\n나"], run("rows", "file:///a.png", found=[["가"], ["나"]])[0])  # a line with no place: the words in Vision's order, never nothing
         self.assertEqual(["en-US"], run("text", "file:///a.png", has=("en-US",))[1]["langs"])  # macOS 12 reads no Korean, and asking for it fails the whole reading
 
 
