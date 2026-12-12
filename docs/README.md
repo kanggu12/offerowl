@@ -418,13 +418,13 @@ you no longer need it. A backup holds everything you added, including what waits
 
 | Key | What it does |
 |:---|:---|
-| Alt+1 to Alt+6 | Make, Profile, Applications, Documents, Insights, Library |
+| Alt+1 to Alt+6 (Option+1 to Option+6 on a Mac) | Make, Profile, Applications, Documents, Insights, Library |
 | Enter or Space | Open a sentence's evidence |
 | Arrows, Home, End | Move between the inspector's tabs and an application's tabs; the left and right arrows also move between the setup guide's steps |
 | F2 | Type over the sentence in view on the canvas |
 | Escape | Close what is open |
 | Ctrl+K (Cmd+K on a Mac) | Open or close **Ask the AI** |
-| Ctrl+Z, outside a field | Undo |
+| Ctrl+Z (Cmd+Z on a Mac), outside a field | Undo |
 
 The panel runs from a phone to a 2560-pixel screen. Make's three columns become two below 1280 pixels and one on a phone, the inspector
 becomes a drawer below 1100, and on a phone the six views stand two by two under the wordmark. It works with a keyboard and a screen

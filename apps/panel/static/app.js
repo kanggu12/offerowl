@@ -401,8 +401,9 @@ document.addEventListener("keydown", (e) => {                                   
   }
   if (UI.setup != null) return;                                                     // the guide is modal: no undo or view change behind it, unseen
   if (e.defaultPrevented) return;                                                   // a part of the page took the key as its own (the scripts' Alt+1 to Alt+3 choose their language)
-  if (!field && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }  // undo outside a field
-  if (!field && e.altKey && /^[1-9]$/.test(e.key) && Number(e.key) <= VIEWS.length) { e.preventDefault(); go(VIEWS[Number(e.key) - 1][0]); }  // Alt+1 and on: the views
+  if (!field && (e.ctrlKey || e.metaKey) && letterKey(e) === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }  // undo outside a field
+  const at = !field && e.altKey ? Number(digitKey(e)) : 0;                         // Alt+1 and on (a Mac's Option+1): the views
+  if (at >= 1 && at <= VIEWS.length) { e.preventDefault(); go(VIEWS[at - 1][0]); }
 });
 document.addEventListener("click", (e) => {                                         // a click outside an open dropdown closes it
   if (UI.menu && !e.target.closest("#menu") && !e.target.closest("#more")) { UI.menu = false; render(); }

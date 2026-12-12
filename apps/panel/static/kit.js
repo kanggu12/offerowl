@@ -338,7 +338,7 @@ function menuLabel(name) {  // "D. Behavioral, career, HR" -> "D" + short name
   if (phWatch) phWatch.observe(qIn);                                               // fitted at its first layout and each change after
   const homeKey = h("button", { class: "btn kit-home", type: "button", title: fmt("home_title") }, icon("grid"), fmt("home"));   // back to the contents
   const langSeg = h("div", { class: "seg kit-lang", role: "group", "aria-label": fmt("lang_group") },
-    [["both", fmt("lang_both"), "Alt+1"], ["ko", "KO", "Alt+2"], ["en", "EN", "Alt+3"]].map(([v, w, key]) =>
+    [["both", fmt("lang_both"), keyName("Alt", "1")], ["ko", "KO", keyName("Alt", "2")], ["en", "EN", keyName("Alt", "3")]].map(([v, w, key]) =>
       h("button", { type: "button", "data-lang": v, "aria-pressed": "false", title: key, text: w })));
   const prefsKey = h("button", { class: "btn icon kit-prefs-key", type: "button", "aria-expanded": "false", title: fmt("prefs"), "aria-label": fmt("prefs") }, icon("sliders"));
   const prefsRow = h("div", { class: "kit-prefs", hidden: true },                    // the one type size and the column width, in a row under the keys (nothing floats over the scripts)

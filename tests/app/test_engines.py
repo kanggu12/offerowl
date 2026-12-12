@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The panel's keys as Chrome and Safari send them, on a Mac: an Enter or Escape that belongs to a Korean syllable still being
-put together.
+put together, shortcuts on a Korean layout and with Option held, and the names the keys are shown by.
 
 A browser driven by a script has no input method, so the events one makes are sent in each browser's own order. Every check
 runs in Chromium and in WebKit (Safari's engine); an engine that is not installed or cannot start here is skipped. On the
@@ -219,6 +219,10 @@ class Keys:
                     with self.subTest(f"{order} {key}"):
                         self.assertFalse(p.evaluate("([o, k]) => syllable(document.getElementById('q'), o, k)", [order, key]))
             self.assertTrue(p.evaluate("keyTo(document.getElementById('q'), 'Enter', { keyCode: 13 })"))  # its own Enter still searches now
+            self.assertEqual(["\u23251", "\u23252", "\u23253"], p.evaluate("[...document.querySelectorAll('.seg button[data-lang]')].map((b) => b.title)"))  # its keys as a Mac names them
+            p.evaluate("document.activeElement.blur()")
+            p.evaluate("keyTo(document.body, '\\u314F', { code: 'KeyK', metaKey: true })")  # Command+K with a Korean layout on
+            self.assertEqual("q", p.evaluate("document.activeElement.id"))
         finally:
             p.close()
             srv.shutdown()
@@ -264,6 +268,36 @@ class Keys:
         p.evaluate(f"keyTo({box}, 'Enter', {{ keyCode: 13 }})")
         until(p, "!UI.nextEdit")  # its own Enter ends it
         self.view("jobs", "UI.jobsMode = 'list'")
+
+    # ------------------------------------------------------------ shortcuts on a Mac
+    def test_2a_option_and_a_digit_go_to_the_view(self):
+        p = self.page
+        for code, typed in (("Digit2", "™"), ("Digit1", "¡"), ("Digit3", "3")):  # Option+2 types a trade mark on a Mac, Alt+3 a 3 elsewhere
+            with self.subTest(code):
+                p.evaluate("document.activeElement.blur()")
+                p.evaluate("([k, c]) => keyTo(document.body, k, { code: c, altKey: true })", [typed, code])
+                self.assertEqual(p.evaluate("(n) => VIEWS[n - 1][0]", int(code[-1])), p.evaluate("UI.view"))
+        p.evaluate("keyTo(document.body, '\u00b2', { code: 'Digit2', altKey: true, ctrlKey: true })")  # AltGr+2 of a German keyboard on Windows: a character, no shortcut
+        self.assertEqual("jobs", p.evaluate("UI.view"))
+
+    def test_2b_command_k_and_z_work_on_a_korean_layout(self):
+        p = self.page
+        self.view("make")
+        p.evaluate("keyTo(document.body, '\\u314F', { code: 'KeyK', metaKey: true })")
+        self.assertTrue(p.evaluate("UI.askOpen"))
+        p.evaluate("askToggle(false)")
+        p.evaluate("document.activeElement.blur(); window.__undone = 0; window.__undo = window.undo; window.undo = () => { window.__undone++; }; 0")  # the 0: a script that ends in a function has it called
+        p.evaluate("keyTo(document.body, '\\u314B', { code: 'KeyZ', metaKey: true })")
+        self.assertEqual(1, p.evaluate("window.__undone"))
+        p.evaluate("window.undo = window.__undo; 0")
+
+    def test_2c_the_keys_are_shown_by_a_mac_s_names(self):
+        p = self.page
+        self.assertEqual(["⌘K", "⌥1"], p.evaluate("[keyName('Ctrl', 'K'), keyName('Alt', '1')]"))
+        self.view("interview", "UI.ivPart = 'search'")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)
+        said = p.evaluate("[...document.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') || ''}`).filter((w) => /Ctrl|Alt\\+/.test(w))")
+        self.assertEqual([], said)  # no other keyboard's name on the view
 
     def test_9_no_page_errors(self):
         self.assertEqual([], self.errors)

@@ -32,6 +32,14 @@ function fill(el, ...kids) {                                                    
 // send such a key inside the composition (isComposing). Safari ends the composition first and sends the key after it, no
 // longer composing, with the key code every browser gives a key its input method used (229): both are asked
 const imeKey = (e) => e.isComposing || e.keyCode === 229;
+// The Latin letter of a shortcut (Ctrl+K, Cmd+Z), lower case: the letter the layout types, else the one printed where the key
+// stands, since a Korean or Cyrillic layout names its own letter in e.key
+const letterKey = (e) => (/^[a-z]$/i.test(e.key) ? e.key : (/^Key([A-Z])$/.exec(e.code || "") || ["", e.key])[1]).toLowerCase();
+// The digit of a shortcut (Alt+1): what the key types, else the one printed on it, since a Mac's Option types another
+// character with it ("¡" for Option+1). Not with Ctrl down: that pair is how Windows sends AltGr, which types characters
+const digitKey = (e) => (/^\d$/.test(e.key) ? e.key : e.ctrlKey ? "" : (/^Digit(\d)$/.exec(e.code || "") || ["", ""])[1]);
+const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");   // an Apple keyboard
+const keyName = (mod, key) => (MAC ? { Ctrl: "\u2318", Alt: "\u2325" }[mod] + key : `${mod}+${key}`);   // a shortcut as this keyboard names it: ⌘K and ⌥1 on a Mac, Ctrl+K and Alt+1 elsewhere
 const SVGNS = "http://www.w3.org/2000/svg";                                         // icons are SVG
 function icon(name, w) {                                                            // a line icon in Sidenote's hand: a 24 grid, round ends, the text's colour
   const s = document.createElementNS(SVGNS, "svg");                                 // the svg

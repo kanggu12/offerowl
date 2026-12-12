@@ -546,6 +546,10 @@ const $ = (s) => document.querySelector(s);  // one element by selector
 // Firefox send it inside the composition (isComposing); Safari ends the composition first and sends the key after it, with
 // the key code every browser gives a key its input method used (229): both are asked, as the panel does (core.js)
 const imeKey = (e) => e.isComposing || e.keyCode === 229;
+// The Latin letter of a shortcut (Ctrl+K), lower case: the letter the layout types, else the one printed where the key stands,
+// since a Korean layout names its own letter in e.key
+const letterKey = (e) => (/^[a-z]$/i.test(e.key) ? e.key : (/^Key([A-Z])$/.exec(e.code || "") || ["", e.key])[1]).toLowerCase();
+const MAC = /mac|iphone|ipad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "");  // an Apple keyboard: its Alt is ⌥
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));  // HTML-safe text
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));  // keep x within [a, b]
 const cat = (id) => (/^[A-Z]/.test(id || "") ? id[0] : "");  // the section letter an id starts with, for its hue
@@ -1267,7 +1271,7 @@ document.addEventListener("keydown", (e) => {
     if (now - lastEsc < 600 || (!q.value && mode !== "group")) { goHome(); lastEsc = 0; } else { q.focus(); q.select(); lastEsc = now; }
     e.preventDefault(); return;
   }
-  if ((e.key === "/" && document.activeElement !== q) || (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey))) { q.focus(); q.select(); e.preventDefault(); return; }
+  if ((e.key === "/" && document.activeElement !== q) || (letterKey(e) === "k" && (e.ctrlKey || e.metaKey))) { q.focus(); q.select(); e.preventDefault(); return; }
   const typed = e.key.length === 1 || e.key === "Process" || imeKey(e);  // a letter, or a Korean one on its way (an input method sends "Process", never the letter)
   if (document.activeElement !== q && typed && e.key !== " " && !e.ctrlKey && !e.metaKey) { q.focus({ preventScroll: true }); q.select(); }  // a new question replaces the old one (Space stays a key's own: it presses the key in focus)
 });
@@ -1288,7 +1292,10 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { me
   const th = ["light", "dark"].includes(q.get("theme")) ? q.get("theme") : store.get("theme", "");   // the panel's theme, else the one remembered
   if (th) document.documentElement.dataset.theme = th;
   if (history.state && history.state.view) history.replaceState(null, "");  // a reload starts at the contents
-  document.querySelectorAll(".seg button[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));  // remembered language
+  document.querySelectorAll(".seg button[data-lang]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.lang === lang);  // remembered language
+    if (MAC) b.title = b.title.replace("Alt+", "\u2325");  // its shortcut as a Mac's keyboard names it: ⌥1
+  });
   applyPrefs();  // remembered type size and column width
   show();  // table of contents
   if (DATA && DATA.model) health();  // check the similarity server, only when it has a model (keyword search needs no server)

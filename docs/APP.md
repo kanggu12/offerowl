@@ -392,8 +392,8 @@ every dated step.
   is so on the best card (with the kit's own `weak_hint`), its best three cards, and one row that opens the rest; a question
   no script matches says so where the answers stand, with the key back to the contents (or the kit's script for questions
   without one, when it names one). Typing anywhere in the view, a Korean letter too, goes to the box. Both, KO
-  and EN choose the scripts' language (Alt+1 to Alt+3 while the keyboard is in the view, where
-  they take the place of the panel's own Alt+1 and on); the settings key sets the type size and
+  and EN choose the scripts' language (Alt+1 to Alt+3, Option on a Mac, while the keyboard is in the view,
+  where they take the place of the panel's own Alt+1 and on); the settings key sets the type size and
   the column width. The ranking is the kit's own (the same lines of code as its page, `tests/packaging/test_kit_engine.py`):
   keywords with Korean stemming and synonym groups, and with `OFFEROWL_SEARCH_MODEL` set a similarity switch for bge-m3
   ([INTERVIEW.md](INTERVIEW.md#the-search-view-serve)), which asks before it turns off. The view stays as it is while you
@@ -606,8 +606,8 @@ removed, a quiet key says how many wait in the Trash: under the profile's files,
 ### Everywhere
 
 - Korean and English, light and dark: in Settings; the browser keeps the choice.
-- Autosave and undo: every change is saved at once, and "Saved" says so. Undo (the bar, Ctrl+Z outside a field, or the
-  History tab) takes back the last change; a removal's note holds an Undo key of its own for that change alone.
+- Autosave and undo: every change is saved at once, and "Saved" says so. Undo (the bar, Ctrl+Z or Cmd+Z outside a field, or
+  the History tab) takes back the last change; a removal's note holds an Undo key of its own for that change alone.
 - Questions before what cannot be taken back (deleting for good, emptying the Trash, restoring a backup, undoing from the
   History tab, emptying the command bar's history) come on the panel's own sheet, never the browser's: its title says what happens, its lines what stays,
   and the safe key holds the keyboard, so Enter, Esc or a click beside it says no.
@@ -680,8 +680,9 @@ and talk script with these same parts.
   request for less. It is the person's setting, as the theme and the language are: kept by the server, followed by every
   browser of the panel once picked.
 - Everything works with the keyboard: Tab order follows the page, arrows move between the inspector's tabs, Enter or
-  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+6 open the views, Ctrl+K (Cmd+K) opens the
-  command bar, Ctrl+Z undoes.
+  Space opens a sentence's evidence, Escape closes what is open, Alt+1 to Alt+6 (Option on a Mac) open the views,
+  Ctrl+K (Cmd+K) opens the command bar, Ctrl+Z (Cmd+Z) undoes. The keys work on a Korean layout too, and a key an input
+  method is using (the Enter that ends a Korean syllable) is left to it in every box.
 - Screen readers get names for the panes, the tabs, every key with an icon, the lamps and the state of each sentence;
   a skip link leads to the document.
 - Contrast is measured in both looks (tests/app/audit.js): 4.5:1 for text, 3:1 for large text.

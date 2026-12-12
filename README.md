@@ -79,8 +79,8 @@ PDFs. Docker, Kubernetes, the source and [what it needs](docs/INSTALL.md#what-yo
 - **Blind editions.** The names you choose under bars of their own width, and an export that refuses a PDF where one still shows.
 - **Ready for Word and PowerPoint.** Word files with their fonts inside and the PDF's line heights, the deck as slides; where
   this PC has Office, each is opened there first and must come out with the same pages.
-- **Ask in your own words.** **Ask the AI** at the window's bottom right (Ctrl+K) takes a request as Claude Code or Codex would, "the
-  first call is done, write it down" or "a resume for this posting", and the agent carries it out through Offerowl's own tools only.
+- **Ask in your own words.** **Ask the AI** at the window's bottom right (Ctrl+K, Cmd+K on a Mac) takes a request as Claude Code or Codex
+  would, "the first call is done, write it down" or "a resume for this posting", and the agent carries it out through Offerowl's own tools only.
 - **On your PC.** Your files, facts and documents stay in one folder; the agent sees only what the step in progress needs.
 
 ### Every sentence is checked
