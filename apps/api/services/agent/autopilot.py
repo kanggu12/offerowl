@@ -118,7 +118,7 @@ def collect(texts: list[str]) -> tuple[list[Path], list[dict]]:
         if not str(text).strip():  # an empty line
             continue
         p = local_path(str(text))  # in this machine's form
-        if p.is_file():  # one file
+        if p.is_file() or (p.is_dir() and intake.packaged(p.name)):  # one file, or a folder that is one document to the person (a Pages file)
             take(p, named=True)
         elif p.is_dir():  # a folder: everything under it
             for root, dirs, names in os.walk(p, onerror=shut):  # top down, so folders can be pruned

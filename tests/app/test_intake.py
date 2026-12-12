@@ -165,6 +165,13 @@ class Folders(unittest.TestCase):
         self.assertEqual(mac("이력서.txt"), files[0].name)  # the path as the disk gave it
         self.assertEqual(["이력서.txt"], self.names(ingest.files_in([str(self.top)])))  # offerowl ingest walks as a run does
 
+    def test_such_a_document_named_itself_is_one_file_nobody_can_read(self):
+        pages = self.top / mac("자기소개.pages")
+        files, skipped = autopilot.collect([str(pages)])
+        self.assertEqual(([], "no_files_at_paths"), (files, autopilot.nothing_there(skipped)))  # as when it is dropped: not its preview picture read as the person's words
+        self.assertEqual([pages], ingest.files_in([str(pages)]))  # the command says it has no text
+        self.assertEqual("", ingest.to_text(pages))
+
     def test_a_zip_with_a_document_that_is_a_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             ws = Workspace(pathlib.Path(tmp) / "workspace")

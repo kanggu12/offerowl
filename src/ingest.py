@@ -293,7 +293,7 @@ def files_in(args) -> list[pathlib.Path]:
     out = []
     for a in args:
         p = pathlib.Path(a)
-        if not p.is_dir():  # a file named itself
+        if not p.is_dir() or intake.packaged(p.name):  # a file named itself, or a folder that is one document (a Pages file: reported as having no text)
             out.append(p)
             continue
         found = []  # this folder's
