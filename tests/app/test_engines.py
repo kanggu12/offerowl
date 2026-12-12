@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The panel's keys as Chrome and Safari send them, on a Mac: an Enter or Escape that belongs to a Korean syllable still being
-put together, shortcuts on a Korean layout and with Option held, and the names the keys are shown by.
+put together, shortcuts on a Korean layout and with Option held, and the names the keys are shown by. And what each engine
+would draw its own way.
 
 A browser driven by a script has no input method, so the events one makes are sent in each browser's own order. Every check
 runs in Chromium and in WebKit (Safari's engine); an engine that is not installed or cannot start here is skipped. On the
@@ -130,6 +131,18 @@ class Keys:
         self.page.evaluate(f"UI.sel = null; UI.askOpen = false; UI.factAdd = false; UI.factEdit = null; UI.nextEdit = null; {more}; go('{name}'); render()")
         self.page.wait_for_timeout(400)
 
+    def kit(self):
+        """The scripts' search in view, with the fictional example's scripts in it (made once for the class)."""
+        p = self.page
+        if not p.evaluate("!!(boardOf(S.job) && boardOf(S.job).ready)"):
+            p.evaluate("act('/api/v1/interview/kit', { job: S.job, lang: 'ko' })")  # the question map and the kit's files, no model
+            until(p, "boardOf(S.job) && boardOf(S.job).ready")
+            scripts = (EXAMPLE / "interview" / "qa.md").read_text(encoding="utf-8")  # the fictional example's scripts
+            self.assertEqual(200, p.evaluate("""async (text) => (await fetch('/api/v1/interview/scenes?job=' + encodeURIComponent(S.job), { method: 'POST', body: new Blob([text]),
+                headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'qa.md' } })).status""", scripts))
+        self.view("interview", "UI.ivPart = 'search'")
+        p.wait_for_selector("#canvas .kit .kit-q", timeout=120000)
+
     # ------------------------------------------------------------ a syllable being put together
     def test_1a_the_ask_box_is_not_sent_by_the_enter_that_ends_a_syllable(self):
         p = self.page
@@ -189,14 +202,7 @@ class Keys:
 
     def test_1e_the_kit_s_question_box_leaves_a_syllable_s_keys_alone(self):
         p = self.page
-        self.view("interview", "UI.ivPart = 'search'")
-        p.evaluate("act('/api/v1/interview/kit', { job: S.job, lang: 'ko' })")  # the question map and the kit's files, no model
-        until(p, "boardOf(S.job) && boardOf(S.job).ready")
-        scripts = (EXAMPLE / "interview" / "qa.md").read_text(encoding="utf-8")  # the fictional example's scripts
-        self.assertEqual(200, p.evaluate("""async (text) => (await fetch('/api/v1/interview/scenes?job=' + encodeURIComponent(S.job), { method: 'POST', body: new Blob([text]),
-            headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'qa.md' } })).status""", scripts))
-        self.view("interview", "UI.ivPart = 'search'")
-        p.wait_for_selector("#canvas .kit .kit-q", timeout=120000)
+        self.kit()
         p.fill("#canvas .kit .kit-q", "argo")
         p.wait_for_timeout(500)
         for order in ORDERS:
@@ -294,10 +300,25 @@ class Keys:
     def test_2c_the_keys_are_shown_by_a_mac_s_names(self):
         p = self.page
         self.assertEqual(["⌘K", "⌥1"], p.evaluate("[keyName('Ctrl', 'K'), keyName('Alt', '1')]"))
-        self.view("interview", "UI.ivPart = 'search'")
-        p.wait_for_selector("#canvas .kit .kit-q", timeout=60000)
+        self.kit()
         said = p.evaluate("[...document.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') || ''}`).filter((w) => /Ctrl|Alt\\+/.test(w))")
         self.assertEqual([], said)  # no other keyboard's name on the view
+
+    # ------------------------------------------------------------ what each engine draws its own way
+    def test_3a_a_search_s_cross_stands_in_the_middle_of_its_box(self):
+        # Safari hung it from the top of the box: a press where the eye expects it, level with the words, cleared nothing
+        p = self.page
+        self.kit()
+        for view, more, key in (("interview", "UI.ivPart = 'search'", f"kit-q-{p.evaluate('S.job')}"), ("library", "", "lib-q"), ("profile", "", "fq")):
+            with self.subTest(view):
+                self.view(view, more)
+                box = f"[data-key='{key}']"
+                p.wait_for_selector(box, timeout=60000)
+                p.fill(box, "a")
+                p.wait_for_timeout(700)  # the search answered, and the page where it stops
+                at = p.locator(box).bounding_box()
+                p.mouse.click(at["x"] + at["width"] - 8 - p.evaluate("(b) => parseFloat(getComputedStyle(document.querySelector(b)).paddingRight)", box), at["y"] + at["height"] / 2 + 3)
+                self.assertEqual("", p.input_value(box))
 
     def test_9_no_page_errors(self):
         self.assertEqual([], self.errors)
