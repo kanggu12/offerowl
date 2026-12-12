@@ -31,6 +31,7 @@ import pdftools  # noqa: E402  a PDF's words
 import resume  # noqa: E402  an output's name
 from apps.api.core.workspace import Workspace  # noqa: E402  the files
 from apps.api.services.agent import autopilot  # noqa: E402  a run's folder walk
+from apps.api.services.library import backup  # noqa: E402  the workspace as one file
 from test_panel import PanelCase, q  # noqa: E402  one server and workspace per class
 
 try:  # the pictures' turns, when it is installed
@@ -480,6 +481,26 @@ class Doors(PanelCase):
             self.ws.jobs()
         if log is not None:  # an older Python
             log.assert_not_called()
+
+    def test_a_backup_safari_unpacked_and_the_finder_zipped_again(self):
+        ws = self.ws
+        src = ws.add_material("이력서.txt", CV.encode())
+        (ws.path("jobs") / ".DS_Store").write_bytes(b"Bud1")  # the Finder showed the folder
+        (ws.path("profile") / "._notes.md").write_bytes(b"\0\5\x16\7")  # from a disk of another system
+        made = backup.write(ws)
+        with zipfile.ZipFile(io.BytesIO(made)) as z:
+            self.assertEqual([], [n for n in z.namelist() if ".DS_Store" in n or "._" in n])  # none of it is the person's
+            inside = [(n, z.read(n)) for n in z.namelist() if not n.endswith("/")]
+        again = finder_zip([("offerowl-backup/" + n, data) for n, data in inside] + [("offerowl-backup/.DS_Store", b"Bud1"), ("__MACOSX/offerowl-backup/._profile", b"\0\5")])
+        ws.update_material(src["id"], state="read")  # something changed since
+        kept = backup.restore(ws, again)  # it said the file was no backup
+        self.addCleanup(shutil.rmtree, ws.root.with_name(kept), True)
+        back = ws.all_materials()[0]
+        self.assertEqual(("new", CV.encode()), (back["state"], ws.material_path(back).read_bytes()))  # the files as they were, the Hangul names too
+        self.assertFalse((ws.root / backup.MARK).exists() or (ws.root / "offerowl-backup").exists() or (ws.root / "__MACOSX").exists())
+        for bad in ([("a/" + backup.MARK, b"{}"), ("b/x.txt", b"x")], [("a/" + backup.MARK, b"{}"), ("a/../../x.txt", b"x")], [("a/b/" + backup.MARK, b"{}")]):  # two folders, a way out, too deep
+            with self.assertRaisesRegex(ValueError, "not_a_backup"):
+                backup.restore(ws, finder_zip(bad))
 
     def test_a_path_is_opened_as_the_disk_gave_it(self):
         with mock.patch.object(autopilot, "collect", return_value=([], [])) as walk:

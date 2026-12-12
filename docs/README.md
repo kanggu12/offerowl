@@ -412,7 +412,8 @@ delete that folder ([INSTALL.md](INSTALL.md#4-from-the-source)). [ARCHITECTURE.m
 
 In **Settings**, **Back up my files** has your browser save the whole workspace as one file. **Restore a backup** puts such a
 file in its place. The files you had stay in a folder beside it, so nothing is lost; the Trash lists that folder, to delete once
-you no longer need it. A backup holds everything you added, including what waits in the Trash.
+you no longer need it. A backup holds everything you added, including what waits in the Trash. Safari may unpack it when it
+arrives: compress that folder in the Finder, and it is the same backup.
 
 ## 10. Keys, screens and languages
 
