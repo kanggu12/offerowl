@@ -725,7 +725,8 @@ python3 apps/desktop/app.py --check                  # the desktop app's own che
   Finder made, a workspace brought over from a Mac's disk, and a path opened as the disk gave it; folders a Mac shows as one
   document (a Pages file, a photo library) never walked, a folder the system keeps shut and a file in iCloud alone said; a
   screenshot and a scan read by the Mac's own recognition (`apps/api/macocr.js`, run by Node with the Mac's parts stood in for); an
-  iPhone's HEIC at every door that takes a picture, upright, and the words it is refused with away from a Mac.
+  iPhone's HEIC at every door that takes a picture, upright, and the words it is refused with away from a Mac; a
+  photo a phone stored on its side, staged upright for Word and LibreOffice.
 - `test_mcp.py`: the MCP server of `offerowl mcp` against a real panel on the fictional example: the protocol over stdio through
   the launcher, every reading tool, tailoring, the kit and its search, board moves and reminders, the procedure, the depth
   review's tools and a rule kept, read-only mode, the address check, and the error a missing panel gives ([MCP.md](MCP.md)).

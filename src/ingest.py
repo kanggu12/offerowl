@@ -168,6 +168,9 @@ def ocr(path: pathlib.Path, block: bool = False) -> str:
                 return ""
             path = pathlib.Path(scratch) / name
             path.write_bytes(data)
+        elif path.suffix.lower() in (".jpg", ".jpeg", ".png") and path.is_file() and (data := intake.upright(path.read_bytes())):  # a certificate photographed with the phone held upright: read as it is seen
+            path = pathlib.Path(scratch) / ("upright" + path.suffix.lower())
+            path.write_bytes(data)
         return intake.nfc(_ocr(path, block, pathlib.Path(scratch)))  # whatever spelling the engine writes
 
 

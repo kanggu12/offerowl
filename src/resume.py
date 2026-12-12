@@ -271,18 +271,22 @@ def rel(p: str) -> str:
     """The container mounts the repository at /work, so paths go over as repository-relative, written with / on every system
     (a staged profile names its logos with them, and Windows would write \\). A file outside the repository is copied into
     output/_inputs/ first: init creates a starter in any folder, and build must not refuse it for being outside the
-    repository. Moving files is not left to the user"""
+    repository. Moving files is not left to the user. A picture a phone stored on its side (the photo, a project's screen) is
+    copied upright: Word and LibreOffice do not read the note that says how to turn it, and printed a portrait lying down"""
     path = pathlib.Path(p).resolve()
-    try:
-        return path.relative_to(ROOT).as_posix()  # already inside the repository
-    except ValueError:
-        # A short hash of the full path keeps two files with the same name apart.
-        dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(path).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", path.name))
-        dst.parent.mkdir(parents=True, exist_ok=True)
+    upright = intake.upright(path.read_bytes()) if path.suffix.lower() in (".jpg", ".jpeg", ".png") and path.is_file() else None  # the picture turned; None when it stands already
+    if path.is_relative_to(ROOT) and not upright:  # already inside the repository
+        return path.relative_to(ROOT).as_posix()
+    # A short hash of the full path keeps two files with the same name apart.
+    dst = ROOT / "output" / "_inputs" / (hashlib.sha1(str(path).encode()).hexdigest()[:8] + "_" + re.sub(r"[^\w가-힣.-]", "_", path.name))
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if upright:  # the person's own file stays as it is
+        dst.write_bytes(upright)
+    else:
         shutil.copy(path, dst)
-        if path.suffix == ".json":  # a profile names its logo pictures by path: they go where the container sees them too
-            stage_logos(path, dst)
-        return dst.relative_to(ROOT).as_posix()
+    if path.suffix == ".json":  # a profile names its logo pictures by path: they go where the container sees them too
+        stage_logos(path, dst)
+    return dst.relative_to(ROOT).as_posix()
 
 
 def figure_pictures(v, fn=None) -> list:

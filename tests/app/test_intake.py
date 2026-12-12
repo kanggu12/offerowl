@@ -352,6 +352,22 @@ class Pictures(unittest.TestCase):
         ImageOps.exif_transpose(Image.open(io.BytesIO(data))).save(out, "JPEG", quality=95)
         return out.getvalue()
 
+    def test_a_photo_stored_on_its_side_is_staged_upright(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = pathlib.Path(tmp) / "photo.jpg"
+            f.write_bytes(half(6))  # a phone's portrait, as the panel keeps it: the pixels on their side and the note
+            staged = ROOT / resume.rel(str(f))
+            self.addCleanup(staged.unlink, True)
+            self.assertEqual((40, 80, "red", "blue"), colours(staged.read_bytes()))  # what Word and LibreOffice print: the pixels, never the note
+            self.assertEqual(half(6), f.read_bytes())  # the person's file as it was
+            plain = pathlib.Path(tmp) / "logo.jpg"
+            plain.write_bytes(half())
+            copy = ROOT / resume.rel(str(plain))
+            self.addCleanup(copy.unlink, True)
+            self.assertEqual(half(), copy.read_bytes())  # one that stands is never encoded again
+            with mock.patch.object(ingest, "_ocr", side_effect=lambda p, block, scratch: str(colours(p.read_bytes()))):  # the recognition reads the pixels too
+                self.assertEqual(str((40, 80, "red", "blue")), ingest.ocr(f))
+
     def test_the_command_reads_one_too(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = pathlib.Path(tmp) / "IMG_0001.HEIC"
