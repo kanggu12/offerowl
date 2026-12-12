@@ -566,6 +566,16 @@ class Page(PanelCase):
             self.page.set_input_files("#photopick", {"name": "IMG_0001.HEIC", "mimeType": "image/heic", "buffer": HEIC})
             self.page.wait_for_function("document.getElementById('toast').textContent.startsWith('Only a Mac')", timeout=8000)
 
+    def test_rules_of_a_name_in_another_case_are_the_same_rules(self):
+        pack = json.loads((ROOT / "src" / "style" / "default.json").read_text(encoding="utf-8"))
+        self.assertEqual("House-Rules", self.post("/api/v1/style", {"name": "House Rules", "pack": pack})["style"])
+        self.page.reload()
+        self.page.wait_for_function("typeof S !== 'undefined' && S && (S.styles || []).includes('House-Rules')")
+        self.page.set_input_files("#stylepick", {"name": "house rules.json", "mimeType": "application/json", "buffer": json.dumps(pack).encode()})
+        self.page.wait_for_function("!document.getElementById('confirm').hidden && document.getElementById('confirm').textContent.includes('House-Rules')", timeout=8000)  # it replaced them without a word on a Mac's disk
+        self.assertEqual("House-Rules", self.post("/api/v1/style", {"name": "house rules", "pack": pack})["style"])  # one pack, whatever disk it is on
+        self.assertEqual(1, sum(s.lower() == "house-rules" for s in self.get("/api/v1/state")["styles"]))
+
     def test_rules_of_a_name_kept_already_ask_before_they_replace(self):
         pack = json.loads((ROOT / "src" / "style" / "default.json").read_text(encoding="utf-8"))
         self.post("/api/v1/style", {"name": "내 규칙", "pack": pack})  # kept as 내-규칙
