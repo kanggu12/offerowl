@@ -27,6 +27,7 @@ from __future__ import annotations  # hints stay strings, so new hint syntax run
 
 import argparse  # the command line
 import html  # the notice page's words, set as text
+import io  # a picture in memory
 import json  # the server's answers
 import os  # environment
 import re  # a version's numbers
@@ -627,11 +628,14 @@ def open_folder(path: Path) -> None:  # for the tray's data folder item
         subprocess.Popen(["xdg-open", str(path)])  # not waited on, so the menu never freezes
 
 
-def tray_image(size: int = 64):  # drawn in code, so no image file has to ship
+def tray_image(size: int = 64, cut: bool = False):  # drawn in code, so no image file has to ship
     """The app's mark of docs/assets/icon.svg, drawn at `size` pixels: an envelope (the offer) whose flap is an owl's brow,
-    two ear tufts and two amber eyes. Used by the icon by the clock and, large, by the Windows and macOS app icons."""
+    two ear tufts and two amber eyes. Used by the icon by the clock and, large, by the Windows and macOS app icons. With `cut`
+    it is one shape in black, the brow and the eyes cut out of it, for the menu bar of macOS, which gives it its own colour."""
     from PIL import Image, ImageDraw  # only with the tray
     navy, paper, amber = (27, 46, 75, 255), (255, 255, 255, 255), (242, 199, 68, 255)  # owl navy, paper and lamp amber, as icon.svg has them
+    if cut:  # drawing with a colour that is clear takes away what is under it
+        navy, paper, amber = (0, 0, 0, 255), (0, 0, 0, 0), (0, 0, 0, 0)
     big = max(256, size * 4)  # drawn large, shrunk smooth
     u = big / 64.0  # one unit of the 64-unit mark
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0))  # transparent, so only the mark's shape shows
@@ -784,6 +788,42 @@ def on_icon_loop(fn, *args) -> None:  # every call that touches the icon from an
     fn(*args)
 
 
+def menu_bar_image(icon) -> None:
+    """Draw the mark in the menu bar of macOS as its own icons are: one shape the system colours (black on a light bar, white on
+    a dark one, where the navy owl could not be seen), at twice the points for a Retina screen. pystray puts a picture of 22
+    pixels there, in its own colours."""
+    import AppKit  # PyObjC, which pystray needs on macOS
+    import Foundation
+    points = min(int(icon._status_bar.thickness()), 22)  # the bar's height; a taller bar keeps the size of its other icons
+    out = io.BytesIO()
+    tray_image(points * 2, cut=True).save(out, "png")
+    png = out.getvalue()
+    image = AppKit.NSImage.alloc().initWithData_(Foundation.NSData.dataWithBytes_length_(png, len(png)))
+    image.setSize_((points, points))  # in points: the pixels are twice as many
+    image.setTemplate_(True)  # its shape counts, the system picks the colour
+    image.setAccessibilityDescription_("Offerowl")  # what VoiceOver says
+    icon._icon_image = image  # kept by the icon, as pystray keeps its own
+    icon._status_item.button().setImage_(image)
+
+
+def dress_for_macos(icon, show) -> None:
+    """What the icon needs on macOS beyond pystray: the mark as the menu bar draws its own, and an answer to a double-click on
+    the app while it runs. Finder starts no second copy then, it asks the one that runs to show itself (a reopen event), and
+    with no window and no answer nothing happened: `show` opens the panel."""
+    import AppKit  # PyObjC, which pystray needs on macOS
+    import Foundation
+    import objc
+
+    class OfferowlDelegate(Foundation.NSObject):  # what AppKit asks about the app itself
+        @objc.typedSelector(b"Z@:@Z")  # a yes or no, from the app and a yes or no
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, _visible):  # a double-click, Spotlight, `open`
+            show()
+            return False  # nothing is left for AppKit to do
+    icon._assert_image = lambda: menu_bar_image(icon)  # where pystray draws its picture, each time it shows the icon
+    icon._offerowl_delegate = OfferowlDelegate.alloc().init()  # kept here: AppKit holds no reference of its own
+    AppKit.NSApplication.sharedApplication().setDelegate_(icon._offerowl_delegate)
+
+
 def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # kept apart so run() works with no tray at all
     """The notification-area icon with Open, the data folder and Quit, and the function its loop runs once the icon is up
     (pystray's setup): (icon, ready). None where there is no tray (no pystray, no display)."""
@@ -802,9 +842,14 @@ def make_tray(url: str, data: Path, stop: threading.Event, log: CappedLog):  # k
                         pystray.MenuItem(t("Open the data folder"), lambda: open_folder(data)),
                         pystray.MenuItem(t("Quit"), quit_app))
     icon = pystray.Icon("offerowl", image, "Offerowl", menu)  # shows the owl, with the app's name on hover
+    if sys.platform == "darwin":  # the menu bar and Finder have ways of their own
+        try:
+            dress_for_macos(icon, lambda: webbrowser.open(url))
+        except Exception as exc:  # another PyObjC: pystray's own icon still works
+            say(f"the icon is pystray's own: {type(exc).__name__}: {exc}", log)
 
     def ready(icon):  # pystray calls this in a thread of its own once the loop runs, so a stop asked for before that is not lost
-        icon.visible = True  # what pystray does when no setup is given
+        on_icon_loop(setattr, icon, "visible", True)  # what pystray does when no setup is given
         stop.wait()  # until Quit, or the server given up on
         try:  # the icon may already be stopped
             on_icon_loop(icon.stop)  # makes icon.run() return in run()

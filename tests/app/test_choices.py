@@ -1133,6 +1133,71 @@ class DesktopTrayTests(unittest.TestCase):
         self.assertEqual([], called)  # never from this thread
         self.assertEqual([(called.append, ("stop",))], queued)  # queued for the main thread instead
 
+    def mac_tray(self, app, thickness: float = 24.0):
+        """The icon made on a Mac whose AppKit is a stand-in that keeps what it is given: the icon, its pictures, the app's delegate."""
+        import types  # modules made in place
+
+        class NSObject:  # as PyObjC makes one
+            @classmethod
+            def alloc(cls):
+                return cls()
+
+            def init(self):
+                return self
+
+        class NSImage(NSObject):
+            def initWithData_(self, data):
+                self.png = data
+                return self
+
+            def __getattr__(self, name):  # setSize_, setTemplate_ and the like: kept by name
+                return lambda value: self.__dict__.__setitem__(name, value)
+        pictures, delegates = [], []
+        pystray = self.fake_pystray()
+        plain = pystray.Icon
+
+        class Icon(plain):  # what pystray's macOS icon has and dress_for_macos uses
+            def __init__(self, *args):
+                super().__init__(*args)
+                self._status_bar = types.SimpleNamespace(thickness=lambda: thickness)
+                button = types.SimpleNamespace(setImage_=pictures.append)
+                self._status_item = types.SimpleNamespace(button=lambda: button)
+        pystray.Icon = Icon
+        nsapp = types.SimpleNamespace(setDelegate_=delegates.append)
+        fakes = {"pystray": pystray, "objc": types.SimpleNamespace(typedSelector=lambda _types: lambda fn: fn),
+                 "AppKit": types.SimpleNamespace(NSImage=NSImage, NSApplication=types.SimpleNamespace(sharedApplication=lambda: nsapp)),
+                 "Foundation": types.SimpleNamespace(NSObject=NSObject, NSData=types.SimpleNamespace(dataWithBytes_length_=lambda data, n: data[:n]))}
+        with mock.patch.dict(sys.modules, fakes), mock.patch.object(app.sys, "platform", "darwin"):
+            icon, _ready = app.make_tray("http://127.0.0.1:1/", pathlib.Path("."), threading.Event(), None)
+            if "_assert_image" in vars(icon):  # what pystray calls to draw its picture
+                icon._assert_image()
+        return pictures, delegates
+
+    def test_on_macos_the_mark_is_one_shape_the_menu_bar_colours(self):
+        """The navy owl cannot be seen on a dark menu bar: the system draws a template in the bar's own colour, sharp on a
+        Retina screen when it has twice the points' pixels."""
+        import io  # the picture as it was handed over
+        from PIL import Image
+        pictures, _ = self.mac_tray(desktop_app("offerowl_desktop_mark"))
+        self.assertEqual(1, len(pictures))
+        self.assertIs(True, pictures[0].setTemplate_)
+        self.assertEqual((22, 22), pictures[0].setSize_)  # points
+        mark = Image.open(io.BytesIO(pictures[0].png))
+        self.assertEqual((44, 44), mark.size)  # pixels
+        seen = [a for *_rgb, a in mark.getdata()]
+        self.assertGreater(sum(a > 200 for a in seen), 600)  # the owl's body
+        self.assertLess(mark.getpixel((10, 25))[3], 60)  # its left eye is cut out, or it would be a plain block
+        self.assertEqual({(0, 0, 0)}, {(r, g, b) for r, g, b, a in mark.getdata() if a == 255})  # the shape alone counts
+
+    def test_on_macos_a_double_click_on_the_running_app_opens_the_panel(self):
+        """Finder starts no second copy of an app that runs: it asks that one to show itself, and it has no window."""
+        app = desktop_app("offerowl_desktop_reopen")
+        _, delegates = self.mac_tray(app)
+        self.assertEqual(1, len(delegates))
+        with mock.patch.object(app.webbrowser, "open") as opened:
+            self.assertFalse(delegates[0].applicationShouldHandleReopen_hasVisibleWindows_(None, False))
+        opened.assert_called_once_with("http://127.0.0.1:1/")
+
 
 class DesktopDataFolderTests(unittest.TestCase):
     """The server starts in the app's own folder, so a relative data folder must reach it as a full path."""
