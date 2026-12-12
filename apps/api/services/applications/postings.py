@@ -16,11 +16,12 @@ import http.client  # the connection to the address that was checked
 import ipaddress  # private addresses
 import re  # the closing day's words
 import socket  # the name's addresses
-import ssl  # TLS to that address, checked against the link's name
 import time  # the fetch's deadline
 import urllib.parse  # the link's parts
 import urllib.request  # the fetch through a proxy
 from pathlib import Path  # paths
+
+import tls  # src/tls.py: the certificates a page's address is checked against
 
 from ...core.stamps import _cached  # a posting's length and first line, worked out once per version of its file
 
@@ -305,7 +306,7 @@ class PinnedTLS(http.client.HTTPSConnection):
     """The same over TLS: the certificate is checked against the name, the connection goes to a checked address."""
 
     def __init__(self, host: str, port, addrs: list, deadline: float):
-        super().__init__(host, port, timeout=TIMEOUT, context=ssl.create_default_context())  # the system's trust and hostname check
+        super().__init__(host, port, timeout=TIMEOUT, context=tls.context())  # the system's trust and hostname check
         self.addrs, self.deadline = addrs, deadline
 
     def connect(self):
@@ -439,7 +440,7 @@ def fetch_direct(u, allow_local: bool, deadline: float) -> tuple:
 def fetch_through_proxy(u, deadline: float) -> tuple:
     """(status, type, charset, bytes) fetched through the person's proxy, every redirect checked (CheckedRedirect)."""
     req = urllib.request.Request(urllib.parse.urlunsplit(u), headers={"User-Agent": "offerowl", "Accept": "text/html,text/plain"})  # one GET
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler(), CheckedRedirect(False))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler(), CheckedRedirect(False), urllib.request.HTTPSHandler(context=tls.context()))
     try:
         with opener.open(req, timeout=min(TIMEOUT, max(0.1, deadline - time.monotonic()))) as r:  # bounded in time
             ctype, charset = page_kind(r.headers)

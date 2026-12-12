@@ -296,6 +296,8 @@ document (the resume as the canvas draws it, the cover letter, the interview boa
   address for the check and another for the connection; through a proxy of the person's settings (`HTTP_PROXY`,
   `HTTPS_PROXY`) the name is checked first and the proxy resolves it. Every redirect is checked the same way. One time
   limit covers the whole fetch, the size is capped, and only the page's text is kept.
+- An https connection that leaves this PC is checked against Python's certificates, and against the system's own where Python
+  finds none (`src/tls.py`): the desktop app carries a Python whose certificates' place is absent on most Macs.
 - The panel's page loads nothing from elsewhere and frames no address at all: its policy allows its own scripts and
   styles, pictures from itself or written into the page (`data:`), media from itself and from `blob:` (a practice answer
   played back from its recording, which never leaves the page except to the kit's transcriber), no frame source
