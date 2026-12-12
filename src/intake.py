@@ -19,6 +19,7 @@ browser follows and Word, LibreOffice and the OCR engines do not.
     on_disk(path)                      the file a composed name means, when the disk holds it in the other spelling
     zip_name(info)                     a zip member's name as its maker wrote it, composed
     packaged(name), litter(name)       a folder that is one document; a file macOS writes for itself
+    notes(folder)                      its markdown files, without macOS's own
     picture(name, data)                an iPhone's picture as a JPEG; any other file as it came
     upright(data)                      a picture turned as its camera's note says
 """
@@ -99,6 +100,12 @@ def litter(name: str) -> bool:
     """Is a file or folder of this name one macOS writes for itself: a folder's view (.DS_Store), a file's extra data on a
     disk of another system (._name), the same inside a zip (__MACOSX)?"""
     return name in (".DS_Store", "__MACOSX") or name.startswith("._")
+
+
+def notes(folder: pathlib.Path) -> list[pathlib.Path]:
+    """A folder's markdown files in name order, without the ._name.md a Mac keeps beside each on a USB disk or a network share:
+    it ends in .md too and holds no text, and reading one stopped a whole interview kit."""
+    return sorted(f for f in folder.glob("*.md") if not litter(f.name))
 
 
 # ---------------------------------------------------------------- pictures
