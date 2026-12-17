@@ -535,8 +535,8 @@ first fact, the applications' numbers and figures with the first application.
 
 ### The command bar
 
-**Ask the AI**, a floating button at the window's bottom right (a raised pill in the main key's colour with the AI's
-sparkles and its words, the same on a phone), or Ctrl+K (Cmd+K), opens a sheet flush with the window's right edge, from the top bar
+**Ask the AI**, a floating button at the window's bottom right (a frosted pill with the AI's sparkles and its words, the
+same on a phone; its key is named when the pointer rests on it), or Ctrl+K (Cmd+K), opens a sheet flush with the window's right edge, from the top bar
 to the window's foot, where you write to the agent as you would in Claude Code or Codex: an interview's result to record, a
 posting to make a resume for, a question about your applications. With no agent that can use the tools (Claude Code or
 Codex, on and signed in) the sheet says so before anything is typed, in words that name no one agent for all of them,

@@ -91,13 +91,12 @@ function askToggle(open) {                                                      
   if (to) to.focus({ preventScroll: true });
 }
 
-function askKey() {                                                                 // the closed prompt: words that say what it is for, the agent's lamp, its key
+function askKey() {                                                                 // the closed prompt: the AI's mark and words that say what it is for
   const working = task("ask").state === "running", lamp = agentLamp();              // a request on its way, and the agent's lamp
   return h("button", { class: "ask-fab" + (working ? " working" : ""), type: "button", "data-lamp": working ? "busy" : lamp[0], "aria-haspopup": "dialog", "aria-controls": "askpanel",
-    title: t("Ask the AI ({key})", { key: keyName("Ctrl", "K") }), onclick: () => askToggle(true) },   // its key on this keyboard, said on the hover
+    title: t("Ask the AI ({key})", { key: keyName("Ctrl", "K") }), onclick: () => askToggle(true) },   // its key on this keyboard, said on the hover only: a key cap beside the words made the pill half as long again
     h("span", { class: "ask-fab-i", "aria-hidden": "true" }, icon("agent")),        // the AI's mark; a dot says when the agent is not ready
-    h("span", { class: "ask-fab-w", text: t("Ask the AI") }),                      // what it does, in words: a floating button, never a box to type in
-    h("kbd", { class: "ask-fab-k", "aria-hidden": "true", text: MAC ? "\u2318K" : "Ctrl K" }));   // its key on this keyboard, small beside the words (hidden on a touch screen)
+    h("span", { class: "ask-fab-w", text: t("Ask the AI") }));                     // what it does, in words: a floating button, never a box to type in
 }
 
 // what each of Offerowl's tools (apps/mcp/server.py) did, in words: a request's answer lists the steps it took
