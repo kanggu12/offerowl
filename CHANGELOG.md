@@ -6,6 +6,20 @@ fixes come first in a release.
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-17
+
+A fix to the panel's look: **Ask the AI** is a shorter button.
+
+### Changed
+
+- **Ask the AI** at the window's bottom right shows its sparkles and its words only. Its key, Ctrl+K (⌘K on a Mac), is
+  named when the pointer rests on it.
+
+### Fixed
+
+- The dot that says the agent is not ready covered the small sparkle of the button's mark. It sits in the mark's empty lower
+  corner now.
+
 ## [0.17.1] - 2026-12-12
 
 Fixes for macOS: the desktop app starts in seconds instead of half a minute, an update takes the place of the version
@@ -1494,7 +1508,8 @@ Offerowl in one release: your files in, the whole application out, every sentenc
 - Links: an address in a next step, a round's notes, a reminder or a file you added (a meeting's, a booking page's)
   opens in a new tab, named for its service (Google Meet, Zoom, Teams, Calendly) or its site.
 
-[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/kanggu12/offerowl/compare/v0.17.2...HEAD
+[0.17.2]: https://github.com/kanggu12/offerowl/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/kanggu12/offerowl/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/kanggu12/offerowl/compare/v0.16.8...v0.17.0
 [0.16.8]: https://github.com/kanggu12/offerowl/compare/v0.16.7...v0.16.8
